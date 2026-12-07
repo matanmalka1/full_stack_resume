@@ -47,34 +47,30 @@ def _proposal(*requirements: ProposedRequirement, **overrides) -> AnalysisPropos
     )
 
 
-def _normalize(proposal, fact_store, profile_store, requirement_concepts, source_text=JOB):
+def _normalize(proposal, fact_store, profile_store, source_text=JOB):
     return normalize_analysis_proposal(
         proposal,
         source_text=source_text,
         facts=fact_store,
         profiles=profile_store,
-        concepts=requirement_concepts,
         normalized_hash=sha256_text(source_text),
     )
 
 
 def test_profile_supplies_track_when_provider_returns_an_impossible_pair(
-    fact_store, profile_store, requirement_concepts
+    fact_store, profile_store
 ) -> None:
     analysis = _normalize(
         _proposal(profile="account-executive", track="tech-sales"),
         fact_store,
         profile_store,
-        requirement_concepts,
     )
 
     assert analysis.profile == "account-executive"
     assert analysis.track == "sales"
 
 
-def test_one_unusable_requirement_does_not_cost_the_others(
-    fact_store, profile_store, requirement_concepts
-) -> None:
+def test_one_unusable_requirement_does_not_cost_the_others(fact_store, profile_store) -> None:
     """The failure that motivated the whole contract change.
 
     A proposal is a list of readings, not one indivisible claim. One entry the
@@ -93,7 +89,6 @@ def test_one_unusable_requirement_does_not_cost_the_others(
         ),
         fact_store,
         profile_store,
-        requirement_concepts,
     )
 
     assert [requirement.text for requirement in analysis.requirements] == [
@@ -105,9 +100,7 @@ def test_one_unusable_requirement_does_not_cost_the_others(
     ]
 
 
-def test_a_reading_about_the_job_is_not_a_requirement(
-    fact_store, profile_store, requirement_concepts
-) -> None:
+def test_a_reading_about_the_job_is_not_a_requirement(fact_store, profile_store) -> None:
     """A duty or a location line read as mandatory used to drag Fit down to low."""
     analysis = _normalize(
         _proposal(
@@ -122,7 +115,6 @@ def test_a_reading_about_the_job_is_not_a_requirement(
         ),
         fact_store,
         profile_store,
-        requirement_concepts,
     )
 
     assert [requirement.text for requirement in analysis.requirements] == [
@@ -133,9 +125,7 @@ def test_a_reading_about_the_job_is_not_a_requirement(
     ]
 
 
-def test_a_fact_the_store_does_not_have_is_dropped_and_disclosed(
-    fact_store, profile_store, requirement_concepts
-) -> None:
+def test_a_fact_the_store_does_not_have_is_dropped_and_disclosed(fact_store, profile_store) -> None:
     """An invented citation never reaches the analysis, and never silently.
 
     Dropping the id alone would leave `matched` standing on nothing, so the
@@ -152,7 +142,6 @@ def test_a_fact_the_store_does_not_have_is_dropped_and_disclosed(
         ),
         fact_store,
         profile_store,
-        requirement_concepts,
     )
 
     requirement = analysis.requirements[0]
@@ -164,7 +153,7 @@ def test_a_fact_the_store_does_not_have_is_dropped_and_disclosed(
 
 
 def test_a_noncanonical_fact_is_dropped_and_positive_coverage_becomes_unknown(
-    fact_store, profile_store, requirement_concepts
+    fact_store, profile_store
 ) -> None:
     facts = dict(fact_store.facts)
     facts[CANONICAL_FACT] = facts[CANONICAL_FACT].model_copy(update={"status": FactStatus.PENDING})
@@ -181,7 +170,6 @@ def test_a_noncanonical_fact_is_dropped_and_positive_coverage_becomes_unknown(
         ),
         noncanonical,
         profile_store,
-        requirement_concepts,
     )
 
     requirement = analysis.requirements[0]
@@ -223,7 +211,7 @@ def test_a_noncanonical_fact_is_dropped_and_positive_coverage_becomes_unknown(
     ids=["exact", "not-found", "repeated", "wrapped", "wrapped-and-repeated"],
 )
 def test_quote_attestation_matrix(
-    fact_store, profile_store, requirement_concepts, posting, quote, match, quote_issues
+    fact_store, profile_store, posting, quote, match, quote_issues
 ) -> None:
     """A requirement the engine could not locate is still a requirement.
 
@@ -236,7 +224,6 @@ def test_quote_attestation_matrix(
         _proposal(ProposedRequirement(text=quote)),
         fact_store,
         profile_store,
-        requirement_concepts,
         source_text=posting,
     )
 
@@ -259,9 +246,7 @@ def test_quote_attestation_matrix(
         assert source.start is None and source.end is None
 
 
-def test_the_record_carries_why_the_reading_was_narrowed(
-    fact_store, profile_store, requirement_concepts
-) -> None:
+def test_the_record_carries_why_the_reading_was_narrowed(fact_store, profile_store) -> None:
     """Issues and grounding are stored, not returned and forgotten.
 
     A user looking at an analysis asks why it claims less than the posting
@@ -278,7 +263,6 @@ def test_the_record_carries_why_the_reading_was_narrowed(
         ),
         fact_store,
         profile_store,
-        requirement_concepts,
     )
 
     restored = type(analysis).model_validate(analysis.model_dump(mode="json"))
@@ -292,7 +276,7 @@ def test_the_record_carries_why_the_reading_was_narrowed(
 
 
 def test_duplicate_merge_uses_the_full_importance_and_coverage_orders(
-    fact_store, profile_store, requirement_concepts
+    fact_store, profile_store
 ) -> None:
     """Importance merges upward while coverage merges downward.
 
@@ -317,7 +301,6 @@ def test_duplicate_merge_uses_the_full_importance_and_coverage_orders(
         ),
         fact_store,
         profile_store,
-        requirement_concepts,
     )
     assert restated.requirements[0].importance == "mandatory"
     assert restated.requirements[0].coverage == "unsupported"
@@ -352,7 +335,6 @@ def test_duplicate_merge_uses_the_full_importance_and_coverage_orders(
             ),
             fact_store,
             profile_store,
-            requirement_concepts,
         )
         assert analysis.requirements[0].importance == expected
 
@@ -364,14 +346,11 @@ def test_duplicate_merge_uses_the_full_importance_and_coverage_orders(
             ),
             fact_store,
             profile_store,
-            requirement_concepts,
         )
         assert analysis.requirements[0].coverage == expected
 
 
-def test_two_readings_of_one_sentence_merge_to_the_lower_claim(
-    fact_store, profile_store, requirement_concepts
-) -> None:
+def test_two_readings_of_one_sentence_merge_to_the_lower_claim(fact_store, profile_store) -> None:
     """A provider restating a requirement is one requirement.
 
     Merging takes the lower coverage, because two readings that disagree are
@@ -408,7 +387,6 @@ def test_two_readings_of_one_sentence_merge_to_the_lower_claim(
         ),
         fact_store,
         profile_store,
-        requirement_concepts,
     )
 
     requirement = analysis.requirements[0]
@@ -428,12 +406,13 @@ def test_two_readings_of_one_sentence_merge_to_the_lower_claim(
     assert duplicate.details["merged_into_index"] == "0"
 
 
-def test_a_canonical_boundary_still_caps_a_match(
-    fact_store, profile_store, requirement_concepts
-) -> None:
-    """The one deterministic veto the simplified contract keeps.
+BOUNDARY_FACT = "sales.tech_sales.boundary"
 
-    Without it a provider could cite adjacent verified sales facts, call a
+
+def test_a_cited_boundary_caps_a_match(fact_store, profile_store) -> None:
+    """The provider names the limit; the engine applies it.
+
+    Without the cap a provider could cite adjacent verified sales facts, call a
     software-industry sales requirement `matched`, and have every remaining
     check pass - which is how unverified experience reaches a CV.
     """
@@ -444,19 +423,77 @@ def test_a_canonical_boundary_still_caps_a_match(
                 importance="mandatory",
                 coverage="matched",
                 fact_ids=["sales.cycle.account_management"],
+                boundary_fact_ids=[BOUNDARY_FACT],
                 rationale="Account management is software-adjacent sales.",
             )
         ),
         fact_store,
         profile_store,
-        requirement_concepts,
     )
 
     requirement = analysis.requirements[0]
-    assert requirement.boundary_fact_ids
+    assert requirement.boundary_fact_ids == [BOUNDARY_FACT]
     assert requirement.coverage == "partial"
     assert requirement.shortfall_severity == "material"
     assert requirement.rationale is None
+
+
+@pytest.mark.parametrize(
+    ("cited", "code"),
+    [
+        ("sales.cycle.account_management", "not_a_boundary"),
+        ("no.such.fact", "unknown_fact"),
+    ],
+    ids=["fact-without-boundary-tag", "unknown-fact"],
+)
+def test_a_cited_boundary_that_is_not_one_is_dropped_and_caps_nothing(
+    fact_store, profile_store, cited, code
+) -> None:
+    analysis = _normalize(
+        _proposal(
+            ProposedRequirement(
+                text="- Sales experience in the software industry.",
+                importance="mandatory",
+                coverage="matched",
+                shortfall_severity="none",
+                fact_ids=["sales.cycle.account_management"],
+                boundary_fact_ids=[cited],
+            )
+        ),
+        fact_store,
+        profile_store,
+    )
+
+    requirement = analysis.requirements[0]
+    assert requirement.boundary_fact_ids == []
+    assert requirement.coverage == "matched"
+    assert [(issue.code, issue.details) for issue in analysis.issues] == [
+        (code, {"fact_id": cited})
+    ]
+
+
+def test_merged_restatements_keep_every_cited_boundary(fact_store, profile_store) -> None:
+    analysis = _normalize(
+        _proposal(
+            ProposedRequirement(
+                text="- Sales experience in the software industry.",
+                coverage="matched",
+                fact_ids=["sales.cycle.account_management"],
+            ),
+            ProposedRequirement(
+                text="- Sales experience in the software industry.",
+                coverage="matched",
+                fact_ids=["sales.cycle.account_management"],
+                boundary_fact_ids=[BOUNDARY_FACT],
+            ),
+        ),
+        fact_store,
+        profile_store,
+    )
+
+    requirement = analysis.requirements[0]
+    assert requirement.boundary_fact_ids == [BOUNDARY_FACT]
+    assert requirement.coverage == "partial"
 
 
 @pytest.mark.parametrize(
@@ -477,7 +514,6 @@ def test_a_canonical_boundary_still_caps_a_match(
 def test_a_shortfall_survives_only_when_consistent_with_its_coverage(
     fact_store,
     profile_store,
-    requirement_concepts,
     coverage,
     shortfall_severity,
     shortfall_reason,
@@ -497,7 +533,6 @@ def test_a_shortfall_survives_only_when_consistent_with_its_coverage(
         ),
         fact_store,
         profile_store,
-        requirement_concepts,
     )
 
     requirement = analysis.requirements[0]

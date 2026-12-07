@@ -445,6 +445,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/applications/{application_id}/document/review-writing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review how the document is written
+         * @description `202`. Advice only: the findings are recorded on the Operation and never block.
+         */
+        post: operations["review_writing_api_v1_applications__application_id__document_review_writing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applications/{application_id}/document/template": {
         parameters: {
             query?: never;
@@ -1696,6 +1716,7 @@ export interface components {
             template?: ("single-column" | "two-column" | "modern" | "modern-two-column" | "clean" | "latex" | "vivid" | "vivid-single" | "deedy" | "modern-deedy") | null;
             /** Updated At */
             updated_at: string;
+            writing_review?: components["schemas"]["WritingReviewReport"] | null;
         };
         /**
          * DraftClaimResponse
@@ -2370,6 +2391,7 @@ export interface components {
             /** Total Tokens */
             total_tokens?: number | null;
             withheld_claims?: components["schemas"]["ClaimReviewReason"] | null;
+            writing_review?: components["schemas"]["WritingReviewReport"] | null;
         };
         /**
          * OperationStatus
@@ -2380,7 +2402,7 @@ export interface components {
          * OperationType
          * @enum {string}
          */
-        OperationType: "analyze_job" | "create_draft" | "regenerate_section" | "regenerate_claim" | "render_document" | "ask_gap_questions" | "draft_gap_fact";
+        OperationType: "analyze_job" | "create_draft" | "regenerate_section" | "regenerate_claim" | "render_document" | "ask_gap_questions" | "draft_gap_fact" | "review_writing";
         /**
          * PageFitReport
          * @description What fitting a new draft to its page limit did (product-spec §10).
@@ -2746,6 +2768,39 @@ export interface components {
             };
             /** Message */
             message: string;
+        };
+        /** WritingReviewFinding */
+        WritingReviewFinding: {
+            /** Claim Id */
+            claim_id: string;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "weak-opener" | "first-person" | "duty-not-result" | "vague";
+            /** Note */
+            note: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * WritingReviewReport
+         * @description What a succeeded `review_writing` found in the document it read (advice only).
+         *
+         *     `document_hash` names that document: once the document changes, the findings
+         *     describe a version that no longer exists. Empty `findings` is a real answer.
+         */
+        WritingReviewReport: {
+            /**
+             * Code
+             * @default writing_review
+             * @constant
+             */
+            code: "writing_review";
+            /** Document Hash */
+            document_hash: string;
+            /** Findings */
+            findings?: components["schemas"]["WritingReviewFinding"][];
         };
     };
     responses: never;
@@ -3661,6 +3716,53 @@ export interface operations {
         };
     };
     render_document_api_v1_applications__application_id__document_render_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. A retry that reuses the key of an Operation which already exists returns that Operation instead of queueing a second attempt. Omitted, the boundary generates a key. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationResponse"];
+                };
+            };
+            /** @description No valid session (`AUTHENTICATION_REQUIRED`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request did not match the API contract. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    review_writing_api_v1_applications__application_id__document_review_writing_post: {
         parameters: {
             query?: never;
             header?: {

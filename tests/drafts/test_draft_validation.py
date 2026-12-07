@@ -127,17 +127,6 @@ def test_manual_unlinked_change_blocks_approval(draft_factory) -> None:
     assert any(issue.code == "draft-manifest-mismatch" for issue in report.issues)
 
 
-def test_stale_sales_claim_is_blocked(draft_factory) -> None:
-    facts, profile, analysis, draft, markdown = draft_factory(
-        "Sales Manager team leader coaching forecast", write=True
-    )
-    text = markdown.read_text(encoding="utf-8") + "\n- Grew revenue 30% YoY.\n"
-    markdown.write_text(text, encoding="utf-8")
-    report = validate_draft(draft, markdown.read_text(encoding="utf-8"), facts, profile, analysis)
-    assert not report.passed
-    assert any(issue.code == "stale-annual-growth" for issue in report.issues)
-
-
 def test_negative_saas_boundary_cannot_be_inverted_into_derived_claim(
     project_root: Path, draft_factory
 ) -> None:

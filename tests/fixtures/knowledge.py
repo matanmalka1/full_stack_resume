@@ -11,7 +11,6 @@ from helpers import store_draft
 from knowledge_seed import SEED_DIR, V2_IDENTITY_FACT, seed_fact, write_canonical_sources
 
 from cv_engine.application.errors import StateConflict
-from cv_engine.domain.analysis.requirements.concepts import RequirementConceptStore
 from cv_engine.domain.contracts.analysis import JobAnalysis
 from cv_engine.domain.contracts.taxonomy import Emphasis, ProfileName, Track
 from cv_engine.domain.drafts import build_draft
@@ -23,7 +22,6 @@ from cv_engine.infrastructure.knowledge import (
     load_fact_store,
     load_presentations,
     load_profile_store,
-    load_requirement_concepts,
 )
 from cv_engine.runtime.composition import Services, build_services
 from cv_engine.runtime.paths import AppPaths
@@ -62,15 +60,9 @@ def fact_store(project_root: Path) -> FactStore:
 
 
 @pytest.fixture
-def requirement_concepts(project_root: Path) -> RequirementConceptStore:
-    return load_requirement_concepts(project_root)
-
-
-@pytest.fixture
 def analysis_document(
     fact_store: FactStore,
     profile_store: ProfileStore,
-    requirement_concepts: RequirementConceptStore,
 ):
     def _analysis_document(**overrides):
         profile = ProfileName(overrides.pop("profile_override", None) or "development")

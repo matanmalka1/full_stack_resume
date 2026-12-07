@@ -2,9 +2,10 @@
 
 They read the stored claims, so canonical wording the user wrote is read like any
 other line; a warning is a suggestion to reword or pick another fact, never a claim
-that the line is unsupported. Rules about English phrasing (openers, first person) run
-on English documents only. Line length, repeated openers, em dashes, and date formats
-apply to both languages.
+that the line is unsupported. Only mechanical checks live here - line length,
+repeated openers, em dashes, date formats - in both languages. Whether a line opens
+weakly or speaks in the first person is a reading of meaning, and is the AI
+`review_writing` Operation's (`writing_review.py`).
 """
 
 from __future__ import annotations
@@ -16,32 +17,9 @@ from dataclasses import dataclass
 from .contracts.drafts import ClaimLine, DraftDocument
 from .date_display import HEBREW_MONTHS, displayed_date
 
-#: Openers that describe proximity to the work rather than the work itself.
-WEAK_OPENERS: tuple[str, ...] = (
-    "responsible for",
-    "helped with",
-    "helped to",
-    "helped",
-    "assisted with",
-    "assisted in",
-    "assisted",
-    "involved in",
-    "participated in",
-    "worked on",
-    "tasked with",
-    "duties included",
-    "in charge of",
-)
 LONG_BULLET_WORDS = 35
 REPEATED_OPENER_LIMIT = 3
 
-_WEAK_OPENER = re.compile(
-    r"^\W*(?:" + "|".join(re.escape(opener) for opener in WEAK_OPENERS) + r")\b",
-    re.IGNORECASE,
-)
-# "I" as a word but not inside "I/O"; me/my/mine/myself in lower or title case only,
-# so an acronym such as "ME" is not read as a pronoun.
-_FIRST_PERSON = re.compile(r"(?<![\w/.-])I(?![\w/.-])|\b[Mm](?:e|y|ine|yself)\b")
 # An em dash, or two or three hyphens standing in for one.
 _EM_DASH = re.compile(r"—|(?<![\w-])-{2,3}(?![\w-])|(?<=\w)-{2,3}(?=\w)")
 _FIRST_WORD = re.compile(r"[^\W_][\w+#./&'-]*")
@@ -90,7 +68,7 @@ def _entries(draft: DraftDocument) -> Iterator[list[ClaimLine]]:
         yield bullets
 
 
-def _line_findings(claim: ClaimLine, english: bool) -> Iterator[WritingFinding]:
+def _line_findings(claim: ClaimLine) -> Iterator[WritingFinding]:
     if claim.style not in _PROSE_STYLES:
         return
     text = claim.text
@@ -98,12 +76,6 @@ def _line_findings(claim: ClaimLine, english: bool) -> Iterator[WritingFinding]:
         yield WritingFinding("em-dash", f"{_line(claim)} uses an em dash")
     if claim.style == "bullet" and len(text.split()) > LONG_BULLET_WORDS:
         yield WritingFinding("long-bullet", f"{_line(claim)} is over {LONG_BULLET_WORDS} words")
-    if not english:
-        return
-    if claim.style == "bullet" and _WEAK_OPENER.search(text):
-        yield WritingFinding("weak-opener", f"{_line(claim)} opens with a weak phrase")
-    if _FIRST_PERSON.search(text):
-        yield WritingFinding("first-person", f"{_line(claim)} is written in the first person")
 
 
 def _repeated_openers(draft: DraftDocument) -> Iterator[WritingFinding]:
@@ -150,12 +122,11 @@ def _date_formats(draft: DraftDocument) -> Iterator[WritingFinding]:
 
 def writing_findings(draft: DraftDocument) -> list[WritingFinding]:
     """Every writing-style finding for the draft's sections, in document order."""
-    english = draft.language == "en"
     findings = [
         finding
         for section in draft.sections
         for claim in section.claims
-        for finding in _line_findings(claim, english)
+        for finding in _line_findings(claim)
     ]
     findings.extend(_repeated_openers(draft))
     findings.extend(_date_formats(draft))

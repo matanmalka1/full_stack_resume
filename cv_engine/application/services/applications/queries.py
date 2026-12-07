@@ -130,6 +130,9 @@ class ApplicationQueryService:
             analysis = self._projections.analysis(tx, document.analysis_id, application_id)[
                 "analysis"
             ]
+            writing_review = self._projections.writing_review(
+                tx, application_id, document.document_hash
+            )
         current = basis(document, knowledge.facts.facts)
         return document_view(
             document,
@@ -137,4 +140,5 @@ class ApplicationQueryService:
             facts=knowledge.facts,
             preparation_state=preparation_state(document, current),
             content_check=content_check(document, current),
+            writing_review=writing_review,
         )

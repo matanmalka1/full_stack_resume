@@ -28,11 +28,10 @@ from ..contracts.analysis_proposal import (
     RequirementSource,
     ShortfallSeverity,
 )
+from ..contracts.knowledge import FactStatus
 from ..contracts.taxonomy import Emphasis, ProfileName, Track
 from ..facts import FactStore, FactStoreError
 from ..profiles import ProfileStore, classification_mismatch
-from .requirements.concepts import RequirementConceptStore
-from .requirements.evidence import boundary_facts_for_quote
 from .requirements.identity import normalize_span, requirement_id
 
 #: The prompt version is recorded with provider provenance and does not determine
@@ -174,6 +173,11 @@ def _merge(first: ProposedRequirement, second: ProposedRequirement) -> ProposedR
             "shortfall_reason": shortfall_reason,
             "rationale": rationale,
             "fact_ids": list(dict.fromkeys([*first.fact_ids, *second.fact_ids])),
+            # Every limit either reading named: a boundary only caps, so the
+            # union is the conservative reading.
+            "boundary_fact_ids": list(
+                dict.fromkeys([*first.boundary_fact_ids, *second.boundary_fact_ids])
+            ),
         }
     )
 
@@ -228,13 +232,44 @@ def _surviving_facts(
     return kept, issues
 
 
+#: The tag that marks a fact as the candidate's statement of a limit.
+BOUNDARY_TAG = "boundary"
+
+
+def _surviving_boundaries(
+    proposed: ProposedRequirement, index: int, facts: FactStore
+) -> tuple[list[str], list[AnalysisIssue]]:
+    """The cited boundaries that are canonical facts tagged `boundary`.
+
+    The provider decides which limit a requirement touches; the engine checks
+    only that what it named is a limit the candidate stated. Sorted, so the
+    stored list does not depend on the order the provider happened to cite.
+    """
+    kept: list[str] = []
+    issues: list[AnalysisIssue] = []
+    for fact_id in dict.fromkeys(proposed.boundary_fact_ids):
+        fact = facts.facts.get(fact_id)
+        if fact is None:
+            code = "unknown_fact"
+        elif fact.status is not FactStatus.CANONICAL:
+            code = "fact_not_canonical"
+        elif BOUNDARY_TAG not in fact.tags:
+            code = "not_a_boundary"
+        else:
+            kept.append(fact_id)
+            continue
+        issues.append(
+            AnalysisIssue(code=code, requirement_index=index, details={"fact_id": fact_id})
+        )
+    return sorted(kept), issues
+
+
 def normalize_requirement(
     proposed: ProposedRequirement,
     index: int,
     *,
     source_text: str,
     facts: FactStore,
-    concepts: RequirementConceptStore,
     normalized_hash: str,
     ordinal: int = 0,
 ) -> tuple[Requirement | None, list[AnalysisIssue]]:
@@ -288,7 +323,8 @@ def normalize_requirement(
         shortfall_reason = "Positive coverage could not be verified from canonical evidence."
         issues.append(AnalysisIssue(code="coverage_without_evidence", requirement_index=index))
 
-    boundaries = boundary_facts_for_quote(proposed.text, concepts, facts)
+    boundaries, boundary_issues = _surviving_boundaries(proposed, index, facts)
+    issues += boundary_issues
     if boundaries and coverage == "matched":
         # A canonical boundary fact is the candidate's own statement that this
         # is not verified. It caps a match and never lifts one.
@@ -346,7 +382,6 @@ def normalize_analysis_proposal(
     source_text: str,
     facts: FactStore,
     profiles: ProfileStore,
-    concepts: RequirementConceptStore,
     normalized_hash: str,
     overrides: Mapping[OverrideKey, str] | None = None,
 ) -> JobAnalysis:
@@ -372,7 +407,6 @@ def normalize_analysis_proposal(
             index,
             source_text=source_text,
             facts=facts,
-            concepts=concepts,
             normalized_hash=normalized_hash,
         )
         issues += requirement_issues

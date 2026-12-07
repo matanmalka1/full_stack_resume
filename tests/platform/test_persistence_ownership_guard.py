@@ -21,6 +21,7 @@ SCOPED_BY_CALLER = frozenset(
         ("application_projections", "ApplicationProjectionReader", "audit_records"),
         ("application_projections", "ApplicationProjectionReader", "active_operation"),
         ("application_projections", "ApplicationProjectionReader", "latest_operation"),
+        ("application_projections", "ApplicationProjectionReader", "writing_review"),
         (
             "application_projections",
             "ApplicationProjectionReader",

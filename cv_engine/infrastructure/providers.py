@@ -50,6 +50,7 @@ from ..application.ports import (
     RegenerateSectionContext,
     TaskContract,
     TaskContracts,
+    WritingReviewContext,
 )
 from ..application.transactions import assert_external_io_allowed
 from ..domain.contracts.analysis_proposal import AnalysisProposal
@@ -67,6 +68,7 @@ from ..domain.contracts.providers import (
     ProviderUsage,
     SectionProposal,
 )
+from ..domain.writing_review import WritingReviewProposal
 from ..util import canonical_json, sha256_text
 
 OutputT = TypeVar("OutputT", bound=BaseModel)
@@ -266,6 +268,7 @@ TASK_OUTPUT_MODELS: dict[str, type[StrictModel]] = {
     "regenerate_claim": ClaimProposal,
     "propose_gap_questions": GapQuestionsProposal,
     "draft_fact_from_answer": FactDraftProposal,
+    "review_writing": WritingReviewProposal,
 }
 
 
@@ -499,6 +502,18 @@ class ContractedTasks:
             self._run(
                 "draft_fact_from_answer", context, model=model, reasoning_effort=reasoning_effort
             ),
+        )
+
+    def review_writing(
+        self,
+        context: WritingReviewContext,
+        *,
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+    ) -> AIAttempt[WritingReviewProposal]:
+        return cast(
+            AIAttempt[WritingReviewProposal],
+            self._run("review_writing", context, model=model, reasoning_effort=reasoning_effort),
         )
 
 

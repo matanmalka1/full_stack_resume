@@ -852,6 +852,8 @@ def test_transaction_scopes_belong_only_to_entry_point_orchestrators() -> None:
         "AICallRunner",
         # Gap questions: queue-time reads, preparation reads, the read, and the skip.
         "GapQuestionService",
+        # Writing review: reads the document outside the provider call, writes nothing.
+        "WritingReviewService",
     }
     owners = set()
     paths = (ENGINE / "application").rglob("*.py")

@@ -35,6 +35,8 @@ const destinations: Record<string, (applicationId: string) => string> = {
   confirm_and_use_fact: routePaths.draft,
   regenerate_claim: routePaths.draft,
   regenerate_section: routePaths.draft,
+  /* The writing review reads the document the editor holds, and its findings sit there. */
+  review_writing: routePaths.draft,
   /* Checking, approval and render are states of the draft editor, not screens beside it.
      All three act on the document the editor is holding, so they resolve to that one
      destination: the panel that reports the check, the dialog that approves and the panel
@@ -67,6 +69,7 @@ const operationActions: Record<OperationType, string> = {
   ask_gap_questions: "ask_gap_questions",
   /* An answer is drafted on the screen that asked the question. */
   draft_gap_fact: "ask_gap_questions",
+  review_writing: "review_writing",
 };
 
 const resumeDestination = (application: ResumeProjection): string => {

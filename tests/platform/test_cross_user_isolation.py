@@ -223,6 +223,14 @@ def test_every_record_route_hides_foreign_records_and_writes_nothing(
             ),
             (
                 "POST",
+                "/api/v1/applications/{application_id}/document/review-writing",
+            ): ForeignRequest(
+                "POST",
+                f"{API_PREFIX}/applications/{setup.application_id}/document/review-writing",
+                action,
+            ),
+            (
+                "POST",
                 "/api/v1/applications/{application_id}/document/regenerate-section",
             ): ForeignRequest(
                 "POST",

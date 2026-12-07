@@ -44,6 +44,7 @@ PREPARATION_ACTIONS = (
     "edit",
     "regenerate_section",
     "regenerate_claim",
+    "review_writing",
     "check",
     "approve",
     "render",
@@ -68,7 +69,7 @@ DOCUMENT_MUTATING_ACTIONS = frozenset(
 
 #: Commands that act on existing content. A review reason may name them as its
 #: resolution, but they are offered only while the document has content (§9).
-CONTENT_ACTIONS = frozenset({"edit", "regenerate_section", "regenerate_claim"})
+CONTENT_ACTIONS = frozenset({"edit", "regenerate_section", "regenerate_claim", "review_writing"})
 
 #: Operations that carry `expected_document_hash` and write the document (§11).
 DOCUMENT_OPERATION_TYPES = frozenset(
@@ -330,10 +331,12 @@ def derive_actions(
         block(["analyze"], "ANALYSIS_IN_PROGRESS")
     if active is not None and active.operation_type is OperationType.ASK_GAP_QUESTIONS:
         block(["ask_gap_questions"], "GAP_QUESTIONS_IN_PROGRESS")
+    if active is not None and active.operation_type is OperationType.REVIEW_WRITING:
+        block(["review_writing"], "WRITING_REVIEW_IN_PROGRESS")
     if context.matching_context_operation_active:
         block(["edit_matching_configuration"], "MATCHING_CONTEXT_OPERATION_IN_PROGRESS")
     if document_operation_active:
-        block(DOCUMENT_MUTATING_ACTIONS, "DOCUMENT_OPERATION_IN_PROGRESS")
+        block([*DOCUMENT_MUTATING_ACTIONS, "review_writing"], "DOCUMENT_OPERATION_IN_PROGRESS")
     if (
         document is not None
         and _analysis_job_text(context, document.analysis_id) != context.job_text_hash

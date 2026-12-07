@@ -45,8 +45,9 @@ The engine then applies the checks it can run itself: each quoted requirement mu
 occur in the job text, cited facts must exist and be canonical, boundary facts and
 Profile legality apply, and requirement identity, gaps, Fit, and review routing are
 derived. These checks only lower a proposal, never raise it. What cannot be determined
-is `unknown`. `config/requirements.json` supplies boundary applicability and scale
-ordering only.
+is `unknown`. Which boundary facts (canonical facts tagged `boundary`) a requirement
+touches is the provider's semantic reading; the engine keeps only cited ids that are
+canonical boundary facts, and any one kept caps `matched` to `partial`.
 
 `draft_resume` chooses which facts go in each section and words them (§10). The engine
 refuses a fact that is not canonical, not in the section's pool, or has no rendering in
@@ -65,7 +66,7 @@ without a provider.
   `CandidateContext`; the code contains no candidate names or identities.
 - Facts, CandidateContext, and each user's Profile binding (section pools, pins,
   headlines, omitted roles) live in PostgreSQL per user. Profile templates, emphasis
-  policy, prompts, task contracts, requirement concepts, and rendering rules are
+  policy, prompts, task contracts, and rendering rules are
   version-controlled files (`profiles/`, `config/`, `ai/`, `rendering/`). `base/` is
   import input only.
 - React is the interface; FastAPI is the only user-facing adapter. The worker executes
@@ -374,11 +375,18 @@ The content check also reports writing-style warnings, deterministically
 (`cv_engine/domain/writing_style.py`): `em-dash` (an em dash or `--` in a paragraph,
 bullet, or item), `long-bullet` (a bullet over 35 words), `repeated-opener` (three or
 more bullets under one heading opening with the same word), and `mixed-date-formats`
-(date lines writing months in more than one way: `Jan 2020`, `01/2020`, `2020-01`). In
-English documents only: `weak-opener` (a bullet opening "Responsible for", "Helped
-with", "Worked on", and the like) and `first-person` (I, me, my). Date formats are read
-as displayed, so a Hebrew month name counts as the `MM/YYYY` it is shown as; year-only
-lines are not counted.
+(date lines writing months in more than one way: `Jan 2020`, `01/2020`, `2020-01`). Date
+formats are read as displayed, so a Hebrew month name counts as the `MM/YYYY` it is
+shown as; year-only lines are not counted.
+
+How a line reads is semantic, so it is not a deterministic check. `review_writing` is an
+AI Operation the user starts on a document with content: it sends the prose lines (no
+facts) and records, on the succeeded Operation, findings per line - `weak-opener`,
+`first-person`, `duty-not-result`, `vague` - each with a short Hebrew note, in English
+and Hebrew documents alike. The engine keeps only findings that name a prose line of
+the document it read (`cv_engine/domain/writing_review.py`). The findings are advice:
+they never block, never change the document, and the document view shows the newest
+review of exactly its current hash, so an edit retires them.
 
 Approval is an explicit user action that stamps `approved_basis` and `approved_at`.
 

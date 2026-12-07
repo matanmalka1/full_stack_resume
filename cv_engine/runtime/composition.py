@@ -25,7 +25,11 @@ from ..application.services.analysis.service import AnalysisService
 from ..application.services.applications.intake import ApplicationService
 from ..application.services.applications.posting_import import JobPostingImportService
 from ..application.services.applications.queries import ApplicationQueryService
-from ..application.services.drafts import DraftAuthoringService, DraftEditingService
+from ..application.services.drafts import (
+    DraftAuthoringService,
+    DraftEditingService,
+    WritingReviewService,
+)
 from ..application.services.drafts.activation import DraftActivation
 from ..application.services.drafts.history import DraftHistoryService
 from ..application.services.drafts.review import DraftReviewService
@@ -46,6 +50,7 @@ from ..application.services.operations import (
     OperationSubmissionService,
     RegenerationOperationHandler,
     RenderOperationHandler,
+    WritingReviewOperationHandler,
 )
 from ..application.services.rendering import RenderingService
 from ..application.services.settings import SettingsService
@@ -118,6 +123,7 @@ class Services:
     draft_editing: DraftEditingService
     draft_history: DraftHistoryService
     draft_review: DraftReviewService
+    writing_review: WritingReviewService
     rendering: RenderingService
     maintenance: MaintenanceService
     knowledge_lifecycle: FactLifecycleService
@@ -267,6 +273,14 @@ def build_services(
         knowledge=resolved_knowledge,
         audit=intake_audit,
     )
+    writing_review = WritingReviewService(
+        transactions=transactions,
+        documents=documents,
+        sources=analysis_sources,
+        knowledge=resolved_knowledge,
+        provider=resolved_provider,
+        ai_calls=ai_calls,
+    )
     rendering_service = RenderingService(
         transactions=transactions,
         documents=documents,
@@ -327,6 +341,7 @@ def build_services(
                 gap_service, gap_activation
             ),
             OperationType.DRAFT_GAP_FACT: GapFactOperationHandler(gap_service, gap_activation),
+            OperationType.REVIEW_WRITING: WritingReviewOperationHandler(writing_review, documents),
         },
         transactions=transactions,
         execution_store=operation_execution,
@@ -378,6 +393,7 @@ def build_services(
         draft_editing=draft_editing,
         draft_history=draft_history,
         draft_review=draft_review,
+        writing_review=writing_review,
         rendering=rendering_service,
         maintenance=maintenance_service,
         knowledge_lifecycle=knowledge_service,
@@ -436,6 +452,7 @@ def build_api_services(
         draft_editing=services.draft_editing,
         draft_history=services.draft_history,
         draft_review=services.draft_review,
+        writing_review=services.writing_review,
         rendering=services.rendering,
         knowledge=services.knowledge_lifecycle,
         knowledge_queries=services.knowledge_queries,

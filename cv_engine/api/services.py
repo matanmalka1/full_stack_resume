@@ -19,7 +19,11 @@ from ..application.services.analysis.service import AnalysisService
 from ..application.services.applications.intake import ApplicationService
 from ..application.services.applications.posting_import import JobPostingImportService
 from ..application.services.applications.queries import ApplicationQueryService
-from ..application.services.drafts import DraftAuthoringService, DraftEditingService
+from ..application.services.drafts import (
+    DraftAuthoringService,
+    DraftEditingService,
+    WritingReviewService,
+)
 from ..application.services.drafts.history import DraftHistoryService
 from ..application.services.drafts.review import DraftReviewService
 from ..application.services.gap_questions import GapQuestionService
@@ -67,6 +71,7 @@ class ApiServices:
     draft_editing: DraftEditingService
     draft_history: DraftHistoryService
     draft_review: DraftReviewService
+    writing_review: WritingReviewService
     rendering: RenderingService
     knowledge: FactLifecycleService
     knowledge_queries: KnowledgeQueryService

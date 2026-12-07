@@ -13,6 +13,7 @@ from ...domain.contracts.drafts import DraftDocument
 from ...domain.document import ContentCheck, PreparationState, current_approved_at
 from ...domain.drafts import draft_claims
 from ...domain.facts import FactStore
+from ..operations import WritingReviewReport
 from .views_prep import (
     BuiltWithView,
     ClaimReviewAssertionView,
@@ -143,6 +144,7 @@ def document_view(
     facts: FactStore,
     preparation_state: PreparationState,
     content_check: ContentCheck,
+    writing_review: WritingReviewReport | None = None,
 ) -> DocumentView:
     """Build the public document view field by field, so no stored path can leak."""
     return DocumentView(
@@ -161,6 +163,7 @@ def document_view(
         content_report=document.content_report,
         approved_at=current_approved_at(document, preparation_state),
         last_render_error=document.last_render_error,
+        writing_review=writing_review,
         created_at=document.created_at,
         updated_at=document.updated_at,
     )

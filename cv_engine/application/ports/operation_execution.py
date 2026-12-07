@@ -10,6 +10,7 @@ from ..operations import (
     OperationFailureCode,
     PageFitReport,
     PersistedOperation,
+    WritingReviewReport,
 )
 from .transactions import ReadTransaction, WriteTransaction
 
@@ -57,6 +58,7 @@ class OperationExecutionStore(Protocol):
         runner_id: str,
         withheld_claims: ClaimReviewReason | None = None,
         page_fit: PageFitReport | None = None,
+        writing_review: WritingReviewReport | None = None,
         now: str | None = None,
     ) -> PersistedOperation: ...
     def fail_operation(

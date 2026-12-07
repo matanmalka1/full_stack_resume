@@ -99,7 +99,7 @@ def _post(harness, path: str, payload: dict):
 
 
 def test_post_analysis_uses_ai_operation_and_creates_the_document(
-    ai_api_worker, fake_openai, requirement_concepts
+    ai_api_worker, fake_openai
 ) -> None:
     fake_openai.script(
         "propose_analysis",

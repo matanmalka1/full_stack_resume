@@ -3,7 +3,13 @@ import { useCallback } from "react";
 
 import { applicationDetailQueryKey } from "@/api/applications";
 import type { DraftClaim } from "@/api/contracts";
-import { documentQueryKey, documentQueryOptions, regenerateClaim, regenerateSection } from "@/api/documents";
+import {
+  documentQueryKey,
+  documentQueryOptions,
+  regenerateClaim,
+  regenerateSection,
+  reviewWriting,
+} from "@/api/documents";
 import { type QueuedOperation, operationQueryKey } from "@/api/operations";
 import { aiAvailability } from "@/api/settings";
 import { useSettings } from "@/features/settings";
@@ -48,6 +54,13 @@ interface DraftEditing {
   settle: () => Promise<boolean>;
   regenerateSection: (section: string) => void;
   regenerationError: unknown;
+  /* The AI writing review: advice on how the lines read, queued as an Operation. */
+  writingReview: {
+    disabled: boolean;
+    error: unknown;
+    pending: boolean;
+    start: () => void;
+  };
   saveState: AutosaveState;
   history: {
     canRedo: boolean;
@@ -126,6 +139,21 @@ export const useDraftEditing = ({
     },
   });
 
+  /* Reads the document; writes nothing. One key per document: a resent review of the
+     same version is the same command. */
+  const writingReview = useMutation({
+    mutationFn: async () => {
+      if (draft === undefined) {
+        throw new Error("a writing review was offered before the draft arrived");
+      }
+      return reviewWriting(draft, `${draft.document_hash}:review-writing`);
+    },
+    onSuccess: ({ operation }: QueuedOperation) => {
+      queryClient.setQueryData(operationQueryKey(operation.id), operation);
+      onOperationQueued(operation.id);
+    },
+  });
+
   /* The hash sent is the one the read returned, so an unsaved edit would be regenerated
      away from. Autosave settles first, and until it does the control says
      so rather than freezing a version the user has already moved past. */
@@ -187,6 +215,13 @@ export const useDraftEditing = ({
     },
     regenerateSection: (section) => regeneration.mutate({ section }),
     regenerationError: regeneration.error,
+    writingReview: {
+      /* Like regeneration, it is addressed to the saved version, so it waits for the save. */
+      disabled: operationLive || dirty || writingReview.isPending || !regenerationAvailable,
+      error: writingReview.error,
+      pending: writingReview.isPending,
+      start: () => writingReview.mutate(),
+    },
     saveState: autosave,
     visibleDraft: history.visibleDraft,
   };

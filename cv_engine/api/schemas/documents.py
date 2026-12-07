@@ -15,6 +15,7 @@ from typing import Any
 from pydantic import Field
 
 from ...application.ai_configuration import AIProviderName
+from ...application.operations import WritingReviewReport
 from ...domain.document import ContentCheck, PreparationState
 from ...domain.templates import PreviewTemplate, TemplateName
 from .drafts import (
@@ -101,6 +102,8 @@ class DocumentResponse(HttpSchema):
     content_report: ValidationReportResponse | None = None
     approved_at: str | None = None
     last_render_error: dict[str, Any] | None = None
+    #: The newest writing review of exactly this document; advice, never a blocker.
+    writing_review: WritingReviewReport | None = None
     created_at: str
     updated_at: str
 

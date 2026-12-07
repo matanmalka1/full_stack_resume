@@ -16,6 +16,7 @@ from .handlers import (
     GapQuestionsOperationHandler,
     RegenerationOperationHandler,
     RenderOperationHandler,
+    WritingReviewOperationHandler,
 )
 from .lifecycle import OperationLifecycleService
 from .service import OperationSubmissionService
@@ -31,6 +32,7 @@ __all__ = [
     "OperationSubmissionService",
     "RegenerationOperationHandler",
     "RenderOperationHandler",
+    "WritingReviewOperationHandler",
     "failure_code_for",
     "failure_reason_for",
     "safe_failure_detail_for",

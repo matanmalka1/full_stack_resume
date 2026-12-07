@@ -27,6 +27,7 @@ from ...application.commands import (
     RegenerateClaimCommand,
     RegenerateSectionCommand,
     RenderCommand,
+    ReviewWritingCommand,
     SetDocumentTemplateCommand,
     UpdateDocumentCommand,
 )
@@ -322,6 +323,30 @@ def regenerate_claim(
         RegenerateClaimCommand(application_id=application_id, **request.model_dump(mode="python")),
         idempotency_key=idempotency_key or new_id(),
         draft_service=services.drafts,
+    )
+    return accepted_operation(response, queued)
+
+
+@router.post(
+    "/review-writing",
+    response_model=OperationResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Review how the document is written",
+)
+def review_writing(
+    application_id: str,
+    request: DocumentActionRequest,
+    services: Services,
+    actor: CurrentActor,
+    response: Response,
+    idempotency_key: IdempotencyKey = None,
+) -> OperationResponse:
+    """`202`. Advice only: the findings are recorded on the Operation and never block."""
+    queued = services.operation_submissions.submit_writing_review(
+        actor,
+        ReviewWritingCommand(application_id=application_id, **request.model_dump(mode="python")),
+        idempotency_key=idempotency_key or new_id(),
+        writing_review=services.writing_review,
     )
     return accepted_operation(response, queued)
 

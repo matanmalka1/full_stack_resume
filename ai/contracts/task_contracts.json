@@ -1,15 +1,15 @@
 {
   "prompt": {
-    "version": "system-v18",
+    "version": "system-v20",
     "file": "ai/prompts/system.md"
   },
   "tasks": {
     "propose_analysis": {
-      "version": "6.0.0",
+      "version": "6.1.0",
       "input": "AnalysisContext",
       "input_schema_version": "1.0.0",
       "output": "AnalysisProposal",
-      "output_schema_version": "3.0.0"
+      "output_schema_version": "3.1.0"
     },
     "draft_resume": {
       "version": "4.0.0",
@@ -51,6 +51,13 @@
       "input": "FactFromAnswerContext",
       "input_schema_version": "1.0.0",
       "output": "FactDraftProposal",
+      "output_schema_version": "1.0.0"
+    },
+    "review_writing": {
+      "version": "1.0.0",
+      "input": "WritingReviewContext",
+      "input_schema_version": "1.0.0",
+      "output": "WritingReviewProposal",
       "output_schema_version": "1.0.0"
     }
   }
