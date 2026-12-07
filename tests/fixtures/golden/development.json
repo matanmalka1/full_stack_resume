@@ -5,8 +5,8 @@
   "emphasis": "development-backend",
   "language": "en",
   "snapshot": {
-    "markdown_body_sha256": "f38476128df199a20f5824ac1d405f1c81bff91a226a6687e53acd256376165f",
-    "html_sha256": "73ef3e7229970706d88a5cf104263c102552d9e271a62cd6e3ac38f5772594bf",
+    "markdown_body_sha256": "66d5188319a4a0f940f13f547fef1f9e2a15b1577dfd86000dbcc8593d1a6a5a",
+    "html_sha256": "a563b5b51719534c47a0d69644caebed1a4837322db14979ee7e7a93c4524787",
     "fact_ids": [
       "common.contact.email",
       "common.contact.github",
@@ -38,13 +38,10 @@
       "sales.metric.performance",
       "sales.metric.team_size",
       "sales.role.leader.dates",
-      "sales.role.leader.title",
-      "situational.agent_skills",
-      "situational.agentic_multi_agent"
+      "sales.role.leader.title"
     ],
     "sections": [
       "Professional Summary",
-      "AI-Assisted Engineering",
       "Work Experience",
       "Projects",
       "Education",
@@ -52,5 +49,5 @@
       "Languages"
     ]
   },
-  "snapshot_note": "The HTML hash changed only for the renderer-isolation CSP meta tag; the Markdown body and document content remain unchanged."
+  "snapshot_note": "The AI-Assisted Engineering section left the development Profile; its two facts left the document with it."
 }

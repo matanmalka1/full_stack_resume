@@ -1,15 +1,15 @@
 {
   "development": {
-    "clean": "d3b843e30420f4c8f5a64e14f0d0e9571175bb28d9e02554c43f846911b981d1",
-    "deedy": "ee0bc7a47c4b251485793df0d9d09f4556b21d20a9ba211fce89685d5c54bc16",
-    "latex": "57f89b05b1f81394144713b9f06ba468b1a5d0631aeb4b3c47cec62ffae6629f",
-    "modern": "d094bc1057764f88c35f4857deed9af0a8c7585fae5711cd03673be319d28d4e",
-    "modern-deedy": "c3f4541ed317468d7ba04215e5675e82ffd25672acb7a066db484e21b0ff9f0d",
-    "modern-two-column": "629ca0f8a6f35fedc74f097ef993595fab83bedaea1becd3bd16873d30deeaa3",
-    "single-column": "bb84f67a4dd0a0533c9a6b3ea98d2a5a2217b08e261ab5b5106f1e15aa903c9d",
-    "two-column": "cb175a1e30287f044570ef171db6bd479fd1ec6ee4fd373b35bdd86bae000afb",
-    "vivid": "94bcdfdc310ceccd0d6c354888029ece56af78b2bd923bc4c601e8f195f64160",
-    "vivid-single": "7b27a05222241a49ce730dfb19c4ce631aa3e698835d9f574fc5ada28a0d6108"
+    "clean": "4f57fe0ca60e4d88c8df3e9fc07788152f73dc405c3fa200e8e83b0cd2886c5b",
+    "deedy": "cdefc1d1fa3b81ed67c2173ce30f712733392fcbd37919f65a5f343652d31527",
+    "latex": "d69635ed51566d99bfe887f1fcb3bb7c5ceb931c6264ce6d20b7a6a3dfaae4f9",
+    "modern": "d3efd6a3f5bfac4282c4f91f297022fe2790fc00202ea524e9c3ac47f7c5f478",
+    "modern-deedy": "903627911335ef3b768e1b7031e4e4991a35493c816988142aa79a9e35054210",
+    "modern-two-column": "15e5784a87d60ac84abda276463b3b00634e737372979a417189b2a710df7ffd",
+    "single-column": "434868092b41c96c68b7e3bb4e80cdef5ffe7f79f4d49ea7bcee490166ca6f95",
+    "two-column": "beb4cd668be53e3d9e3503f8c435761c79be6209fb66ccb374808c97bb29c075",
+    "vivid": "2b94ed08207c2cd8e04915b59ac9d1bf3ef729c25143bb2e8288b569a3c3b7db",
+    "vivid-single": "5b7682e7bdb3483124542bff5d6881120caac86d29b18e85f699ff0c83eb6a52"
   },
   "sales-en": {
     "clean": "4dfe8a049887066afb49e3224eb54ff0a5e80c4cf6c68a2cc756ea35ee460db7",

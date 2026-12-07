@@ -1,6 +1,6 @@
 {
   "profile_id": "development.v1",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "track": "development",
   "profile": "development",
   "default_emphasis": "development-balanced",
@@ -22,11 +22,6 @@
       "name_en": "Professional Summary",
       "name_he": "תקציר מקצועי",
       "max_claims": 3
-    },
-    {
-      "name_en": "AI-Assisted Engineering",
-      "name_he": "פיתוח בסיוע AI",
-      "max_claims": 2
     },
     {
       "name_en": "Work Experience",
