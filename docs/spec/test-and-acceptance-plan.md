@@ -249,9 +249,12 @@ stable across prompt versions; injected instructions don't change requirements, 
 Fit, or coverage; no provider means no analysis.
 
 **Gap questions.** Only unmet requirements are asked about, mandatory first and capped;
-an answer becomes a pending fact with only known tags, and stays on its question; a
-draft that adds a number or a named term, or lacks a Hebrew rendering, is refused and
-saves nothing; one outcome per question; a pending draft can be edited, then confirmed.
+the first answer needs a yes or partial; an answer gets a follow-up question until
+the AI says enough, the user asks for the fact, or the fourth answer; the fact is
+drafted from every answer, with only known tags, and the answers stay on the
+question; a draft that adds a number or a named term, or lacks a Hebrew rendering, is
+refused and saves nothing; one outcome per question; a pending draft can be edited,
+then confirmed.
 `tests/ai/test_gap_questions.py`.
 
 **Provider.** Schema parsing per task; contract and prompt versions; refusal and invalid

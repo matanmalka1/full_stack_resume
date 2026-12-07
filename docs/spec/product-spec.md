@@ -86,8 +86,10 @@ without a provider.
 - Editable job text (§8).
 - AI job analysis with requirements, coverage, gaps, Fit, and issues; a form to change
   Track, Profile, language, and Emphasis.
-- Gap questions: one AI question per unmet requirement, answered in the user's own
-  words; each answer becomes a pending fact the user edits and confirms (§9.1).
+- Gap questions: a short AI interview per unmet requirement - the user says whether
+  they have the experience, answers in their own words, and gets follow-up questions
+  until one pending fact can be worded from the answers; the user edits and confirms
+  it (§9.1).
 - One mutable CV document per Application: AI drafting, a section/claim editor with
   autosave, reordering within a section, undo/redo, section and claim regeneration,
   review of a user-written line, and HTML and draft-PDF previews.
@@ -234,20 +236,32 @@ partial one, the missing part), and never suggests an answer. The questions are 
 immutable record of that analysis; asking again records a new set and the newest set
 is the one shown. `unknown` coverage is not asked about.
 
-The user answers each question in free text or skips it; either is final for that
-question. An answer queues `draft_gap_fact`: the AI words one fact from the answer
-alone - meaning, an English rendering, a Hebrew one when the language is Hebrew or the
-answer is, tags from the user's existing tag vocabulary, style `bullet` or `item` - in
-the shape of the user's existing facts. The engine refuses the draft (nothing is saved,
-the question stays open, the Operation can be retried) when its wording carries a
-number, or a named term (a word with an inner capital, a digit, or `+`, `#`, `.` -
-`HubSpot`, `AWS`, `S3`, `Node.js`), that the answer does not contain, or when a Hebrew
-analysis gets no Hebrew rendering. A plain capitalized word (`Salesforce`) is not
-checked; that, and everything else the answer does not say, is the prompt's rule and
-the user's confirmation.
+A question does not expect a finished answer: it opens a short interview. The user
+first says whether they have such experience - yes, partly, or not at all; not at all
+is a skip, final for that question. Otherwise they answer in free text, and each
+answer queues one turn (`draft_gap_fact`). The turn sends the interview so far to
+`follow_up_gap_answer`, which either asks one more question - in the analysis
+language, about the most important missing detail (what was done, where, with what,
+with what result), never naming a tool, number, or result for the user to confirm -
+or says enough was said, including when the user says they lack it. An interview
+takes at most four answers, and the user can ask for the fact at any turn after the
+first; either way no further question is asked.
+
+Once enough was said, `draft_fact_from_answer` words one fact from the answers alone -
+the questions only say what each answer is about - meaning, an English rendering, a
+Hebrew one when the language is Hebrew or the answers are, tags from the user's
+existing tag vocabulary, style `bullet` or `item` - in the shape of the user's
+existing facts. The engine refuses the draft (nothing is saved, not even the last
+answer; the interview stays open and the Operation can be retried) when its wording
+carries a number, or a named term (a word with an inner capital, a digit, or `+`,
+`#`, `.` - `HubSpot`, `AWS`, `S3`, `Node.js`), that no answer contains, or when a
+Hebrew analysis gets no Hebrew rendering. A plain capitalized word (`Salesforce`) is
+not checked; that, and everything else the answers do not say, is the prompt's rule
+and the user's confirmation. Every answer, and the question asked after it, is an
+immutable record.
 
 A passing draft is saved as a `pending` fact in `situational_skills.json`, tagged with
-the track and `situational` plus the known tags it chose; the user's answer is kept,
+the track and `situational` plus the known tags it chose; the user's answers are kept,
 verbatim, on the question, together with the fact's ID. A pending
 fact reaches no CV: the user edits it (`edit_pending_fact`) and confirms it, or
 `Confirm and use`s it into a Profile section, before the next draft can choose it
@@ -450,8 +464,9 @@ prompt `ai/prompts/system.md`:
 - `draft_resume` — facts chosen per section and their wording.
 - `regenerate_section`, `regenerate_claim` — targeted rewording.
 - `assess_claim_support` — the reviewer for every writing Operation.
-- `propose_gap_questions` — one question per unmet requirement (§9.1).
-- `draft_fact_from_answer` — one pending fact worded from the user's answer only (§9.1).
+- `propose_gap_questions` — one opening question per unmet requirement (§9.1).
+- `follow_up_gap_answer` — one more interview question, or enough was said (§9.1).
+- `draft_fact_from_answer` — one pending fact worded from the user's answers only (§9.1).
 
 **Tolerant reading.** A flawed part of an analysis is narrowed and recorded as an
 issue; only an unparseable response fails. A quotation the engine cannot locate is kept
