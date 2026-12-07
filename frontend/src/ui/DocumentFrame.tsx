@@ -11,13 +11,18 @@ const MAX_ZOOM_PERCENT = 200;
 const ZOOM_STEP_PERCENT = 10;
 
 /* The canvas pads the page on every side; the fit calculation reads the padded
-   viewport's content box, so the padding never pushes the page into a scrollbar. The
-   toolbar floats on the same canvas above it, so the frame reads as one surface. */
+   viewport's content box, so the padding never pushes the page into a scrollbar. */
 const CANVAS_PADDING_PX = 16;
+/* The zoom toolbar floats over the canvas's bottom edge rather than taking a row above
+   the page; the canvas keeps this much room under the page so, scrolled to its end, the
+   toolbar does not hide the page's last lines. */
+const TOOLBAR_CLEARANCE_PX = 56;
 
 interface DocumentFrameProps {
   /* The document behind the frame is being replaced: the page dims until it loads. */
   busy?: boolean;
+  /* The room around the page; a phone that shows the page edge to edge narrows it. */
+  canvasPadding?: number;
   className?: string;
   onLoad?: () => void;
   /* "frame" bounds the canvas to the screen and scrolls the page inside it, for a frame
@@ -39,11 +44,13 @@ const fitZoomForWidth = (width: number): number =>
    dimensions, while a transform and an explicitly-sized canvas provide zoom and
    scrollbars without reflowing the document or changing the rendered artifact.
 
-   It owns its whole presentation - toolbar, canvas, and the page on it - so every
+   It owns its whole presentation - canvas, the page on it, and the zoom toolbar floating
+   over both - so every
    screen that shows a CV shows the same object, and no caller wraps the toolbar in a
    surface of its own. */
 export const DocumentFrame = ({
   busy = false,
+  canvasPadding = CANVAS_PADDING_PX,
   className,
   onLoad,
   scroll = "frame",
@@ -81,54 +88,10 @@ export const DocumentFrame = ({
   return (
     <div
       className={cx(
-        "flex min-w-0 flex-col overflow-hidden rounded-surface border border-cv-border bg-cv-canvas",
+        "flex min-w-0 flex-col overflow-clip rounded-surface border border-cv-border bg-cv-canvas",
         className,
       )}
     >
-      <div aria-label="בקרות זום למסמך" className="flex justify-center px-3 pt-3" role="toolbar">
-        <div className="inline-flex items-center gap-0.5 rounded-control-sm border border-cv-hairline bg-cv-surface p-0.5 shadow-surface">
-          <Button
-            aria-label="הקטנת המסמך"
-            disabled={zoom <= MIN_ZOOM_PERCENT}
-            onClick={() => selectManualZoom(zoom - ZOOM_STEP_PERCENT)}
-            size="icon-sm"
-            variant="quiet"
-          >
-            <Minus aria-hidden="true" className="size-icon-md" />
-          </Button>
-          <output
-            aria-live="polite"
-            className="min-w-12 text-center text-label font-semibold tabular-nums text-cv-text"
-          >
-            {shownZoom}%
-          </output>
-          <Button
-            aria-label="הגדלת המסמך"
-            disabled={zoom >= MAX_ZOOM_PERCENT}
-            onClick={() => selectManualZoom(zoom + ZOOM_STEP_PERCENT)}
-            size="icon-sm"
-            variant="quiet"
-          >
-            <Plus aria-hidden="true" className="size-icon-md" />
-          </Button>
-          <span aria-hidden="true" className="mx-1 h-5 w-px bg-cv-border" />
-          <button
-            aria-pressed={zoomMode === "fit"}
-            className={cx(
-              "inline-flex min-h-8 items-center gap-1.5 rounded-item px-2.5 text-label font-bold transition-colors duration-200",
-              zoomMode === "fit"
-                ? "bg-cv-accent-soft text-cv-text"
-                : "text-cv-text-muted hover:bg-cv-surface-muted hover:text-cv-text",
-            )}
-            onClick={() => setZoomMode("fit")}
-            type="button"
-          >
-            <MoveHorizontal aria-hidden="true" className="size-icon-md" />
-            התאמה לרוחב
-          </button>
-        </div>
-      </div>
-
       <section
         aria-busy={busy || undefined}
         aria-label="מסמך קורות החיים — ניתן לגלול"
@@ -141,9 +104,10 @@ export const DocumentFrame = ({
         dir="ltr"
         ref={viewportRef}
         style={{
-          height: PAGE_HEIGHT_PX * scale + CANVAS_PADDING_PX * 2,
+          height: PAGE_HEIGHT_PX * scale + canvasPadding * 2 + TOOLBAR_CLEARANCE_PX,
           maxHeight: scroll === "frame" ? "75vh" : undefined,
-          padding: CANVAS_PADDING_PX,
+          padding: canvasPadding,
+          paddingBottom: canvasPadding + TOOLBAR_CLEARANCE_PX,
         }}
         /* A scrollable document must be focusable for arrow/PageUp/PageDown navigation.
            It is intentionally not an application control, so no interactive ARIA role
@@ -177,6 +141,57 @@ export const DocumentFrame = ({
           {painted ? null : <DocumentSketch scale={scale} />}
         </div>
       </section>
+      {/* Sticky to the screen's bottom (above a phone's navigation bar), so the controls
+          stay at hand over a long page; at the frame's end they rest on its bottom edge. */}
+      <div
+        className="pointer-events-none sticky bottom-[calc(var(--cv-bottom-nav-height)+0.75rem)] z-(--cv-z-content-raised) -mt-14 flex h-14 items-center justify-center"
+      >
+        <div
+          aria-label="בקרות זום למסמך"
+          className="pointer-events-auto inline-flex items-center gap-0.5 rounded-full border border-cv-hairline bg-cv-surface/90 p-1 shadow-fab backdrop-blur-md"
+          role="toolbar"
+        >
+          <Button
+            aria-label="הקטנת המסמך"
+            disabled={zoom <= MIN_ZOOM_PERCENT}
+            onClick={() => selectManualZoom(zoom - ZOOM_STEP_PERCENT)}
+            size="icon-sm"
+            variant="quiet"
+          >
+            <Minus aria-hidden="true" className="size-icon-md" />
+          </Button>
+          <output
+            aria-live="polite"
+            className="min-w-12 text-center text-label font-semibold tabular-nums text-cv-text"
+          >
+            {shownZoom}%
+          </output>
+          <Button
+            aria-label="הגדלת המסמך"
+            disabled={zoom >= MAX_ZOOM_PERCENT}
+            onClick={() => selectManualZoom(zoom + ZOOM_STEP_PERCENT)}
+            size="icon-sm"
+            variant="quiet"
+          >
+            <Plus aria-hidden="true" className="size-icon-md" />
+          </Button>
+          <span aria-hidden="true" className="mx-1 h-5 w-px bg-cv-border" />
+          <button
+            aria-pressed={zoomMode === "fit"}
+            className={cx(
+              "inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-label font-bold transition-colors duration-200",
+              zoomMode === "fit"
+                ? "bg-cv-accent-soft text-cv-text"
+                : "text-cv-text-muted hover:bg-cv-surface-muted hover:text-cv-text",
+            )}
+            onClick={() => setZoomMode("fit")}
+            type="button"
+          >
+            <MoveHorizontal aria-hidden="true" className="size-icon-md" />
+            התאמה לרוחב
+          </button>
+        </div>
+      </div>
     </div>
   );
 };
