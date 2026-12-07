@@ -13,6 +13,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal, TypedDict, cast
 
 AIModel = Literal[
+    "gpt-6-luna",
+    "gpt-6.2-sol",
+    "gpt-6.2-astra",
     "gpt-5.6-luna",
     "gpt-5.6-terra",
     "gpt-5.6-sol",
@@ -25,7 +28,7 @@ ReasoningEffort = Literal["low", "medium", "high"]
 
 DEFAULT_AI_MODEL: AIModel = "gpt-5.6-terra"
 DEFAULT_REASONING_EFFORT: ReasoningEffort = "medium"
-OPENAI_PRICING_VERSION = "openai-2026-09-30"
+OPENAI_PRICING_VERSION = "openai-2026-12-07"
 OPENAI_PRICING_SOURCE = "https://developers.openai.com/api/docs/models/compare"
 ANTHROPIC_PRICING_VERSION = "anthropic-2026-11-03"
 ANTHROPIC_PRICING_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing"
@@ -39,7 +42,8 @@ class AIModelDefinition:
     cached_input_per_million_usd: Decimal
     output_per_million_usd: Decimal
     #: The cache-write input rate; None for a model that charges no cache write.
-    #: GPT-5.6 and later charge 1.25x the uncached input rate (OpenAI Prompt Caching).
+    #: GPT-5.6 and later charge 1.25x the uncached input rate for a 30-minute write
+    #: (OpenAI Prompt Caching).
     cache_write_per_million_usd: Decimal | None
     long_context_threshold_tokens: int = 272_000
     long_context_input_multiplier: Decimal = Decimal("2")
@@ -51,6 +55,30 @@ class AIModelDefinition:
 
 
 AI_MODELS: tuple[AIModelDefinition, ...] = (
+    AIModelDefinition(
+        "gpt-6-luna",
+        "GPT-6 Luna",
+        Decimal("0.10"),
+        Decimal("0.01"),
+        Decimal("0.50"),
+        Decimal("0.125"),
+    ),
+    AIModelDefinition(
+        "gpt-6.2-sol",
+        "GPT-6.2 Sol",
+        Decimal("2.00"),
+        Decimal("0.10"),
+        Decimal("10.00"),
+        Decimal("2.50"),
+    ),
+    AIModelDefinition(
+        "gpt-6.2-astra",
+        "GPT-6.2 Astra",
+        Decimal("8.00"),
+        Decimal("0.40"),
+        Decimal("40.00"),
+        Decimal("10.00"),
+    ),
     AIModelDefinition(
         "gpt-5.6-luna",
         "GPT-5.6 Luna",
@@ -71,10 +99,10 @@ AI_MODELS: tuple[AIModelDefinition, ...] = (
     AIModelDefinition(
         "gpt-5.6-sol",
         "GPT-5.6 Sol",
-        Decimal("4.00"),
-        Decimal("0.40"),
-        Decimal("20.00"),
         Decimal("5.00"),
+        Decimal("0.50"),
+        Decimal("30.00"),
+        Decimal("6.25"),
     ),
     # Claude: cache reads at 0.1x (unless noted) and 5-minute cache writes at 1.25x the input rate.
     # The whole 1M-token context is billed at the standard rate, so no long-context
