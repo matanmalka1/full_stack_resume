@@ -26,7 +26,7 @@ export { PreparationAlerts } from "./stages/verification/PreparationAlerts";
 /* What the projection is asking the reader to decide, for a caller that counts it into a
    badge. Where those decisions are taken stays inside. */
 
-export { preparationResumeDestination, preparationResumeDestinationFromDetail } from "./model/actionDestinations";
+export { preparationResumeDestinationFromDetail } from "./model/actionDestinations";
 export {
   classificationFieldLabels,
   emphasisLabels,

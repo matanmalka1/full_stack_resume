@@ -11,7 +11,6 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -19,7 +18,6 @@ import { applicationListQueryOptions, deleteApplication, invalidateApplicationVi
 import type { ApplicationListItem } from "@/api/contracts";
 import { documentPdfHref, documentPreviewSrc } from "@/api/documents";
 import { DeleteApplicationDialog } from "@/features/application-detail";
-import { preparationResumeDestination, preparationStateLabels } from "@/features/preparation";
 import { routePaths } from "@/navigation/routePaths";
 import { buttonClasses } from "@/ui/Button";
 import { DocumentFrame } from "@/ui/DocumentFrame";
@@ -31,9 +29,7 @@ import { PageShell } from "@/ui/PageShell";
 import { QueryState } from "@/ui/QueryState";
 import { Skeleton } from "@/ui/Skeleton";
 import { StatusBadge } from "@/ui/StatusBadge";
-import { cardClasses } from "@/ui/surface";
 import { useIsPhone } from "@/ui/useIsPhone";
-import { PreparationMeter } from "../components/PreparationMeter";
 import { applicationAttention } from "../model/resumePresentation";
 
 /* Every Application, newest first, in the endpoint's largest page; a list past the
@@ -110,26 +106,6 @@ const NewApplicationFab = () => (
   </>
 );
 
-/* What a CV still in preparation shows where a Ready one shows its document: where it
-   stands and what waits on the reader, if anything. */
-const InProgressPanel = ({ item }: { item: ApplicationListItem }) => {
-  const attention = applicationAttention(item);
-  return (
-    <div className={cardClasses("flex flex-col gap-4 p-5")}>
-      <div className="flex items-center gap-2.5">
-        <PreparationMeter item={item} />
-      </div>
-      <p className="text-body text-cv-text">{preparationStateLabels[item.preparation_state]}</p>
-      {attention === null ? null : (
-        <p className="flex flex-wrap items-center gap-2 text-body text-cv-text">
-          <AttentionBadge />
-          {attention}
-        </p>
-      )}
-    </div>
-  );
-};
-
 /* The way between the list's pages. In a right-to-left page the previous one is on the
    right and the next on the left, so each arrow points where it leads. */
 const ListPager = ({
@@ -166,51 +142,10 @@ const ListPager = ({
   </nav>
 );
 
-/* The chosen CV's head: whose it is on the start side, what to do with it on the end, so
-   the commands sit on the document's edge rather than float above it. The main command
-   comes last, at the far end. On a phone the way back leads, alone on its row, and the
-   commands share one row at equal widths under the heading. */
-const DetailHeader = ({
-  actions,
-  back,
-  item,
-  onDelete,
-}: {
-  actions: ReactNode;
-  back?: ReactNode;
-  item: ApplicationListItem;
-  onDelete: () => void;
-}) => (
-  <div className="flex flex-col gap-3">
-    {back}
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-4">
-      <div className="min-w-0">
-        <h2 className="truncate text-heading-card font-extrabold text-cv-text">
-          <bdi>{item.target_role}</bdi>
-        </h2>
-        <p className="truncate text-support text-cv-text-muted" dir="auto">
-          {item.company}
-        </p>
-      </div>
-      <div className="grid grid-cols-[auto_1fr_1fr] gap-2 lg:flex lg:shrink-0 lg:items-center">
-        <button
-          aria-label="מחיקת קורות החיים"
-          className={buttonClasses("ghost", undefined, "compact")}
-          onClick={onDelete}
-          title="מחיקה"
-          type="button"
-        >
-          <Trash2 aria-hidden="true" className="size-icon-md" />
-        </button>
-        {actions}
-      </div>
-    </div>
-  </div>
-);
-
 /* The reader's CVs in one place: a list beside the chosen one. A Ready CV shows its
-   document - composed on request, the same page the PDF carries - and its file; one still
-   in preparation shows where it stands and the way on. The chosen CV is in the address
+   document - composed on request, the same page the PDF carries - and its file. One still
+   in preparation has no document to show, so its row leads straight to its Application,
+   where its stages and the way on are. The chosen Ready CV is in the address
    (`?application=`), so a link, and every "back" from an Application, opens on it. */
 export const ResumesPage = () => {
   const isPhone = useIsPhone();
@@ -231,9 +166,9 @@ export const ResumesPage = () => {
   const page = Math.min(requestedPage, pageCount - 1);
   const pageItems = ordered.slice(page * ROWS_PER_PAGE, (page + 1) * ROWS_PER_PAGE);
   const requestedId = searchParams.get("application");
-  /* Unasked, a wide screen opens on the newest Ready CV - its document is what this screen
-     is for - and on the newest in preparation when nothing is Ready yet. */
-  const selected = items.find((item) => item.id === requestedId) ?? (isPhone ? undefined : (ready[0] ?? inProgress[0]));
+  /* Only a Ready CV is shown here. Unasked, a wide screen opens on the newest one - its
+     document is what this screen is for. */
+  const selected = ready.find((item) => item.id === requestedId) ?? (isPhone ? undefined : ready[0]);
 
   const select = (applicationId: string | null) => {
     const next = new URLSearchParams(searchParams);
@@ -263,7 +198,7 @@ export const ResumesPage = () => {
           <span className="text-label font-normal text-cv-text-muted">{item.target_role}</span>
         </span>
       }
-      onClick={() => select(item.id)}
+      {...(isReady(item) ? { onClick: () => select(item.id) } : { to: routePaths.application(item.id) })}
       trailing={isReady(item) ? undefined : applicationAttention(item) !== null ? <AttentionBadge /> : "בהכנה"}
     />
   );
@@ -309,77 +244,82 @@ export const ResumesPage = () => {
     </div>
   );
 
-  const backToList = isPhone ? (
+  /* The chosen CV's head. On a phone the way back and the delete share the top row, so
+     the two commands under the name split it evenly; on a wide screen the name holds the
+     start side and the commands the end, the main one last. */
+  const deleteButton = (item: ApplicationListItem) => (
     <button
-      className={buttonClasses("ghost", "self-start -ms-2", "compact")}
-      onClick={() => select(null)}
+      aria-label="מחיקת קורות החיים"
+      className={buttonClasses("ghost", "text-cv-text-muted hover:text-cv-text", "icon")}
+      onClick={() => setDeleting(item)}
+      title="מחיקה"
       type="button"
     >
-      <ArrowRight aria-hidden="true" className="size-icon-md" />
-      חזרה לרשימה
+      <Trash2 aria-hidden="true" className="size-icon-md" />
     </button>
-  ) : null;
-
-  const openApplication = (to: string) => (
-    <Link className={buttonClasses("secondary", undefined, "compact")} to={to}>
-      <ArrowUpLeft aria-hidden="true" className="size-icon-md" />
-      פתיחת המועמדות
-    </Link>
   );
 
   const detail =
-    selected === undefined ? null : (
+    selected?.document_hash == null ? null : (
       <section aria-label={resumeLabel(selected)} className="flex min-w-0 flex-1 flex-col gap-4">
-        {isReady(selected) && selected.document_hash != null ? (
-          <>
-            <DetailHeader
-              actions={
-                <>
-                  {openApplication(routePaths.ready(selected.id))}
-                  <a
-                    className={buttonClasses("primary", undefined, "compact")}
-                    href={documentPdfHref(selected.id, selected.document_hash)}
-                  >
-                    <Download aria-hidden="true" className="size-icon-md" />
-                    הורדת PDF
-                  </a>
-                </>
-              }
-              back={backToList}
-              item={selected}
-              onDelete={() => setDeleting(selected)}
-            />
-            <DocumentFrame
-              className="w-full"
-              key={selected.id}
-              scroll="page"
-              src={documentPreviewSrc(selected.id, selected.document_hash)}
-              title={`קורות החיים: ${resumeLabel(selected)}`}
-            />
-          </>
-        ) : (
-          <>
-            <DetailHeader
-              actions={
-                <>
-                  {openApplication(routePaths.application(selected.id))}
-                  <Link
-                    className={buttonClasses("primary", undefined, "compact")}
-                    to={preparationResumeDestination(selected)}
-                  >
-                    המשך הכנה
-                  </Link>
-                </>
-              }
-              back={backToList}
-              item={selected}
-              onDelete={() => setDeleting(selected)}
-            />
-            <InProgressPanel item={selected} />
-          </>
-        )}
+        {isPhone ? (
+          <div className="-mx-2 -mt-1 flex items-center justify-between">
+            <button className={buttonClasses("ghost", undefined, "compact")} onClick={() => select(null)} type="button">
+              <ArrowRight aria-hidden="true" className="size-icon-md" />
+              חזרה לרשימה
+            </button>
+            {deleteButton(selected)}
+          </div>
+        ) : null}
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between lg:gap-4">
+          <div className="min-w-0">
+            <h2
+              className="line-clamp-2 text-heading-md font-extrabold break-words text-cv-text lg:text-heading-card"
+              dir="auto"
+            >
+              {selected.target_role}
+            </h2>
+            <p className="mt-0.5 truncate text-support text-cv-text-muted" dir="auto">
+              {selected.company}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 lg:flex lg:shrink-0 lg:items-center">
+            {isPhone ? null : deleteButton(selected)}
+            <a
+              className={buttonClasses("primary", "lg:order-last")}
+              href={documentPdfHref(selected.id, selected.document_hash)}
+            >
+              <Download aria-hidden="true" className="size-icon-md" />
+              הורדת PDF
+            </a>
+            <Link className={buttonClasses("secondary")} to={routePaths.ready(selected.id)}>
+              <ArrowUpLeft aria-hidden="true" className="size-icon-md" />
+              פתיחת המועמדות
+            </Link>
+          </div>
+        </div>
+        {/* On a phone the page runs to the screen's edges, so the document is as large
+            as the screen allows. */}
+        <DocumentFrame
+          canvasPadding={isPhone ? 8 : undefined}
+          className="w-full max-sm:-mx-4 max-sm:w-auto max-sm:rounded-none max-sm:border-x-0"
+          key={selected.id}
+          scroll="page"
+          src={documentPreviewSrc(selected.id, selected.document_hash)}
+          title={`קורות החיים: ${resumeLabel(selected)}`}
+        />
       </section>
     );
+
+  /* A wide screen with nothing Ready has no document to show beside the list. */
+  const noDocument = (
+    <EmptyState className="flex min-h-[24rem] flex-1 flex-col items-center justify-center">
+      <h2 className="text-heading-md font-extrabold text-cv-text">עוד אין קורות חיים מוכנים</h2>
+      <p className="mt-2 max-w-md text-body text-cv-text-muted">
+        בחירה במשרה שבהכנה פותחת אותה, עם השלבים שלה והדרך להמשיך.
+      </p>
+    </EmptyState>
+  );
 
   return (
     <PageShell description="כל קורות החיים שלך: מה שמוכן להורדה ומה שעוד בהכנה." title="קורות החיים" titleInPhoneBar>
@@ -399,10 +339,11 @@ export const ResumesPage = () => {
             ) : (
               <div className="flex items-start gap-6">
                 {listColumn}
-                {detail}
+                {detail ?? noDocument}
               </div>
             )}
-            <NewApplicationFab />
+            {/* A phone showing one CV gives its bottom edge to the document. */}
+            {isPhone && detail !== null ? null : <NewApplicationFab />}
             <DeleteApplicationDialog
               application={deleting}
               onCancel={() => setDeleting(null)}
