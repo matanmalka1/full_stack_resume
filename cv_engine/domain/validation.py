@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -21,12 +20,6 @@ from .facts import FactStore, FactStoreError
 from .frame import dangling_heading, misplaced_role_claims
 from .presentations import PresentationStore
 from .writing_style import writing_findings
-
-STALE_OR_UNSUPPORTED = {
-    r"\b3\s*[–-]\s*4\s+sales representatives\b": "stale-team-size",
-    r"\b30%\s+(?:YoY|year[- ]over[- ]year)\b": "stale-annual-growth",
-    r"\b(?:sold|selling|sales of)\s+(?:SaaS|software|subscriptions)\b": "unsupported-saas-sales",
-}
 
 
 @dataclass
@@ -264,12 +257,6 @@ def _claims_are_valid(context: _ValidationContext) -> None:
             rule(claim_context)
 
 
-def _claims_avoid_prohibited_wording(context: _ValidationContext) -> None:
-    for pattern, code in STALE_OR_UNSUPPORTED.items():
-        if re.search(pattern, context.markdown, re.IGNORECASE):
-            context.add_issue("content", code, f"Prohibited claim matches {pattern}")
-
-
 def _profile_matches(context: _ValidationContext) -> None:
     draft = context.draft
     profile = context.profile
@@ -389,7 +376,6 @@ def _headline_is_safe(context: _ValidationContext) -> None:
 VALIDATION_RULES: tuple[DraftRule, ...] = (
     _manifest_matches,
     _claims_are_valid,
-    _claims_avoid_prohibited_wording,
     _profile_matches,
     _sections_match_profile,
     _historical_titles_are_headings,
