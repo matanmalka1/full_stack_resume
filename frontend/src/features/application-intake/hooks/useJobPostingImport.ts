@@ -6,15 +6,22 @@ import type { ImportedJobPosting } from "@/api/contracts";
 export type JobPostingImportState =
   | { status: "idle" }
   | { status: "loading"; url: string }
-  | { status: "done"; filled: ImportedField[]; kept: ImportedField[]; source: ImportedJobPosting["source"] }
+  | ({ status: "done"; source: ImportedJobPosting["source"] } & ImportOutcome)
   | { status: "failed"; reason: JobPostingImportReason | null };
 
 export type ImportedField = "company" | "target_role" | "job_text";
 
+/* What a reading did to the form: the fields it filled, the ones that kept a different
+   text the user had entered, and the ones still empty because the page did not name them. */
+export interface ImportOutcome {
+  filled: ImportedField[];
+  kept: ImportedField[];
+  missing: ImportedField[];
+}
+
 interface UseJobPostingImportOptions {
-  /* Puts what was read into the form and says which fields took it and which already
-     held the user's own text. */
-  apply: (posting: ImportedJobPosting) => { filled: ImportedField[]; kept: ImportedField[] };
+  /* Puts what was read into the form and says what it did. */
+  apply: (posting: ImportedJobPosting) => ImportOutcome;
 }
 
 /* One link read at a time: a second read replaces the first, whose answer is dropped, so
@@ -40,5 +47,12 @@ export const useJobPostingImport = ({ apply }: UseJobPostingImportOptions) => {
     }
   };
 
-  return { state, start: (url: string) => void start(url) };
+  /* Drops a read in flight and its answer, and forgets the last outcome. */
+  const cancel = () => {
+    controller.current?.abort();
+    controller.current = null;
+    setState({ status: "idle" });
+  };
+
+  return { state, start: (url: string) => void start(url), cancel };
 };
