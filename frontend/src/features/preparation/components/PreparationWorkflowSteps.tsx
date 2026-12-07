@@ -12,6 +12,7 @@ import {
   stageForPreparationState,
   workflowDestinations,
   workflowStageLabels,
+  workflowStageShortLabels,
   workflowStages,
 } from "../model/workflowStages";
 
@@ -79,7 +80,7 @@ const stepsFor = (
       index === current ? (stage === "ready" ? "complete" : "current") : index < completed ? "complete" : "upcoming";
 
     return Object.assign(
-      { label: workflowStageLabels[entry], state },
+      { label: workflowStageLabels[entry], short: workflowStageShortLabels[entry], state },
       /* A destination exists only when the corresponding record exists. The projection
          may still draw that stage as upcoming relative to the screen being revisited, but
          hiding its destination would make an existing draft reachable from the board and
@@ -109,6 +110,7 @@ export const useWorkflowSteps = (
   return steps.map((step, index) =>
     Object.assign(
       { label: step.label, state: step.state },
+      step.short === undefined ? {} : { short: step.short },
       index === hereIndex ? { here: true } : {},
       step.href === pathname ? {} : { href: step.href },
     ),

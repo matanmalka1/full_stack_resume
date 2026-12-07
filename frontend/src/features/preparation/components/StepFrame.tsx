@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { ApplicationDetail } from "@/api/contracts";
+import { TemplateSwitcher } from "@/features/templates";
 import { useIsPhone } from "@/ui/useIsPhone";
 import { PhoneActionBar } from "@/ui/PhoneActionBar";
 import { Skeleton } from "@/ui/Skeleton";
@@ -115,6 +116,13 @@ export const StepFrame = ({
             {subtitle ??
               (detail === undefined ? <Skeleton className="inline-block w-48 align-middle" /> : `${role} · ${company}`)}
           </p>
+        </div>
+
+        {/* The template can change at any step, so every step's header carries it: the
+            phone's at the row's end beside whose CV it is, a wide screen's before the
+            step's commands. */}
+        <div className="order-2 flex shrink-0 items-center lg:order-3">
+          <TemplateSwitcher applicationId={applicationId} detail={detail} />
         </div>
 
         {actions === undefined || isPhone ? null : (

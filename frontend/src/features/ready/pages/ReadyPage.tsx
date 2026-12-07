@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Check, ChevronRight, CircleHelp, Download, PencilLine } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { watchedApplicationDetailQueryOptions } from "@/api/applications";
 import { decisionExportQueryOptions, documentPdfHref, documentPreviewSrc, documentQueryOptions } from "@/api/documents";
 import { routePaths } from "@/navigation/routePaths";
 import { useRequiredParam } from "@/navigation/useRequiredParam";
-import { PreparationAlerts } from "@/features/preparation";
+import { PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
+import { TemplateSwitcher } from "@/features/templates";
 import { buttonClasses } from "@/ui/Button";
 import { Callout } from "@/ui/Callout";
 import { CommitBar } from "@/ui/CommitBar";
@@ -69,6 +70,16 @@ export const ReadyPage = () => {
   const applicationQuery = useQuery(watchedApplicationDetailQueryOptions(applicationId));
   const detail = applicationQuery.data;
   const ready = detail?.preparation_state === "ready";
+  const navigate = useNavigate();
+  /* A new template leaves the content approved but its PDF behind, so the reader goes on
+     to the editor, where the PDF is made again. */
+  const templateSwitcher = (
+    <TemplateSwitcher
+      applicationId={applicationId}
+      detail={detail}
+      onApplied={() => void navigate(routePaths.draft(applicationId))}
+    />
+  );
   const documentHash = detail?.document_hash ?? null;
   const documentQuery = useQuery({
     ...documentQueryOptions(applicationId),
@@ -153,10 +164,11 @@ export const ReadyPage = () => {
           <ChevronRight aria-hidden="true" className="size-icon-lg" />
         </Link>
         {detail === undefined ? null : (
-          <p className="min-w-0 truncate text-caption text-cv-text-muted" dir="auto">
+          <p className="min-w-0 flex-1 truncate text-caption text-cv-text-muted" dir="auto">
             {`${detail.application.target_role} · ${detail.application.company}`}
           </p>
         )}
+        {isPhone ? <span className="ms-auto">{templateSwitcher}</span> : null}
       </header>
       <nav aria-label="מיקום" className="mb-5.5 text-support text-cv-text-muted max-lg:hidden">
         <ol className="flex flex-wrap items-center gap-1.5">
@@ -179,6 +191,15 @@ export const ReadyPage = () => {
           <li aria-current="page">מוכן למסירה</li>
         </ol>
       </nav>
+
+      {/* Every stage a tap away, and the template beside them: changing it here returns
+          the document to the editor, where its PDF is made again in the new one. */}
+      <div className="mb-5.5 flex items-center gap-3 max-lg:mb-4">
+        <div className="min-w-0 flex-1">
+          <WorkflowStageRail applicationId={applicationId} detail={detail} stage="ready" />
+        </div>
+        {isPhone ? null : templateSwitcher}
+      </div>
 
       <div className="flex items-start gap-8">
         {isPhone ? null : page}
