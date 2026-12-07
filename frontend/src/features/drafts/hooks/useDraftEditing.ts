@@ -139,14 +139,15 @@ export const useDraftEditing = ({
     },
   });
 
-  /* Reads the document; writes nothing. One key per document: a resent review of the
-     same version is the same command. */
+  /* Reads the document; writes nothing. One key per press: a review again of the same
+     version is a deliberate new reading (the answer is not deterministic), so it must not
+     replay the earlier Operation under a key derived from the hash alone. */
   const writingReview = useMutation({
     mutationFn: async () => {
       if (draft === undefined) {
         throw new Error("a writing review was offered before the draft arrived");
       }
-      return reviewWriting(draft, `${draft.document_hash}:review-writing`);
+      return reviewWriting(draft, `${draft.document_hash}:review-writing:${crypto.randomUUID()}`);
     },
     onSuccess: ({ operation }: QueuedOperation) => {
       queryClient.setQueryData(operationQueryKey(operation.id), operation);

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Generic, Protocol, TypeVar
+from typing import Any, Generic, Literal, Protocol, TypeVar
 
 from ...domain.contracts.analysis_proposal import AnalysisProposal
 from ...domain.contracts.base import StrictModel
@@ -254,6 +254,8 @@ class WritingReviewContext(StrictModel):
 
     language: str
     track: str
+    #: The language every `note` is written in: the app's, whatever the document's.
+    note_language: Literal["he"] = "he"
     #: `{claim_id, section, heading, style, text}` per prose line, in document order.
     lines: list[dict[str, Any]]
 
