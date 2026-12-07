@@ -43,7 +43,7 @@ def login(
         client_ip=client_ip(http_request, services.limits.trusted_proxy_hops),
         presented_token=token,
     )
-    set_session_cookie(response, grant)
+    set_session_cookie(response, grant, services.limits)
     return MeResponse.model_validate(grant.user.model_dump(mode="json"))
 
 
@@ -55,7 +55,7 @@ def login(
 def logout(services: Services, token: SessionToken) -> Response:
     services.accounts.logout(token)
     response = _empty()
-    clear_session_cookie(response)
+    clear_session_cookie(response, services.limits)
     return response
 
 
@@ -67,7 +67,7 @@ def logout(services: Services, token: SessionToken) -> Response:
 def logout_all(services: Services, token: SessionToken) -> Response:
     services.accounts.logout_all(token)
     response = _empty()
-    clear_session_cookie(response)
+    clear_session_cookie(response, services.limits)
     return response
 
 
@@ -86,5 +86,5 @@ def change_password(
 ) -> Response:
     grant = services.accounts.change_password(token, request.current_password, request.new_password)
     response = _empty()
-    set_session_cookie(response, grant)
+    set_session_cookie(response, grant, services.limits)
     return response

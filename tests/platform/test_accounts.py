@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import logging
 import re
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -17,7 +18,7 @@ from starlette.requests import Request
 from cv_engine.admin.cli import main as admin
 from cv_engine.api.app import API_PREFIX, create_app
 from cv_engine.api.client_address import client_ip
-from cv_engine.api.session_cookie import SESSION_COOKIE
+from cv_engine.api.session_cookie import DEV_SESSION_COOKIE, SESSION_COOKIE
 from cv_engine.application.errors import PasswordPolicyFailed, RateLimited, StateConflict
 from cv_engine.domain.accounts import (
     EmailRejected,
@@ -154,6 +155,51 @@ def test_login_sets_a_host_only_secure_http_only_lax_cookie_and_stores_only_its_
     with database_engine.connect() as connection:
         stored = connection.execute(select(user_sessions.c.token_hash)).scalar_one()
     assert stored == sha256_text(token)
+
+
+def _cookie_attributes(cookie: str) -> set[str]:
+    return {part.strip().split("=")[0].lower() for part in cookie.split(";")}
+
+
+def test_a_plain_http_dev_instance_keeps_its_session_without_secure(services) -> None:
+    # Safari drops a `Secure` cookie on http://localhost, and every browser drops one
+    # on a plain-http LAN address; a dev instance's session must still survive there.
+    services.accounts.create_user(EMAIL, PASSWORD)
+    base = build_api_services(services)
+    dev = replace(base, limits=replace(base.limits, dev_origin="http://localhost:5173"))
+    with TestClient(create_app(dev)) as client:
+        response = _login(client)
+
+        assert response.status_code == 200, response.text
+        cookie = response.headers["set-cookie"]
+        assert cookie.startswith(f"{DEV_SESSION_COOKIE}=")
+        assert "secure" not in _cookie_attributes(cookie)
+        assert {"httponly", "path", "expires"} <= _cookie_attributes(cookie)
+        assert "samesite=lax" in cookie.lower()
+        # The plain-http test client's jar sends it back on its own, as Safari would.
+        assert client.get(f"{API_PREFIX}/auth/me").status_code == 200
+
+        logout = client.post(f"{API_PREFIX}/auth/logout", headers=MUTATION_HEADERS)
+        assert logout.headers["set-cookie"].startswith(f"{DEV_SESSION_COOKIE}=")
+
+
+@pytest.mark.parametrize(
+    "limits",
+    [
+        {"public_origin": "https://cv.example.com"},
+        {"dev_origin": "http://localhost:5173", "public_origin": "https://cv.example.com"},
+        {"dev_origin": "https://localhost:5173"},
+    ],
+)
+def test_any_https_instance_keeps_the_host_bound_secure_cookie(services, limits) -> None:
+    services.accounts.create_user(EMAIL, PASSWORD)
+    base = build_api_services(services)
+    configured = replace(base, limits=replace(base.limits, **limits))
+    with TestClient(create_app(configured)) as client:
+        cookie = _login(client).headers["set-cookie"]
+
+    assert cookie.startswith(f"{SESSION_COOKIE}=")
+    assert "secure" in _cookie_attributes(cookie)
 
 
 def test_signing_in_again_ends_the_session_the_browser_presented(api_anonymous) -> None:
