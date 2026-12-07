@@ -143,9 +143,7 @@ export const DocumentFrame = ({
       </section>
       {/* Sticky to the screen's bottom (above a phone's navigation bar), so the controls
           stay at hand over a long page; at the frame's end they rest on its bottom edge. */}
-      <div
-        className="pointer-events-none sticky bottom-[calc(var(--cv-bottom-nav-height)+0.75rem)] z-(--cv-z-content-raised) -mt-14 flex h-14 items-center justify-center"
-      >
+      <div className="pointer-events-none sticky bottom-[calc(var(--cv-bottom-nav-height)+0.75rem)] z-(--cv-z-content-raised) -mt-14 flex h-14 items-center justify-center">
         <div
           aria-label="בקרות זום למסמך"
           className="pointer-events-auto inline-flex items-center gap-0.5 rounded-full border border-cv-hairline bg-cv-surface/90 p-1 shadow-fab backdrop-blur-md"
