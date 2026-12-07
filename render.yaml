@@ -11,7 +11,8 @@
 #   The pooler runs PgBouncer in transaction mode, which breaks the worker's
 #   session advisory lock and Alembic's migration transaction.
 # - CV_PUBLIC_ORIGIN: the service's https:// URL, once Render assigns it.
-# - OPENAI_API_KEY.
+# - OPENAI_API_KEY: the GPT models.
+# - ANTHROPIC_API_KEY: the Claude models.
 
 services:
   - type: web
@@ -31,6 +32,8 @@ services:
       - key: CV_PUBLIC_ORIGIN
         sync: false
       - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
         sync: false
       # One render's Chromium already peaks near the free plan's 512 MB.
       - key: CV_WORKER_CONCURRENCY
