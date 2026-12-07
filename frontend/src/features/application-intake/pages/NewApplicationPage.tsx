@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { useIsPhone } from "@/ui/useIsPhone";
 import { useAiAvailability } from "@/features/settings";
+import { TemplateSwitcher } from "@/features/templates";
 import { routePaths } from "@/navigation/routePaths";
 import { isJobTextWithinBudget } from "@/features/application-detail";
 import { workflowStageLabels, workflowStages } from "@/features/preparation";
@@ -187,7 +188,10 @@ export const NewApplicationPage = () => {
           >
             <X aria-hidden="true" className="size-5.5" />
           </Link>
-          {status}
+          <div className="flex min-w-0 items-center gap-1">
+            {status}
+            <TemplateSwitcher />
+          </div>
         </div>
       ) : null}
 
@@ -202,7 +206,12 @@ export const NewApplicationPage = () => {
         </h1>
         <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <p className="text-label text-cv-text-muted lg:text-body">מדביקים את המודעה, והניתוח יחלץ ממנה את הדרישות.</p>
-          {isPhone ? null : status}
+          {isPhone ? null : (
+            <div className="flex items-center gap-3">
+              {status}
+              <TemplateSwitcher />
+            </div>
+          )}
         </div>
       </div>
 

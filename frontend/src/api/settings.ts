@@ -20,6 +20,20 @@ export const settingsQueryOptions = queryOptions({
   queryFn: ({ signal }) => readSettings(signal),
 });
 
+/* The PATCH contract accepts only the fields a person edits; `Settings` also carries
+   server-computed fields (pricing, availability) that must never round-trip back as a
+   write. Kept in one place so every writer - the Settings form and the template picker
+   on the CV steps - sends exactly what the request takes. */
+export const editableSettings = (settings: Settings): UpdateSettingsRequest => ({
+  auto_generate_when_review_not_required: settings.auto_generate_when_review_not_required,
+  default_ai_model: settings.default_ai_model,
+  default_reasoning_effort: settings.default_reasoning_effort,
+  ui_density: settings.ui_density,
+  ui_text_size: settings.ui_text_size,
+  ui_theme: settings.ui_theme,
+  default_template: settings.default_template ?? null,
+});
+
 export const updateSettings = async (body: UpdateSettingsRequest, etag: string): Promise<SettingsRead> => {
   const response = await apiRequest<Settings>("/api/v1/settings", {
     method: "PATCH",

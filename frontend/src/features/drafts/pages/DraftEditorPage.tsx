@@ -20,7 +20,7 @@ import { QueryState } from "@/ui/QueryState";
 import { Skeleton } from "@/ui/Skeleton";
 import { useIsPhone } from "@/ui/useIsPhone";
 import { OperationOverlay, type PendingWork, isOperationLive, operationTypeLabels } from "@/features/operations";
-import { PreparationAlerts } from "@/features/preparation";
+import { PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
 import { type DraftApprovalState, DraftApprovalNote, DraftApproveButton } from "../components/DraftApproval";
 import { DraftAttentionPanel } from "../components/DraftAttentionPanel";
 import { DraftApprovalDialog } from "../components/DraftApprovalDialog";
@@ -29,6 +29,7 @@ import { DraftEditorNotices } from "../components/DraftEditorNotices";
 import { DraftEmptyState } from "../components/DraftEmptyState";
 import { DraftFitCard } from "../components/DraftFitCard";
 import { DraftHeader } from "../components/DraftHeader";
+import { TemplateSwitcher } from "@/features/templates";
 import { DraftHistoryControls } from "../components/DraftHistoryControls";
 import { DraftOutlineEditor } from "../components/DraftOutlineEditor";
 import { DraftPreview } from "../components/DraftPreview";
@@ -444,6 +445,12 @@ export const DraftEditorPage = () => {
           actions={
             draft === undefined ? undefined : (
               <>
+                <TemplateSwitcher
+                  applicationId={applicationId}
+                  detail={detail}
+                  disabled={operationLive || resolving}
+                  onApply={chooseTemplate}
+                />
                 <DraftPreviewToggle mode={mode} onModeChange={changeMode} />
                 {approvable && !isPhone ? <DraftApproveButton state={approval} /> : null}
               </>
@@ -452,6 +459,9 @@ export const DraftEditorPage = () => {
           applicationId={applicationId}
           detail={detail}
         />
+        {/* Every stage a tap away. Its links pass through the capture above, so leaving
+            for another step saves the open edits first, as any link out of the editor does. */}
+        <WorkflowStageRail applicationId={applicationId} detail={detail} stage="draft" />
 
         <QueryState
           error={applicationError}

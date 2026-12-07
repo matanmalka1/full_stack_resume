@@ -13,6 +13,9 @@
 /* The four stages' names, for the new-job screen's stepper: the step before an
    Application exists draws the same stages without a record to locate it in. */
 export { workflowStageLabels, workflowStages } from "./model/workflowStages";
+/* The stage rail, for a step whose header is its own rather than the preparation
+   screens' frame: the Application hub, the draft editor and the ready document. */
+export { WorkflowStageRail } from "./components/WorkflowStageRail";
 /* What the projection is refusing and why, with the way to the control that answers it.
    The draft editor and the ready screen report the same review reasons and warnings this
    screen does, so it

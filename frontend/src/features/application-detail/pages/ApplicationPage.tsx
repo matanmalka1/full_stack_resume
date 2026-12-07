@@ -6,6 +6,8 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { watchedApplicationDetailQueryOptions } from "@/api/applications";
 import type { ApplicationDetail } from "@/api/contracts";
 import { documentPdfHref } from "@/api/documents";
+import { WorkflowStageRail } from "@/features/preparation";
+import { TemplateSwitcher } from "@/features/templates";
 import { routePaths } from "@/navigation/routePaths";
 import { useRequiredParam } from "@/navigation/useRequiredParam";
 import { buttonClasses } from "@/ui/Button";
@@ -126,7 +128,10 @@ export const ApplicationPage = () => {
           <ChevronRight aria-hidden="true" className="size-icon-lg" />
         </Link>
         {application === undefined || deleted ? null : (
-          <ApplicationActionsMenu {...actions} company={application.company} placement="phone" />
+          <div className="flex items-center gap-1">
+            <TemplateSwitcher applicationId={applicationId} detail={detail} />
+            <ApplicationActionsMenu {...actions} company={application.company} placement="phone" />
+          </div>
         )}
       </div>
 
@@ -171,6 +176,7 @@ export const ApplicationPage = () => {
         </div>
         {application === undefined || deleted || next === null ? null : (
           <div className="flex items-center gap-2 max-lg:hidden">
+            <TemplateSwitcher applicationId={applicationId} detail={detail} />
             <ApplicationActionsMenu {...actions} company={application.company} placement="desktop" />
             <Link className={buttonClasses("primary", "shadow-action")} to={next.to}>
               {next.label}
@@ -178,6 +184,15 @@ export const ApplicationPage = () => {
           </div>
         )}
       </div>
+
+      {/* The stages of this Application's CV, every one that exists a tap away: the hub
+          is where a reader lands from the board, so it is where the way to any step
+          starts. */}
+      {deleted ? null : (
+        <div className="mt-4 lg:mt-5.5">
+          <WorkflowStageRail applicationId={applicationId} detail={detail} />
+        </div>
+      )}
 
       <div className="mt-4 flex flex-col gap-4 lg:mt-5.5">
         {deleteMutation.error === null ? null : (

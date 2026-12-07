@@ -36,6 +36,15 @@ export const workflowStageLabels: Record<WorkflowStage, string> = {
   ready: "מוכן למסירה",
 };
 
+/* The same stages in one word each, for the phone's step bar, where four cells share the
+   width of the screen. The full name stays the step's heading and its accessible name. */
+export const workflowStageShortLabels: Record<WorkflowStage, string> = {
+  intake: "משרה",
+  analysis: "ניתוח",
+  draft: "טיוטה",
+  ready: "מוכן",
+};
+
 /* Where the backend's PreparationState sits in the landmark. Exhaustive over the
    generated union, so a state added to the projection fails the build here rather than
    leaving the landmark on whichever stage it happened to be showing.
@@ -86,7 +95,10 @@ export const workflowDestinations = (
       ? routePaths.verification(applicationId)
       : undefined;
 
+  /* Intake's own screen creates the Application, so once one exists the stage reopens
+     the record it created: the job, its details and where its CV stands. */
   return {
+    intake: routePaths.application(applicationId),
     analysis: routePaths.analysis(applicationId),
     ...(draftStep === undefined ? {} : { draft: draftStep }),
     ...(detail?.preparation_state === "ready" ? { ready: routePaths.ready(applicationId) } : {}),
