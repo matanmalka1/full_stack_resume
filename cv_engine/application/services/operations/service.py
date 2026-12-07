@@ -344,14 +344,10 @@ class OperationSubmissionService:
         idempotency_key: str,
         gap_questions: GapQuestionService,
     ) -> OperationView:
-        """§13a: queue drafting one pending fact from the user's answer to one question."""
+        """§13a: queue one interview turn on one question: a follow-up, or the fact."""
         self._load_active_application(actor, command.application_id)
-        if not command.answer.strip():
-            raise PreconditionFailed("an answer must say something")
         command = self._freeze_ai_execution(actor, command)
-        question = gap_questions.question_source(
-            actor, command.application_id, command.gap_question_id
-        )
+        question, command = gap_questions.turn_source(actor, command)
         request = CreateOperation(
             application_id=command.application_id,
             operation_type=OperationType.DRAFT_GAP_FACT,

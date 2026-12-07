@@ -1,6 +1,6 @@
-"""Gap questions (state-and-use-cases.md §13a): ask, answer, skip, read.
+"""Gap questions (state-and-use-cases.md §13a): ask, answer in turns, skip, read.
 
-Asking and answering are Operations (`202` with the Operation to poll); skipping and
+Asking and each answer are Operations (`202` with the Operation to poll); skipping and
 reading are synchronous. Each route is one application command or query, addressed
 to the Application that owns the questions.
 """
@@ -67,7 +67,7 @@ def ask_gap_questions(
     "/{question_id}/answer",
     response_model=OperationResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Answer one question; a pending fact is drafted from the answer",
+    summary="Answer one question; the AI asks a follow-up or drafts a pending fact",
 )
 def answer_gap_question(
     application_id: str,
@@ -78,13 +78,18 @@ def answer_gap_question(
     response: Response,
     idempotency_key: IdempotencyKey = None,
 ) -> OperationResponse:
-    """`202`. The fact it drafts is `pending`: it counts only once the user confirms it."""
+    """`202`. The Operation asks one follow-up question, or drafts a fact from every
+    answer so far; the fact is `pending` and counts only once the user confirms it.
+    `412` when the first answer lacks `experience`, or an answer is empty without
+    `finish`; `409` once the question has an outcome."""
     queued = services.operation_submissions.submit_gap_answer(
         actor,
         DraftGapFactCommand(
             application_id=application_id,
             gap_question_id=question_id,
             answer=request.answer,
+            experience=request.experience,
+            finish=request.finish,
         ),
         idempotency_key=idempotency_key or new_id(),
         gap_questions=services.gap_questions,

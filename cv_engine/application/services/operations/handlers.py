@@ -69,8 +69,8 @@ from ..drafts.activation import DraftActivation
 from ..gap_questions import (
     GapQuestionActivation,
     GapQuestionService,
-    PreparedGapFact,
     PreparedGapQuestions,
+    PreparedGapTurn,
 )
 from ..rendering import ExecutedRender, RenderingService
 from .failures import failure_code_for, failure_reason_for, safe_failure_detail_for
@@ -491,7 +491,11 @@ class GapQuestionsOperationHandler(AITaskHandler):
 
 
 class GapFactOperationHandler(AITaskHandler):
-    """`draft_gap_fact`: one pending fact and the answer beside it, or nothing."""
+    """`draft_gap_fact`: one interview turn, and the pending fact when one is drafted.
+
+    A turn that asks a follow-up names its question as the output; one that drafts
+    names the fact. A refused draft writes nothing, not even the turn.
+    """
 
     def __init__(self, service: GapQuestionService, activation: GapQuestionActivation):
         self.service = service
@@ -505,14 +509,16 @@ class GapFactOperationHandler(AITaskHandler):
         try:
             self.activation.verify_answer_sources(tx, owner(operation), self._command(operation))
         except (UnknownRecord, StateConflict, LineageBroken) as exc:
-            raise SourceChanged("The question was answered or skipped meanwhile.") from exc
+            raise SourceChanged(
+                "The question was answered, skipped or moved on meanwhile."
+            ) from exc
 
     def execute(self, operation, still_owned) -> PreparedOperation:
         if not still_owned():
             return PreparedOperation()
         try:
             return self.prepared(
-                self.service.prepare_fact(
+                self.service.prepare_turn(
                     owner(operation),
                     self._command(operation),
                     operation_id=operation.id,
@@ -523,14 +529,20 @@ class GapFactOperationHandler(AITaskHandler):
             raise self._classified(operation, exc) from exc
 
     def activate(self, tx: WriteTransaction, operation, prepared):
-        if not isinstance(prepared.value, PreparedGapFact):
+        if not isinstance(prepared.value, PreparedGapTurn):
             raise TypeError("gap fact handler received an invalid prepared value")
         try:
-            fact_id = self.activation.activate_fact(
+            fact_id = self.activation.activate_turn(
                 tx, owner(operation), self._command(operation), prepared.value, operation.id
             )
         except StateConflict as exc:
             raise SourceChanged("The question or the facts changed before activation.") from exc
+        if fact_id is None:
+            return (
+                OperationOutputReference(
+                    output_type="gap_question", output_id=prepared.value.question.id
+                ),
+            )
         return (OperationOutputReference(output_type="fact", output_id=fact_id),)
 
 

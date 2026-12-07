@@ -517,8 +517,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Answer one question; a pending fact is drafted from the answer
-         * @description `202`. The fact it drafts is `pending`: it counts only once the user confirms it.
+         * Answer one question; the AI asks a follow-up or drafts a pending fact
+         * @description `202`. The Operation asks one follow-up question, or drafts a fact from every
+         *     answer so far; the fact is `pending` and counts only once the user confirms it.
+         *     `412` when the first answer lacks `experience`, or an answer is empty without
+         *     `finish`; `409` once the question has an outcome.
          */
         post: operations["answer_gap_question_api_v1_applications__application_id__gap_questions__question_id__answer_post"];
         delete?: never;
@@ -1051,11 +1054,26 @@ export interface components {
         };
         /**
          * AnswerGapQuestionRequest
-         * @description The user's own answer, in their words; it is the only source of the fact.
+         * @description The user's next answer, in their words; the answers are the only source of the fact.
+         *
+         *     `experience` is required with the first answer: whether the user has the
+         *     experience (`yes`) or part of it (`partial`); having none is a skip. `finish` asks
+         *     for the fact now instead of another question; with it `answer` may be empty once
+         *     an earlier answer is on record.
          */
         AnswerGapQuestionRequest: {
-            /** Answer */
+            /**
+             * Answer
+             * @default
+             */
             answer: string;
+            /** Experience */
+            experience?: ("yes" | "partial") | null;
+            /**
+             * Finish
+             * @default false
+             */
+            finish: boolean;
         };
         /** ApplicationDetailResponse */
         ApplicationDetailResponse: {
@@ -2083,23 +2101,42 @@ export interface components {
             reason: string;
         };
         /**
+         * GapInterviewTurnResponse
+         * @description One turn of the interview: the question asked, and the user's answer.
+         */
+        GapInterviewTurnResponse: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
+        };
+        /**
          * GapQuestionResponse
-         * @description One question and its outcome.
+         * @description One question, the interview on it, and its outcome.
          *
-         *     `state`: `open` (unanswered), `drafting` (a `draft_gap_fact` is queued or
-         *     running), `answered` (`fact` holds the drafted fact; `fact.status` is `pending`
-         *     until confirmed), `skipped`. `draft_operation` is the newest `draft_gap_fact`
-         *     for this question, live or terminal.
+         *     `state`: `open` (waiting on the user's next answer to `current_question`),
+         *     `drafting` (a `draft_gap_fact` turn is queued or running), `answered` (`fact`
+         *     holds the drafted fact; `fact.status` is `pending` until confirmed), `skipped`.
+         *     `turns` are the answers so far, each with the question it answered. `answers_left`
+         *     is how many more the interview takes before the fact is drafted.
+         *     `draft_operation` is the newest `draft_gap_fact` for this question, live or
+         *     terminal.
          */
         GapQuestionResponse: {
             /** Answer */
             answer?: string | null;
+            /** Answers Left */
+            answers_left: number;
             /**
              * Coverage
              * @enum {string}
              */
             coverage: "partial" | "unsupported";
+            /** Current Question */
+            current_question: string;
             draft_operation?: components["schemas"]["OperationResponse"] | null;
+            /** Experience */
+            experience?: ("yes" | "partial") | null;
             fact?: components["schemas"]["FactResponse"] | null;
             /** Id */
             id: string;
@@ -2121,6 +2158,8 @@ export interface components {
              * @enum {string}
              */
             state: "open" | "drafting" | "answered" | "skipped";
+            /** Turns */
+            turns: components["schemas"]["GapInterviewTurnResponse"][];
         };
         /**
          * GapQuestionSetResponse

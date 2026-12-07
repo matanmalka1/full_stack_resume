@@ -127,18 +127,35 @@
       },
       "AnswerGapQuestionRequest": {
         "additionalProperties": false,
-        "description": "The user's own answer, in their words; it is the only source of the fact.",
+        "description": "The user's next answer, in their words; the answers are the only source of the fact.\n\n`experience` is required with the first answer: whether the user has the\nexperience (`yes`) or part of it (`partial`); having none is a skip. `finish` asks\nfor the fact now instead of another question; with it `answer` may be empty once\nan earlier answer is on record.",
         "properties": {
           "answer": {
+            "default": "",
             "maxLength": 2000,
-            "minLength": 1,
             "title": "Answer",
             "type": "string"
+          },
+          "experience": {
+            "anyOf": [
+              {
+                "enum": [
+                  "yes",
+                  "partial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience"
+          },
+          "finish": {
+            "default": false,
+            "title": "Finish",
+            "type": "boolean"
           }
         },
-        "required": [
-          "answer"
-        ],
         "title": "AnswerGapQuestionRequest",
         "type": "object"
       },
@@ -3002,9 +3019,29 @@
         "title": "FactTransitionRequest",
         "type": "object"
       },
+      "GapInterviewTurnResponse": {
+        "additionalProperties": false,
+        "description": "One turn of the interview: the question asked, and the user's answer.",
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "GapInterviewTurnResponse",
+        "type": "object"
+      },
       "GapQuestionResponse": {
         "additionalProperties": false,
-        "description": "One question and its outcome.\n\n`state`: `open` (unanswered), `drafting` (a `draft_gap_fact` is queued or\nrunning), `answered` (`fact` holds the drafted fact; `fact.status` is `pending`\nuntil confirmed), `skipped`. `draft_operation` is the newest `draft_gap_fact`\nfor this question, live or terminal.",
+        "description": "One question, the interview on it, and its outcome.\n\n`state`: `open` (waiting on the user's next answer to `current_question`),\n`drafting` (a `draft_gap_fact` turn is queued or running), `answered` (`fact`\nholds the drafted fact; `fact.status` is `pending` until confirmed), `skipped`.\n`turns` are the answers so far, each with the question it answered. `answers_left`\nis how many more the interview takes before the fact is drafted.\n`draft_operation` is the newest `draft_gap_fact` for this question, live or\nterminal.",
         "properties": {
           "answer": {
             "anyOf": [
@@ -3017,12 +3054,20 @@
             ],
             "title": "Answer"
           },
+          "answers_left": {
+            "title": "Answers Left",
+            "type": "integer"
+          },
           "coverage": {
             "enum": [
               "partial",
               "unsupported"
             ],
             "title": "Coverage",
+            "type": "string"
+          },
+          "current_question": {
+            "title": "Current Question",
             "type": "string"
           },
           "draft_operation": {
@@ -3034,6 +3079,21 @@
                 "type": "null"
               }
             ]
+          },
+          "experience": {
+            "anyOf": [
+              {
+                "enum": [
+                  "yes",
+                  "partial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience"
           },
           "fact": {
             "anyOf": [
@@ -3083,6 +3143,13 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/GapInterviewTurnResponse"
+            },
+            "title": "Turns",
+            "type": "array"
           }
         },
         "required": [
@@ -3093,6 +3160,9 @@
           "importance",
           "coverage",
           "question",
+          "current_question",
+          "turns",
+          "answers_left",
           "state"
         ],
         "title": "GapQuestionResponse",
@@ -6633,7 +6703,7 @@
     },
     "/api/v1/applications/{application_id}/gap-questions/{question_id}/answer": {
       "post": {
-        "description": "`202`. The fact it drafts is `pending`: it counts only once the user confirms it.",
+        "description": "`202`. The Operation asks one follow-up question, or drafts a fact from every\nanswer so far; the fact is `pending` and counts only once the user confirms it.\n`412` when the first answer lacks `experience`, or an answer is empty without\n`finish`; `409` once the question has an outcome.",
         "operationId": "answer_gap_question_api_v1_applications__application_id__gap_questions__question_id__answer_post",
         "parameters": [
           {
@@ -6715,7 +6785,7 @@
             "description": "The request did not match the API contract."
           }
         },
-        "summary": "Answer one question; a pending fact is drafted from the answer",
+        "summary": "Answer one question; the AI asks a follow-up or drafts a pending fact",
         "tags": [
           "gap-questions"
         ]
