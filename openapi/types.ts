@@ -975,7 +975,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol" | "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-sonnet-5";
+            id: "gpt-6-luna" | "gpt-6.2-sol" | "gpt-6.2-astra" | "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol" | "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-sonnet-5";
             /** Input Per Million Usd */
             input_per_million_usd: string;
             /** Label */
@@ -2503,7 +2503,7 @@ export interface components {
              * Default Ai Model
              * @enum {string}
              */
-            default_ai_model: "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol" | "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-sonnet-5";
+            default_ai_model: "gpt-6-luna" | "gpt-6.2-sol" | "gpt-6.2-astra" | "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol" | "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-sonnet-5";
             /**
              * Default Reasoning Effort
              * @enum {string}
@@ -2643,7 +2643,7 @@ export interface components {
              * Default Ai Model
              * @enum {string}
              */
-            default_ai_model: "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol" | "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-sonnet-5";
+            default_ai_model: "gpt-6-luna" | "gpt-6.2-sol" | "gpt-6.2-astra" | "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol" | "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-sonnet-5";
             /**
              * Default Reasoning Effort
              * @enum {string}
