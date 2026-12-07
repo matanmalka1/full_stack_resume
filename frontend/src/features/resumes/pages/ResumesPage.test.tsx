@@ -79,7 +79,7 @@ describe("ResumesPage", () => {
     expect(screen.getByTitle("קורות החיים: Acme · Backend Engineer")).toBeInTheDocument();
   });
 
-  it("shows where a CV in preparation stands and the way on to its step", async () => {
+  it("leads a CV in preparation straight to its Application", async () => {
     const reason = {
       code: "PENDING_FACT_REQUIRES_RESOLUTION",
       message: "m",
@@ -88,12 +88,16 @@ describe("ResumesPage", () => {
     };
     renderPage([draftItem("app-0", "Draftco", { review_reasons: [reason] }), readyItem("app-1", "Acme")]);
 
-    fireEvent.click(await screen.findByRole("button", { name: /Draftco/ }));
+    expect(await screen.findByRole("link", { name: /Draftco/ })).toHaveAttribute("href", "/applications/app-0");
+    expect(screen.getByText("דורש טיפול")).toBeInTheDocument();
+    expect(screen.getByTitle("קורות החיים: Acme · Backend Engineer")).toBeInTheDocument();
+  });
 
-    expect(screen.getByRole("link", { name: "המשך הכנה" })).toHaveAttribute("href", "/applications/app-0/draft");
-    expect(screen.getByText("טיוטה בעבודה")).toBeInTheDocument();
-    expect(screen.getAllByText("דורש טיפול").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("link", { name: "הורדת PDF" })).not.toBeInTheDocument();
+  it("shows no CV panel beside the list when none is Ready", async () => {
+    renderPage([draftItem("app-0", "Draftco")]);
+
+    expect(await screen.findByText("עוד אין קורות חיים מוכנים")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "המשך הכנה" })).not.toBeInTheDocument();
   });
 
   it("switches the preview to the chosen CV", async () => {
