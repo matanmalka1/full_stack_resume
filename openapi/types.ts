@@ -975,7 +975,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol";
+            id: "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol" | "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-sonnet-5";
             /** Input Per Million Usd */
             input_per_million_usd: string;
             /** Label */
@@ -1509,9 +1509,9 @@ export interface components {
             /**
              * Provider
              * @default openai
-             * @constant
+             * @enum {string}
              */
-            provider: "openai";
+            provider: "openai" | "anthropic";
             track_override?: components["schemas"]["Track"] | null;
         };
         /** CreateApplicationRequest */
@@ -1548,9 +1548,9 @@ export interface components {
             /**
              * Provider
              * @default openai
-             * @constant
+             * @enum {string}
              */
-            provider: "openai";
+            provider: "openai" | "anthropic";
         };
         /** DecisionExportResponse */
         DecisionExportResponse: {
@@ -2503,7 +2503,7 @@ export interface components {
              * Default Ai Model
              * @enum {string}
              */
-            default_ai_model: "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol";
+            default_ai_model: "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol" | "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-sonnet-5";
             /**
              * Default Reasoning Effort
              * @enum {string}
@@ -2643,7 +2643,7 @@ export interface components {
              * Default Ai Model
              * @enum {string}
              */
-            default_ai_model: "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol";
+            default_ai_model: "gpt-5.6-luna" | "gpt-5.6-terra" | "gpt-5.6-sol" | "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-sonnet-5";
             /**
              * Default Reasoning Effort
              * @enum {string}

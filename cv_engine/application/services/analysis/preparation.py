@@ -53,8 +53,8 @@ class AnalysisPreparation:
         job_text = source.job_text
         knowledge = service.load_knowledge(actor)
         profiles = knowledge.profiles
-        if command.provider != "openai" or operation_id is None:
-            raise PreconditionFailed("analysis requires an OpenAI Operation")
+        if operation_id is None:
+            raise PreconditionFailed("analysis requires an AI Operation")
         override_candidates: dict[OverrideKey, str | None] = {
             "track": command.track_override,
             "profile": command.profile_override,

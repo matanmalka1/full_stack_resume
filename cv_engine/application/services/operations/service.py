@@ -15,6 +15,7 @@ from ...ai_configuration import (
     ReasoningEffort,
     normalize_ai_model,
     normalize_reasoning_effort,
+    provider_for_model,
 )
 from ...commands import (
     AnalyzeCommand,
@@ -63,7 +64,7 @@ def draft_operation_request(
         payload=command.model_dump(mode="json"),
         idempotency_key=idempotency_key,
         sources=sources,
-        provider="openai",
+        provider=provider_for_model(command.model),
         model=command.model,
         reasoning_effort=validated_reasoning_effort(command.reasoning_effort),
     )
@@ -112,7 +113,10 @@ class OperationSubmissionService:
         model, effort = self._ai_execution(
             stored or self._stored_settings(actor), command.model, command.reasoning_effort
         )
-        return command.model_copy(update={"model": model, "reasoning_effort": effort})
+        update = {"model": model, "reasoning_effort": effort}
+        if "provider" in type(command).model_fields:
+            update["provider"] = provider_for_model(model)
+        return command.model_copy(update=update)
 
     def _load_active_application(self, actor: Actor, application_id: str) -> dict[str, object]:
         try:
@@ -252,7 +256,7 @@ class OperationSubmissionService:
             payload=command.model_dump(mode="json"),
             idempotency_key=idempotency_key,
             sources=sources,
-            provider="openai",
+            provider=provider_for_model(command.model),
             model=command.model,
             reasoning_effort=validated_reasoning_effort(command.reasoning_effort),
         )

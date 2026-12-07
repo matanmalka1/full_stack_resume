@@ -23,7 +23,10 @@
             "enum": [
               "gpt-5.6-luna",
               "gpt-5.6-terra",
-              "gpt-5.6-sol"
+              "gpt-5.6-sol",
+              "claude-opus-5-5",
+              "claude-sonnet-5-5",
+              "claude-sonnet-5"
             ],
             "title": "Id",
             "type": "string"
@@ -1567,8 +1570,11 @@
             ]
           },
           "provider": {
-            "const": "openai",
             "default": "openai",
+            "enum": [
+              "openai",
+              "anthropic"
+            ],
             "title": "Provider",
             "type": "string"
           },
@@ -1679,8 +1685,11 @@
             "type": "string"
           },
           "provider": {
-            "const": "openai",
             "default": "openai",
+            "enum": [
+              "openai",
+              "anthropic"
+            ],
             "title": "Provider",
             "type": "string"
           }
@@ -4204,7 +4213,10 @@
             "enum": [
               "gpt-5.6-luna",
               "gpt-5.6-terra",
-              "gpt-5.6-sol"
+              "gpt-5.6-sol",
+              "claude-opus-5-5",
+              "claude-sonnet-5-5",
+              "claude-sonnet-5"
             ],
             "title": "Default Ai Model",
             "type": "string"
@@ -4545,7 +4557,10 @@
             "enum": [
               "gpt-5.6-luna",
               "gpt-5.6-terra",
-              "gpt-5.6-sol"
+              "gpt-5.6-sol",
+              "claude-opus-5-5",
+              "claude-sonnet-5-5",
+              "claude-sonnet-5"
             ],
             "title": "Default Ai Model",
             "type": "string"

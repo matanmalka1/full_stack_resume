@@ -20,6 +20,7 @@ from ...domain.contracts.analysis import JobAnalysis
 from ...domain.contracts.validation import ValidationReport
 from ...domain.document import ContentCheck, PreparationState
 from ...domain.templates import TemplateName
+from ..ai_configuration import AIProviderName
 from ._base import BoundaryDTO, DuplicateMatchReason, WriteClient
 
 SOURCE_URL_MAX_CHARACTERS = 2048
@@ -97,7 +98,8 @@ class AnalyzeCommand(BoundaryDTO):
     #: Internal flag carried to persistence so an explicit decision is refused
     #: while an Operation that can replace the analysis context is active.
     refuse_matching_context_operation: bool = False
-    provider: Literal["openai"] = "openai"
+    #: Frozen at submission from the model; a client value is overwritten.
+    provider: AIProviderName = "openai"
     model: str | None = None
     reasoning_effort: str | None = None
     #: Set by submission from Settings, never by a client: present when automatic
@@ -159,7 +161,8 @@ class DraftCommand(BoundaryDTO):
 
     application_id: str
     expected_document_hash: str = DocumentHash
-    provider: Literal["openai"] = "openai"
+    #: Frozen at submission from the model; a client value is overwritten.
+    provider: AIProviderName = "openai"
     model: str | None = None
     reasoning_effort: str | None = None
 

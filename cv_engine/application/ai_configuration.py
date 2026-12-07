@@ -1,4 +1,4 @@
-"""Allowed AI execution choices and auditable OpenAI pricing.
+"""Allowed AI execution choices and auditable provider pricing.
 
 The Web client receives this catalog from the application instead of carrying its own
 model or price list. Prices are a versioned snapshot: provider artifacts retain the
@@ -12,13 +12,23 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal, TypedDict, cast
 
-AIModel = Literal["gpt-5.6-luna", "gpt-5.6-terra", "gpt-5.6-sol"]
+AIModel = Literal[
+    "gpt-5.6-luna",
+    "gpt-5.6-terra",
+    "gpt-5.6-sol",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-sonnet-5",
+]
+AIProviderName = Literal["openai", "anthropic"]
 ReasoningEffort = Literal["low", "medium", "high"]
 
 DEFAULT_AI_MODEL: AIModel = "gpt-5.6-terra"
 DEFAULT_REASONING_EFFORT: ReasoningEffort = "medium"
-PRICING_VERSION = "openai-2026-09-30"
-PRICING_SOURCE = "https://developers.openai.com/api/docs/models/compare"
+OPENAI_PRICING_VERSION = "openai-2026-09-30"
+OPENAI_PRICING_SOURCE = "https://developers.openai.com/api/docs/models/compare"
+ANTHROPIC_PRICING_VERSION = "anthropic-2026-11-03"
+ANTHROPIC_PRICING_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing"
 
 
 @dataclass(frozen=True)
@@ -35,6 +45,9 @@ class AIModelDefinition:
     long_context_input_multiplier: Decimal = Decimal("2")
     long_context_output_multiplier: Decimal = Decimal("1.5")
     recommended: bool = False
+    provider: AIProviderName = "openai"
+    pricing_version: str = OPENAI_PRICING_VERSION
+    pricing_source: str = OPENAI_PRICING_SOURCE
 
 
 AI_MODELS: tuple[AIModelDefinition, ...] = (
@@ -62,6 +75,52 @@ AI_MODELS: tuple[AIModelDefinition, ...] = (
         Decimal("0.40"),
         Decimal("20.00"),
         Decimal("5.00"),
+    ),
+    # Claude: cache reads at 0.1x (unless noted) and 5-minute cache writes at 1.25x the input rate.
+    # The whole 1M-token context is billed at the standard rate, so no long-context
+    # premium applies.
+    AIModelDefinition(
+        "claude-opus-5-5",
+        "Claude Opus 5.5",
+        Decimal("4.00"),
+        Decimal("0.20"),
+        Decimal("20.00"),
+        Decimal("5.00"),
+        long_context_threshold_tokens=1_000_000,
+        long_context_input_multiplier=Decimal("1"),
+        long_context_output_multiplier=Decimal("1"),
+        provider="anthropic",
+        pricing_version=ANTHROPIC_PRICING_VERSION,
+        pricing_source=ANTHROPIC_PRICING_SOURCE,
+    ),
+    # Sonnet 5.5 reads its cache at $0.10, below the 0.1x of the other Claude models.
+    AIModelDefinition(
+        "claude-sonnet-5-5",
+        "Claude Sonnet 5.5",
+        Decimal("2.00"),
+        Decimal("0.10"),
+        Decimal("10.00"),
+        Decimal("2.50"),
+        long_context_threshold_tokens=1_000_000,
+        long_context_input_multiplier=Decimal("1"),
+        long_context_output_multiplier=Decimal("1"),
+        provider="anthropic",
+        pricing_version=ANTHROPIC_PRICING_VERSION,
+        pricing_source=ANTHROPIC_PRICING_SOURCE,
+    ),
+    AIModelDefinition(
+        "claude-sonnet-5",
+        "Claude Sonnet 5",
+        Decimal("2.00"),
+        Decimal("0.20"),
+        Decimal("10.00"),
+        Decimal("2.50"),
+        long_context_threshold_tokens=1_000_000,
+        long_context_input_multiplier=Decimal("1"),
+        long_context_output_multiplier=Decimal("1"),
+        provider="anthropic",
+        pricing_version=ANTHROPIC_PRICING_VERSION,
+        pricing_source=ANTHROPIC_PRICING_SOURCE,
     ),
 )
 AI_MODEL_IDS: tuple[AIModel, ...] = tuple(item.id for item in AI_MODELS)
@@ -95,6 +154,11 @@ def normalize_reasoning_effort(value: str | None) -> ReasoningEffort:
 
 def model_definition(model: str) -> AIModelDefinition:
     return _MODELS_BY_ID[normalize_ai_model(model)]
+
+
+def provider_for_model(model: str | None) -> AIProviderName:
+    """The provider that serves a catalog model; the model alone decides it."""
+    return _MODELS_BY_ID[normalize_ai_model(model)].provider
 
 
 def usd(value: Decimal) -> str:
