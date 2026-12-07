@@ -50,10 +50,10 @@ export const GapFactPanel = ({
   const pending = fact.status === "pending";
 
   return (
-    /* A region of the question's card, set off by a hairline rather than a second card. */
-    <div className="flex flex-col gap-3 border-t border-cv-hairline pt-3">
+    /* A region of the question's card: the card's own zone sets it off, not a second card. */
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-support font-bold text-cv-text-muted">העובדה שנוסחה מהתשובה</p>
+        <p className="text-caption font-bold text-cv-text-muted">העובדה שנוסחה מהתשובות שלך</p>
         <StatusBadge tone={fact.status === "canonical" ? "success" : "neutral"}>{statusWords[fact.status]}</StatusBadge>
       </div>
       <p className="text-body leading-relaxed font-bold text-cv-text" dir="auto">
@@ -71,7 +71,7 @@ export const GapFactPanel = ({
             </Button>
           </div>
           <Checkbox checked={attested} onChange={(event) => setAttested(event.currentTarget.checked)}>
-            בדקתי את ניסוח העובדה והוא נכון ומבוסס על התשובה שלי
+            בדקתי את ניסוח העובדה והוא נכון ומבוסס על התשובות שלי
           </Checkbox>
           <div className="flex flex-wrap gap-2 max-lg:flex-col">
             <Button
