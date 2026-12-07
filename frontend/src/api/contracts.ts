@@ -35,8 +35,6 @@ export type DeletedApplication = ApiSchemas["DeleteApplicationResponse"];
    text it replaces by hash. */
 export type UpdateJobTextRequest = ApiSchemas["UpdateJobTextRequest"];
 export type UpdatedJobText = ApiSchemas["UpdateJobTextResponse"];
-export type UpdateApplicationNotesRequest = ApiSchemas["UpdateApplicationNotesRequest"];
-export type UpdatedApplicationNotes = ApiSchemas["UpdateApplicationNotesResponse"];
 export type DuplicateCheckResult = ApiSchemas["DuplicateCheckResponse"];
 export type DuplicateMatch = ApiSchemas["DuplicateMatchResponse"];
 export type DuplicateMatchReason = DuplicateMatch["matched_on"][number];

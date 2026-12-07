@@ -5,10 +5,10 @@
 
    Nothing here changes the stored content; the download still hands over the original. */
 
-export type DecisionBlock =
+type DecisionBlock =
   { kind: "heading"; text: string } | { kind: "list"; items: string[] } | { kind: "paragraph"; text: string };
 
-export interface DecisionSection {
+interface DecisionSection {
   blocks: DecisionBlock[];
   heading: string | null;
 }

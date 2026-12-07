@@ -13,7 +13,7 @@ interface FactPool {
   outOfSyncCount: number;
 }
 
-export interface FactKindGroup {
+interface FactKindGroup {
   entries: FactPoolEntry[];
   label: string;
   style: string;

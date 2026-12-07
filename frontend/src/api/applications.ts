@@ -11,10 +11,8 @@ import type {
   CreateApplicationRequest,
   CreatedApplication,
   DeletedApplication,
-  UpdatedApplicationNotes,
   UpdatedJobText,
   UpdateJobTextRequest,
-  UpdateApplicationNotesRequest,
   DuplicateCheckResult,
   DuplicateMatch,
   DuplicateMatchReason,
@@ -186,9 +184,6 @@ const applicationListPath = (query: ApplicationListQuery): ApiPath => {
 
 const applicationPath = (applicationId: string): ApiPath => `/api/v1/applications/${encodeURIComponent(applicationId)}`;
 
-const applicationNotesPath = (applicationId: string): ApiPath =>
-  `/api/v1/applications/${encodeURIComponent(applicationId)}/notes`;
-
 const jobTextPath = (applicationId: string): ApiPath =>
   `/api/v1/applications/${encodeURIComponent(applicationId)}/job-text`;
 
@@ -285,17 +280,6 @@ export const updateJobText = async (
   };
 
   const response = await apiRequest<UpdatedJobText>(jobTextPath(applicationId), {
-    method: "PATCH",
-    body,
-  });
-  return response.data;
-};
-
-export const updateApplicationNotes = async (
-  applicationId: string,
-  body: UpdateApplicationNotesRequest,
-): Promise<UpdatedApplicationNotes> => {
-  const response = await apiRequest<UpdatedApplicationNotes>(applicationNotesPath(applicationId), {
     method: "PATCH",
     body,
   });
