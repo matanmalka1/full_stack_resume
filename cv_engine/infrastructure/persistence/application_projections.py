@@ -7,7 +7,9 @@ from sqlalchemy import case, select
 from ...application.errors import UnknownRecord
 from ...application.operations import (
     MATCHING_CONTEXT_OPERATION_TYPES,
+    OperationType,
     OperationView,
+    WritingReviewReport,
     as_operation_view,
 )
 from ...application.ports.transactions import ReadTransaction
@@ -124,6 +126,26 @@ class SqlAlchemyApplicationProjectionReader:
 
     def latest_operation(self, tx: ReadTransaction, application_id: str) -> OperationView | None:
         return self._operation(tx, application_id, active=False)
+
+    def writing_review(
+        self, tx: ReadTransaction, application_id: str, document_hash: str
+    ) -> WritingReviewReport | None:
+        report = (
+            self._connection(tx)
+            .execute(
+                select(operations.c.writing_review)
+                .where(
+                    operations.c.application_id == application_id,
+                    operations.c.operation_type == OperationType.REVIEW_WRITING.value,
+                    operations.c.status == "succeeded",
+                    operations.c.writing_review["document_hash"].astext == document_hash,
+                )
+                .order_by(operations.c.finished_at.desc(), operations.c.id.desc())
+                .limit(1)
+            )
+            .scalar_one_or_none()
+        )
+        return None if report is None else WritingReviewReport.model_validate(report)
 
     def has_active_matching_context_operation(
         self, tx: ReadTransaction, application_id: str

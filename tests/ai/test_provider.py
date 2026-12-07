@@ -36,6 +36,7 @@ from cv_engine.application.ports import (
     GapQuestionsContext,
     RegenerateClaimContext,
     RegenerateSectionContext,
+    WritingReviewContext,
 )
 from cv_engine.domain.contracts.analysis_proposal import AnalysisProposal
 from cv_engine.domain.contracts.providers import (
@@ -50,6 +51,7 @@ from cv_engine.domain.contracts.providers import (
     SectionProposal,
 )
 from cv_engine.domain.contracts.taxonomy import Emphasis, ProfileName, Track
+from cv_engine.domain.writing_review import ProposedWritingFinding, WritingReviewProposal
 from cv_engine.infrastructure.providers import TASK_OUTPUT_MODELS
 from cv_engine.util import canonical_json, sha256_text
 
@@ -137,6 +139,16 @@ FACT_DRAFT = FactDraftProposal(
     tags=["sales"],
     resume_style="bullet",
 )
+WRITING_REVIEW_CONTEXT = WritingReviewContext(
+    language="he",
+    track="sales",
+    lines=[
+        {"claim_id": "c1", "section": "Experience", "heading": None, "style": "bullet", "text": "t"}
+    ],
+)
+WRITING_REVIEW = WritingReviewProposal(
+    findings=[ProposedWritingFinding(claim_id="c1", code="vague", note="פרטו מה נעשה.")]
+)
 
 #: Every contracted task, its port method, its context, and its Proposal.
 #: Read as a table so a new task cannot be added without appearing here -
@@ -150,6 +162,7 @@ TASKS = [
     ("regenerate_claim", CLAIM_CONTEXT, CLAIM),
     ("propose_gap_questions", GAP_QUESTIONS_CONTEXT, GAP_QUESTIONS),
     ("draft_fact_from_answer", FACT_FROM_ANSWER_CONTEXT, FACT_DRAFT),
+    ("review_writing", WRITING_REVIEW_CONTEXT, WRITING_REVIEW),
 ]
 
 

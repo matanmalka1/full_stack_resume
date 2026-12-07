@@ -5,6 +5,7 @@ from .editing import DraftEditingService
 from .history import DraftHistoryService
 from .inputs import PreparedDraft, PreparedRegeneration
 from .review import DraftReviewService
+from .writing_review import WritingReviewService
 
 __all__ = [
     "DraftAuthoringService",
@@ -13,4 +14,5 @@ __all__ = [
     "DraftReviewService",
     "PreparedDraft",
     "PreparedRegeneration",
+    "WritingReviewService",
 ]

@@ -26,6 +26,7 @@ from ...commands import (
     RegenerateClaimCommand,
     RegenerateSectionCommand,
     RenderCommand,
+    ReviewWritingCommand,
 )
 from ...errors import PreconditionFailed, StateConflict, UnknownRecord
 from ...operations import (
@@ -40,7 +41,7 @@ from ...ports.settings import SettingsStore
 from ...ports.transactions import TransactionManager
 from ..analysis.service import AnalysisService
 from ..documents import DocumentSource, refuse_deleted, require_hash
-from ..drafts import DraftAuthoringService
+from ..drafts import DraftAuthoringService, WritingReviewService
 from ..gap_questions import GapQuestionService
 from ..rendering import RenderingService
 
@@ -257,6 +258,33 @@ class OperationSubmissionService:
             idempotency_key=idempotency_key,
             sources=sources,
             provider=provider_for_model(command.model),
+            model=command.model,
+            reasoning_effort=validated_reasoning_effort(command.reasoning_effort),
+        )
+        return self._enqueue(actor, request)
+
+    def submit_writing_review(
+        self,
+        actor: Actor,
+        command: ReviewWritingCommand,
+        *,
+        idempotency_key: str,
+        writing_review: WritingReviewService,
+    ) -> OperationView:
+        """Queue an AI reading of how the document the client read is written."""
+        self._load_active_application(actor, command.application_id)
+        command = self._freeze_ai_execution(actor, command)
+        source = writing_review.document_source(actor, command.application_id)
+        sources = self._document_sources(source, command.expected_document_hash)
+        if source.document.content is None:
+            raise PreconditionFailed("the document has no content to review yet")
+        request = CreateOperation(
+            application_id=command.application_id,
+            operation_type=OperationType.REVIEW_WRITING,
+            payload=command.model_dump(mode="json"),
+            idempotency_key=idempotency_key,
+            sources=sources,
+            provider=command.provider,
             model=command.model,
             reasoning_effort=validated_reasoning_effort(command.reasoning_effort),
         )

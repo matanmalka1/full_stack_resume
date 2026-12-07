@@ -30,6 +30,7 @@ from ...domain.contracts.providers import (
 from ...domain.contracts.validation import ValidationReport
 from ...domain.knowledge import Knowledge
 from ...domain.templates import SampleLanguage
+from ...domain.writing_review import WritingReviewProposal
 from .values import TaskContracts
 
 
@@ -244,6 +245,19 @@ class FactFromAnswerContext(StrictModel):
     examples: list[dict[str, Any]] = []
 
 
+class WritingReviewContext(StrictModel):
+    """`review_writing`: the document's prose lines, as the user will read them.
+
+    Only wording: no facts, because the review judges how a line is written, never
+    whether it is true. That stays with claim review.
+    """
+
+    language: str
+    track: str
+    #: `{claim_id, section, heading, style, text}` per prose line, in document order.
+    lines: list[dict[str, Any]]
+
+
 class AIProvider(Protocol):
     """The contracted AI tasks, as the application declares them.
 
@@ -317,3 +331,11 @@ class AIProvider(Protocol):
         model: str | None = None,
         reasoning_effort: str | None = None,
     ) -> AIAttempt[FactDraftProposal]: ...
+
+    def review_writing(
+        self,
+        context: WritingReviewContext,
+        *,
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+    ) -> AIAttempt[WritingReviewProposal]: ...

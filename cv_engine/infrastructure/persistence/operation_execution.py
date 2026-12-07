@@ -14,6 +14,7 @@ from ...application.operations import (
     OperationStatus,
     PageFitReport,
     PersistedOperation,
+    WritingReviewReport,
 )
 from ...application.ports.transactions import ReadTransaction, WriteTransaction
 from ...util import new_id, utc_now
@@ -279,6 +280,7 @@ class SqlAlchemyOperationExecutionStore:
         runner_id: str,
         withheld_claims: ClaimReviewReason | None = None,
         page_fit: PageFitReport | None = None,
+        writing_review: WritingReviewReport | None = None,
         now: str | None = None,
     ) -> PersistedOperation:
         timestamp = now or utc_now()
@@ -303,6 +305,7 @@ class SqlAlchemyOperationExecutionStore:
             # Nothing activated, so nothing was withheld from or fitted in anything written.
             withheld_claims = None
             page_fit = None
+            writing_review = None
         else:
             status = OperationStatus.SUCCEEDED.value
             failure_code = None
@@ -326,6 +329,9 @@ class SqlAlchemyOperationExecutionStore:
                     null() if withheld_claims is None else withheld_claims.model_dump(mode="json")
                 ),
                 page_fit=null() if page_fit is None else page_fit.model_dump(mode="json"),
+                writing_review=(
+                    null() if writing_review is None else writing_review.model_dump(mode="json")
+                ),
                 lease_owner=None,
             )
         )

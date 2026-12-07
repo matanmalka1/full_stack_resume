@@ -40,6 +40,7 @@ OPERATION_TYPES = (
     "render_document",
     "ask_gap_questions",
     "draft_gap_fact",
+    "review_writing",
 )
 OPERATION_STATUSES = (
     "queued",
@@ -162,6 +163,8 @@ operations = Table(
     # How a succeeded `create_draft` was fitted to its page limit, and the lines it
     # dropped to get there.
     Column("page_fit", JSONB),
+    # What a succeeded `review_writing` found in the document it read.
+    Column("writing_review", JSONB),
     Column("technical_log_reference", Text),
     Column("retry_of_operation_id", UUID(as_uuid=False), ForeignKey("operations.id")),
     CheckConstraint(
@@ -226,6 +229,12 @@ operations = Table(
         "page_fit IS NULL OR (jsonb_typeof(page_fit) = 'object' AND page_fit ? 'code')",
         name="page_fit_shape",
     ),
+    CheckConstraint("writing_review IS NULL OR status = 'succeeded'", name="writing_review_status"),
+    CheckConstraint(
+        "writing_review IS NULL OR "
+        "(jsonb_typeof(writing_review) = 'object' AND writing_review ? 'code')",
+        name="writing_review_shape",
+    ),
     # Every Operation belongs to an Application, so its key is scoped there (§18.3).
     UniqueConstraint("application_id", "operation_type", "idempotency_key"),
 )
@@ -284,6 +293,7 @@ AI_CALL_TASKS = (
     "regenerate_claim",
     "propose_gap_questions",
     "draft_fact_from_answer",
+    "review_writing",
 )
 AI_CALL_OUTCOMES = (
     "succeeded",

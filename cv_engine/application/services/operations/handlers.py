@@ -29,6 +29,7 @@ from ...commands import (
     RegenerateClaimCommand,
     RegenerateSectionCommand,
     RenderCommand,
+    ReviewWritingCommand,
 )
 from ...errors import (
     ApplicationError,
@@ -48,6 +49,7 @@ from ...operations import (
     PersistedOperation,
     RenderCheckCode,
     RenderCheckReason,
+    WritingReviewReport,
 )
 from ...ports.analysis_plans import AnalysisContextSourceReader, AnalysisKnowledgeSource
 from ...ports.documents import DocumentStore, RenderedFiles
@@ -57,7 +59,12 @@ from ..analysis.activation import AnalysisActivation
 from ..analysis.preparation import PreparedAnalysis
 from ..analysis.service import AnalysisService
 from ..documents import load_knowledge
-from ..drafts import DraftAuthoringService, PreparedDraft, PreparedRegeneration
+from ..drafts import (
+    DraftAuthoringService,
+    PreparedDraft,
+    PreparedRegeneration,
+    WritingReviewService,
+)
 from ..drafts.activation import DraftActivation
 from ..gap_questions import (
     GapQuestionActivation,
@@ -168,6 +175,7 @@ class AITaskHandler:
             value=value,
             withheld_claims=getattr(value, "withheld_claims", None),
             page_fit=getattr(value, "page_fit", None),
+            writing_review=value if isinstance(value, WritingReviewReport) else None,
         )
 
     def _classified(
@@ -395,6 +403,47 @@ class RegenerationOperationHandler(DraftTaskHandler):
         except StateConflict as exc:
             raise SourceChanged("The CV document changed before regeneration activated.") from exc
         return _document_output(result.document_id)
+
+
+class WritingReviewOperationHandler(AITaskHandler):
+    """`review_writing`: reads the document at its frozen hash and writes nothing.
+
+    The findings describe one exact document, so a document changed meanwhile
+    discards them (`SOURCE_CHANGED`) rather than recording advice about lines that
+    are no longer there.
+    """
+
+    def __init__(self, service: WritingReviewService, documents: DocumentStore):
+        self.service = service
+        self.documents = documents
+
+    @staticmethod
+    def _command(operation: PersistedOperation) -> ReviewWritingCommand:
+        return ReviewWritingCommand.model_validate(operation.payload)
+
+    def verify_sources(self, tx: ReadTransaction, operation: PersistedOperation) -> None:
+        verify_document_hash(tx, self.documents, operation)
+
+    def execute(self, operation, still_owned) -> PreparedOperation:
+        if not still_owned():
+            return PreparedOperation()
+        try:
+            return self.prepared(
+                self.service.prepare(
+                    owner(operation),
+                    self._command(operation),
+                    operation_id=operation.id,
+                    still_owned=still_owned,
+                )
+            )
+        except ApplicationError as exc:
+            raise self._classified(operation, exc) from exc
+
+    def activate(self, tx: WriteTransaction, operation, prepared):
+        del tx, operation
+        if not isinstance(prepared.value, WritingReviewReport):
+            raise TypeError("writing review handler received an invalid prepared value")
+        return ()
 
 
 class GapQuestionsOperationHandler(AITaskHandler):

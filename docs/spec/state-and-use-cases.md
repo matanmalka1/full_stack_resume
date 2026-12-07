@@ -223,7 +223,7 @@ allows none.
 | `build_from_analysis` | a document exists and a newer analysis than its own exists |
 | `create_draft` | a document exists and `content IS NULL` |
 | `confirm_and_use_fact` | a review reason names it |
-| `edit`, `regenerate_section`, `regenerate_claim` | `content IS NOT NULL` |
+| `edit`, `regenerate_section`, `regenerate_claim`, `review_writing` | `content IS NOT NULL` |
 
 `set_document_template` (§14) is not a projected action: like an edit it is guarded by
 `expected_document_hash`, so an Operation queued against the old hash discards its
@@ -243,7 +243,8 @@ An allowed action is available unless a blocker withholds it:
 | `ANALYSIS_IN_PROGRESS` | `analyze`, while an `analyze_job` is queued or running |
 | `MATCHING_CONTEXT_OPERATION_IN_PROGRESS` | `edit_matching_configuration`, while an `analyze_job` is queued or running |
 | `GAP_QUESTIONS_IN_PROGRESS` | `ask_gap_questions`, while an `ask_gap_questions` is the active Operation |
-| `DOCUMENT_OPERATION_IN_PROGRESS` | `build_from_analysis`, `confirm_and_use_fact`, `create_draft`, `edit`, `regenerate_section`, `regenerate_claim`, `check`, `approve`, `render`, while a `create_draft`, `regenerate_section`, `regenerate_claim`, or `render_document` is queued or running |
+| `WRITING_REVIEW_IN_PROGRESS` | `review_writing`, while a `review_writing` is the active Operation |
+| `DOCUMENT_OPERATION_IN_PROGRESS` | `build_from_analysis`, `confirm_and_use_fact`, `create_draft`, `edit`, `regenerate_section`, `regenerate_claim`, `review_writing`, `check`, `approve`, `render`, while a `create_draft`, `regenerate_section`, `regenerate_claim`, or `render_document` is queued or running |
 | any review reason code (§7) | `approve`, `render` |
 | `VALIDATION_FAILED` | `approve`, while `content_check = failed` |
 | `JOB_TEXT_CHANGED` | `create_draft`, while the document's analysis read a job text other than the current one |

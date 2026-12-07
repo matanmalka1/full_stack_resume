@@ -9,6 +9,7 @@ from ...domain.contracts.drafts import ClaimStyle, ClaimType, DraftDocument
 from ...domain.contracts.validation import ValidationReport
 from ...domain.document import ContentCheck, PreparationState
 from ..commands import BoundaryDTO
+from ..operations import WritingReviewReport
 
 
 class JobPostingView(BoundaryDTO):
@@ -147,6 +148,8 @@ class DocumentView(BoundaryDTO):
     content_report: ValidationReport | None = None
     approved_at: str | None = None
     last_render_error: dict[str, Any] | None = None
+    #: The newest writing review of exactly this document; advice, never a blocker.
+    writing_review: WritingReviewReport | None = None
     created_at: str
     updated_at: str
 

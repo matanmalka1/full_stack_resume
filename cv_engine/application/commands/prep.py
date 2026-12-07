@@ -267,6 +267,20 @@ class ApproveDocumentCommand(BoundaryDTO):
     client: WriteClient
 
 
+class ReviewWritingCommand(BoundaryDTO):
+    """`review_writing`: an AI reading of how the document the client read is written.
+
+    Advice only: the Operation records findings and never changes the document.
+    """
+
+    application_id: str
+    expected_document_hash: str = DocumentHash
+    #: Frozen at submission from the model; a client value is overwritten.
+    provider: AIProviderName = "openai"
+    model: str | None = None
+    reasoning_effort: str | None = None
+
+
 class RenderCommand(BoundaryDTO):
     """§16 `render_document`: render the approved document the client read."""
 

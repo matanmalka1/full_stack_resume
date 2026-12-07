@@ -13,6 +13,7 @@ from ...application.operations import (
     OperationStatus,
     OperationType,
     PageFitReport,
+    WritingReviewReport,
     available_operation_actions,
     is_terminal_operation,
 )
@@ -70,6 +71,8 @@ class OperationResponse(HttpSchema):
     withheld_claims: ClaimReviewReason | None = None
     #: How a succeeded `create_draft` was fitted to the page limit, and what it dropped.
     page_fit: PageFitReport | None = None
+    #: What a succeeded `review_writing` found; advice that never blocks.
+    writing_review: WritingReviewReport | None = None
     retry_of_operation_id: str | None = None
     provider: str | None = None
     model: str | None = None

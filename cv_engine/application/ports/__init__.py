@@ -25,6 +25,7 @@ from .outbound import (
     RegenerateSectionContext,
     Renderer,
     WebPageFetcher,
+    WritingReviewContext,
 )
 from .settings import SettingsRepository, SettingsStore
 from .transactions import ReadTransaction, TransactionManager, WriteTransaction
@@ -46,6 +47,7 @@ __all__ = [
     "FactFromAnswerContext",
     "FetchedPage",
     "GapQuestionsContext",
+    "WritingReviewContext",
     "KnowledgeLifecycleStore",
     "KnowledgeStore",
     "IntakeApplicationStore",

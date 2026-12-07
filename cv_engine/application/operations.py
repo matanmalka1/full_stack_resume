@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..domain.claim_review import ReviewProblemCode
 from ..domain.gap_questions import FactDraftProblem
+from ..domain.writing_review import WritingReviewFinding
 from ..util import canonical_json, sha256_text
 from .ai_configuration import ReasoningEffort
 
@@ -80,6 +81,8 @@ class OperationType(StrEnum):
     ASK_GAP_QUESTIONS = "ask_gap_questions"
     #: Draft one pending fact from the user's answer to one gap question.
     DRAFT_GAP_FACT = "draft_gap_fact"
+    #: Read the document's prose lines and report weak writing; writes nothing.
+    REVIEW_WRITING = "review_writing"
 
 
 #: Operations whose successful activation replaces the analysis a
@@ -344,6 +347,18 @@ class PageFitReport(OperationModel):
     trimmed: list[TrimmedClaim] = Field(default_factory=list)
 
 
+class WritingReviewReport(OperationModel):
+    """What a succeeded `review_writing` found in the document it read (advice only).
+
+    `document_hash` names that document: once the document changes, the findings
+    describe a version that no longer exists. Empty `findings` is a real answer.
+    """
+
+    code: Literal["writing_review"] = "writing_review"
+    document_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    findings: list[WritingReviewFinding] = Field(default_factory=list)
+
+
 #: Why a failed Operation failed, in a closed vocabulary with typed parameters.
 #: `safe_failure_detail` is the safe English diagnostic for logs and generic
 #: failures; this structured value lets a client explain supported failures in
@@ -377,6 +392,8 @@ class OperationView(OperationModel):
     withheld_claims: ClaimReviewReason | None = None
     #: How a succeeded `create_draft` was fitted to its Profile's page limit.
     page_fit: PageFitReport | None = None
+    #: What a succeeded `review_writing` found.
+    writing_review: WritingReviewReport | None = None
     retry_of_operation_id: str | None = None
     provider: str | None = None
     model: str | None = None

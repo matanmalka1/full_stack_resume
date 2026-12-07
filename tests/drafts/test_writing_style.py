@@ -1,4 +1,8 @@
-"""Writing-style findings: deterministic advice that never blocks approval (§11)."""
+"""Writing-style findings: mechanical advice that never blocks approval (§11).
+
+Weak openers and first person are semantic and belong to the AI writing review
+(`tests/drafts/test_writing_review.py`); nothing here judges them.
+"""
 
 from __future__ import annotations
 
@@ -10,8 +14,6 @@ from cv_engine.domain.validation import validate_draft
 from cv_engine.domain.writing_style import writing_findings
 
 WRITING_CODES = {
-    "weak-opener",
-    "first-person",
     "long-bullet",
     "repeated-opener",
     "em-dash",
@@ -42,11 +44,6 @@ def _codes(draft: SimpleNamespace) -> list[str]:
 @pytest.mark.parametrize(
     ("style", "text", "code"),
     [
-        ("bullet", "Responsible for the EMEA renewal pipeline", "weak-opener"),
-        ("bullet", "Helped with onboarding new hires", "weak-opener"),
-        ("bullet", "Worked on the billing service", "weak-opener"),
-        ("bullet", "I closed 12 enterprise deals", "first-person"),
-        ("paragraph", "Account manager who grows my clients' revenue", "first-person"),
         ("bullet", "Closed 12 deals — all of them enterprise", "em-dash"),
         ("bullet", "Closed 12 deals -- all of them enterprise", "em-dash"),
         ("bullet", " ".join(["word"] * 36), "long-bullet"),
@@ -60,12 +57,14 @@ def test_a_line_rule_fires(style: str, text: str, code: str) -> None:
     ("style", "text"),
     [
         ("bullet", "Owned the EMEA renewal pipeline"),
-        ("bullet", "Built I/O drivers for the ME region"),
+        # Semantic, so the AI review's: no regex guesses at them any more.
+        ("bullet", "Responsible for the EMEA renewal pipeline"),
+        ("bullet", "I closed 12 enterprise deals"),
         ("bullet", "Closed 12 deals – all of them enterprise"),
         ("bullet", "Built a well-known, state-of-the-art tool"),
         ("bullet", " ".join(["word"] * 35)),
-        # Weak openers and length are about bullets; a heading or date is structure.
-        ("paragraph", "Responsible for the EMEA renewal pipeline"),
+        # Length is about bullets; a heading or date is structure.
+        ("paragraph", " ".join(["word"] * 36)),
         ("heading", "Account Manager — Payme"),
         ("date", "2019 -- 2021"),
     ],
@@ -74,14 +73,11 @@ def test_clean_or_structural_lines_raise_nothing(style: str, text: str) -> None:
     assert _codes(_draft("en", [(style, text)])) == []
 
 
-def test_english_phrasing_rules_do_not_run_on_hebrew() -> None:
-    # "I" and "Responsible for" in a Hebrew document are product names or quotes, not
-    # the document's own voice; length and em dashes still apply.
+def test_mechanical_rules_apply_to_hebrew_too() -> None:
     draft = _draft(
         "he",
         [
-            ("bullet", "Responsible for ניהול לקוחות"),
-            ("bullet", "I ניהול לקוחות — עשרות לקוחות"),
+            ("bullet", "ניהול לקוחות — עשרות לקוחות"),
             ("bullet", " ".join(["מילה"] * 36)),
         ],
     )

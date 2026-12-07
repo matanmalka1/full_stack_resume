@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from ..operations import OperationView
+from ..operations import OperationView, WritingReviewReport
 from .transactions import ReadTransaction
 
 
@@ -24,6 +24,12 @@ class ApplicationProjectionReader(Protocol):
     def latest_operation(
         self, tx: ReadTransaction, application_id: str
     ) -> OperationView | None: ...
+    def writing_review(
+        self, tx: ReadTransaction, application_id: str, document_hash: str
+    ) -> WritingReviewReport | None:
+        """The newest succeeded `review_writing` of exactly this document, if any."""
+        ...
+
     def has_active_matching_context_operation(
         self, tx: ReadTransaction, application_id: str
     ) -> bool: ...

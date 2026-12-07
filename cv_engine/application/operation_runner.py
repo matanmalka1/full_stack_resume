@@ -16,6 +16,7 @@ from .operations import (
     OperationType,
     PageFitReport,
     PersistedOperation,
+    WritingReviewReport,
 )
 from .ports.operation_execution import OperationExecutionStore
 from .ports.transactions import ReadTransaction, TransactionManager, WriteTransaction
@@ -59,6 +60,8 @@ class PreparedOperation:
     withheld_claims: ClaimReviewReason | None = None
     #: How a new draft was fitted to its page limit; recorded only if it succeeds.
     page_fit: PageFitReport | None = None
+    #: What a writing review found; recorded only if it succeeds.
+    writing_review: WritingReviewReport | None = None
 
 
 class OperationHandler(Protocol):
@@ -316,6 +319,7 @@ class OperationRunner:
                     runner_id=self.runner_id,
                     withheld_claims=prepared.withheld_claims,
                     page_fit=prepared.page_fit,
+                    writing_review=prepared.writing_review,
                 )
         if result.status is OperationStatus.SUCCEEDED:
             try:
