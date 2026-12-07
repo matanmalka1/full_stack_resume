@@ -294,6 +294,7 @@ AI_CALL_TASKS = (
     "propose_gap_questions",
     "draft_fact_from_answer",
     "review_writing",
+    "follow_up_gap_answer",
 )
 AI_CALL_OUTCOMES = (
     "succeeded",

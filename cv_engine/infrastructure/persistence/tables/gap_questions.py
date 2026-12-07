@@ -1,9 +1,11 @@
-"""Gap questions and what the user did with each: both immutable records.
+"""Gap questions, the interview on each, and its outcome: all immutable records.
 
 `gap_questions` is what one `ask_gap_questions` Operation asked about one analysis;
-`gap_answers` is the user's one outcome per question - an answer turned into a
-pending fact, or a skip. Neither row changes once written (the shared guard
-triggers), and both reach their user through their Application.
+`gap_interview_turns` is each answer the user gave in the interview on one question,
+and the follow-up question the AI asked after it, if any; `gap_answers` is the user's
+one outcome per question - the answers turned into a pending fact, or a skip. No row
+changes once written (the shared guard triggers), and every one reaches its user
+through its Application.
 """
 
 from __future__ import annotations
@@ -55,6 +57,34 @@ gap_questions = Table(
     UniqueConstraint("application_id", "id"),
 )
 
+gap_interview_turns = Table(
+    "gap_interview_turns",
+    metadata,
+    Column("id", UUID(as_uuid=False), primary_key=True),
+    Column("application_id", UUID(as_uuid=False), ForeignKey("applications.id"), nullable=False),
+    Column("gap_question_id", UUID(as_uuid=False), nullable=False),
+    Column("ordinal", Integer, nullable=False),
+    # What the user said before the first answer; only the first turn has it.
+    Column("experience", Text),
+    # The user's answer, verbatim.
+    Column("answer", Text, nullable=False),
+    # The question the AI asked next; NULL on the turn the fact was drafted from.
+    Column("follow_up", Text),
+    # The `draft_gap_fact` Operation that read this answer.
+    Column("operation_id", UUID(as_uuid=False), ForeignKey("operations.id"), nullable=False),
+    Column("created_at", IsoTimestamp(), nullable=False),
+    ForeignKeyConstraint(
+        ["application_id", "gap_question_id"],
+        ["gap_questions.application_id", "gap_questions.id"],
+    ),
+    CheckConstraint("ordinal > 0", name="ordinal_positive"),
+    CheckConstraint("(ordinal = 1) = (experience IS NOT NULL)", name="experience_on_first_turn"),
+    CheckConstraint("experience IS NULL OR experience IN ('yes', 'partial')", name="experience"),
+    CheckConstraint("length(trim(answer)) > 0", name="answer_nonempty"),
+    CheckConstraint("follow_up IS NULL OR length(trim(follow_up)) > 0", name="follow_up_nonempty"),
+    UniqueConstraint("gap_question_id", "ordinal"),
+)
+
 gap_answers = Table(
     "gap_answers",
     metadata,
@@ -63,7 +93,7 @@ gap_answers = Table(
     # One outcome per question, ever.
     Column("gap_question_id", UUID(as_uuid=False), nullable=False, unique=True),
     Column("outcome", Text, nullable=False),
-    # The user's answer, verbatim; NULL for a skip.
+    # The user's answers, verbatim and joined; NULL for a skip.
     Column("answer", Text),
     # The pending fact drafted from the answer, and the Operation that drafted it.
     Column("fact_id", String),
