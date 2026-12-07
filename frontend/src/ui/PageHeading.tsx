@@ -25,7 +25,14 @@ interface PageHeadingProps {
    itself with data-route-heading; moving focus is RouteFocusManager's, so that a
    heading mounting outside a navigation - the first screen of a visit - does not put a
    focus ring on a reader who never left anywhere. */
-export const PageHeading = ({ children, description, eyebrow, eyebrowTone = "accent", hiddenOnPhone = false, id }: PageHeadingProps) => {
+export const PageHeading = ({
+  children,
+  description,
+  eyebrow,
+  eyebrowTone = "accent",
+  hiddenOnPhone = false,
+  id,
+}: PageHeadingProps) => {
   return (
     <>
       {eyebrow === undefined ? null : (

@@ -131,10 +131,7 @@ export const ApplicationPage = () => {
       </div>
 
       <nav aria-label="מיקום" className="mb-5.5 flex gap-1.5 text-support text-cv-text-muted max-lg:hidden">
-        <Link
-          className="underline underline-offset-4 hover:text-cv-text"
-          to={routePaths.home(applicationId)}
-        >
+        <Link className="underline underline-offset-4 hover:text-cv-text" to={routePaths.home(applicationId)}>
           קורות החיים
         </Link>
         <span aria-hidden="true">/</span>
@@ -199,8 +196,8 @@ export const ApplicationPage = () => {
               /* A deleted Application stays reachable by ID (product-spec.md invariant #20)
                  so its history is never orphaned, but no command is offered against it. */
               <Callout role="alert" title="המועמדות הזו נמחקה" tone="warning">
-                המועמדות הוסרה מרשימת קורות החיים ואין לבצע עליה פעולות נוספות. נוסח המשרה, הניתוח ומסמך קורות החיים נשארים
-                בדיוק כפי שהם.
+                המועמדות הוסרה מרשימת קורות החיים ואין לבצע עליה פעולות נוספות. נוסח המשרה, הניתוח ומסמך קורות החיים
+                נשארים בדיוק כפי שהם.
               </Callout>
             ) : null
           ) : (
