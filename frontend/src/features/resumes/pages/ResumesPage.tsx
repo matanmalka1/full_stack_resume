@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   ArrowUpLeft,
@@ -9,14 +9,16 @@ import {
   FileText,
   PencilLine,
   Plus,
+  Trash2,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { applicationListQueryOptions } from "@/api/applications";
+import { applicationListQueryOptions, deleteApplication, invalidateApplicationViews } from "@/api/applications";
 import type { ApplicationListItem } from "@/api/contracts";
 import { documentPdfHref, documentPreviewSrc } from "@/api/documents";
+import { DeleteApplicationDialog } from "@/features/application-detail";
 import { preparationResumeDestination, preparationStateLabels } from "@/features/preparation";
 import { routePaths } from "@/navigation/routePaths";
 import { buttonClasses } from "@/ui/Button";
@@ -168,7 +170,17 @@ const ListPager = ({
    the commands sit on the document's edge rather than float above it. The main command
    comes last, at the far end. On a phone the way back leads, alone on its row, and the
    commands share one row at equal widths under the heading. */
-const DetailHeader = ({ actions, back, item }: { actions: ReactNode; back?: ReactNode; item: ApplicationListItem }) => (
+const DetailHeader = ({
+  actions,
+  back,
+  item,
+  onDelete,
+}: {
+  actions: ReactNode;
+  back?: ReactNode;
+  item: ApplicationListItem;
+  onDelete: () => void;
+}) => (
   <div className="flex flex-col gap-3">
     {back}
     <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-4">
@@ -180,7 +192,18 @@ const DetailHeader = ({ actions, back, item }: { actions: ReactNode; back?: Reac
           {item.company}
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-2 lg:flex lg:shrink-0 lg:items-center">{actions}</div>
+      <div className="grid grid-cols-[auto_1fr_1fr] gap-2 lg:flex lg:shrink-0 lg:items-center">
+        <button
+          aria-label="מחיקת קורות החיים"
+          className={buttonClasses("ghost", undefined, "compact")}
+          onClick={onDelete}
+          title="מחיקה"
+          type="button"
+        >
+          <Trash2 aria-hidden="true" className="size-icon-md" />
+        </button>
+        {actions}
+      </div>
     </div>
   </div>
 );
@@ -195,6 +218,8 @@ export const ResumesPage = () => {
   const list = useQuery(applicationListQueryOptions(listQuery));
   const [query, setQuery] = useState("");
   const [requestedPage, setPage] = useState(0);
+  const queryClient = useQueryClient();
+  const [deleting, setDeleting] = useState<ApplicationListItem | null>(null);
   const allItems = list.data?.items ?? [];
   const items = allItems.filter((item) => matchesQuery(item, query));
   const inProgress = items.filter((item) => !isReady(item));
@@ -216,6 +241,16 @@ export const ResumesPage = () => {
     else next.set("application", applicationId);
     setSearchParams(next);
   };
+
+  /* Deleting a CV deletes its Application - the one record both screens show. It leaves
+     the list, so the address stops naming it and the screen falls back to its default. */
+  const deleteMutation = useMutation({
+    mutationFn: (applicationId: string) => deleteApplication(applicationId),
+    onSuccess: async (_deleted, applicationId) => {
+      await invalidateApplicationViews(queryClient, applicationId);
+      if (searchParams.get("application") === applicationId) select(null);
+    },
+  });
 
   const row = (item: ApplicationListItem) => (
     <ListRow
@@ -312,6 +347,7 @@ export const ResumesPage = () => {
               }
               back={backToList}
               item={selected}
+              onDelete={() => setDeleting(selected)}
             />
             <DocumentFrame
               className="w-full"
@@ -337,6 +373,7 @@ export const ResumesPage = () => {
               }
               back={backToList}
               item={selected}
+              onDelete={() => setDeleting(selected)}
             />
             <InProgressPanel item={selected} />
           </>
@@ -366,6 +403,14 @@ export const ResumesPage = () => {
               </div>
             )}
             <NewApplicationFab />
+            <DeleteApplicationDialog
+              application={deleting}
+              onCancel={() => setDeleting(null)}
+              onConfirm={() => {
+                if (deleting !== null) deleteMutation.mutate(deleting.id, { onSettled: () => setDeleting(null) });
+              }}
+              pending={deleteMutation.isPending}
+            />
           </>
         )}
       </QueryState>

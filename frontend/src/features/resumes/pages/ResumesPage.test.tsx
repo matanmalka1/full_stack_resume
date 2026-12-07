@@ -148,4 +148,35 @@ describe("ResumesPage", () => {
     expect(await screen.findByText("עוד אין קורות חיים")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /קליטת משרה ראשונה/ })).toHaveAttribute("href", "/applications/new");
   });
+
+  it("deletes the chosen CV after confirmation and drops it from the list", async () => {
+    let items = [readyItem("app-1", "Acme"), readyItem("app-2", "Binat")];
+    const fetchMock = vi.fn(async (url: unknown, init?: RequestInit) => {
+      if (init?.method === "POST" && String(url).endsWith("/applications/app-1/delete")) {
+        items = items.filter((item) => item.id !== "app-1");
+        return json({ application_id: "app-1", deleted_at: "2026-08-25T07:00:00Z" });
+      }
+      return json(listBody(items));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/?application=app-1"]}>
+          <ResumesPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "מחיקת קורות החיים" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "מחיקת המועמדות" }));
+
+    expect(await screen.findByTitle("קורות החיים: Binat · Backend Engineer")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Acme/ })).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/applications/app-1/delete"),
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
 });
