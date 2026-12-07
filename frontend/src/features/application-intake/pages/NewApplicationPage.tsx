@@ -2,6 +2,7 @@ import { Sparkle, X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import type { ImportedJobPosting } from "@/api/contracts";
 import { useIsPhone } from "@/ui/useIsPhone";
 import { useAiAvailability } from "@/features/settings";
 import { TemplateSwitcher } from "@/features/templates";
@@ -16,6 +17,7 @@ import { cx } from "@/ui/cx";
 import { ApplicationIntakeForm } from "../components/ApplicationIntakeForm";
 import { IntakeDraftStatus } from "../components/IntakeDraftStatus";
 import { useApplicationIntakeSubmission } from "../hooks/useApplicationIntakeSubmission";
+import { type ImportedField, useJobPostingImport } from "../hooks/useJobPostingImport";
 import { readApplicationIntakeDraft, useApplicationIntakeDraft } from "../hooks/useApplicationIntakeDraft";
 import { emptyApplicationIntake, intakeFromFields, type ApplicationIntakeFields } from "../model/applicationIntake";
 
@@ -62,7 +64,7 @@ const IntakeStepper = () => (
   </ol>
 );
 
-/* The first step of the flow: paste the posting, name the job, and save it - which
+/* The first step of the flow: paste the posting or its link, name the job, and save it - which
    creates the Application and, where a provider is set, starts its analysis. The screen
    then moves to the analysis step, where the run is reported. */
 export const NewApplicationPage = () => {
@@ -123,6 +125,31 @@ export const NewApplicationPage = () => {
     form.clearErrors(field);
     submission.resetSettledResult();
   };
+  /* A link's reading fills only what is still empty: whatever the user already typed
+     or pasted is theirs, and is kept. The link becomes the one the page was read from
+     (LinkedIn's canonical job address rather than a search page's). */
+  const applyImportedPosting = (posting: ImportedJobPosting) => {
+    const filled: ImportedField[] = [];
+    const kept: ImportedField[] = [];
+    for (const field of ["company", "target_role", "job_text"] as const) {
+      const value = posting[field];
+      if (value.trim() === "") continue;
+      if (form.getValues(field).trim() === "") {
+        form.setValue(field, value, { shouldDirty: true });
+        form.clearErrors(field);
+        filled.push(field);
+      } else if (form.getValues(field) !== value) {
+        kept.push(field);
+      }
+    }
+    form.setValue("source_url", posting.source_url, { shouldDirty: true });
+    form.clearErrors("source_url");
+    intakeDraft.updateDraft(form.getValues());
+    submission.resetSettledResult();
+    return { filled, kept };
+  };
+  const postingImport = useJobPostingImport({ apply: applyImportedPosting });
+
   const onPaste = (text: string) => {
     form.setValue("job_text", text, { shouldDirty: true });
     onInputChanged("job_text");
@@ -205,7 +232,9 @@ export const NewApplicationPage = () => {
           משרה חדשה
         </h1>
         <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <p className="text-label text-cv-text-muted lg:text-body">מדביקים את המודעה, והניתוח יחלץ ממנה את הדרישות.</p>
+          <p className="text-label text-cv-text-muted lg:text-body">
+            מדביקים קישור או את המודעה עצמה, והניתוח יחלץ ממנה את הדרישות.
+          </p>
           {isPhone ? null : (
             <div className="flex items-center gap-3">
               {status}
@@ -238,12 +267,15 @@ export const NewApplicationPage = () => {
         errors={form.formState.errors}
         formId={INTAKE_FORM_ID}
         inlineFields={inlineFields}
+        importState={postingImport.state}
         isStale={submission.isStale}
         jobText={fields.job_text}
+        onImport={postingImport.start}
         onInputChanged={onInputChanged}
         onPaste={onPaste}
         onSubmit={submit}
         register={form.register}
+        sourceUrl={fields.source_url}
       />
 
       {isPhone ? (

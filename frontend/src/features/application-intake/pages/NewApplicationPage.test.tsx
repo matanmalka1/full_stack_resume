@@ -752,4 +752,146 @@ describe("NewApplicationPage", () => {
     expect(screen.getByRole("button", { name: createButtonName })).toBeDisabled();
     expect(calls).toEqual([]);
   });
+
+  describe("filling the form from a posting's link", () => {
+    const IMPORT_PATH = "/api/v1/applications/posting-import";
+    const linkField = () => screen.getByLabelText("קישור למודעה (לא חובה)");
+    const importButton = () => screen.getByRole("button", { name: "מילוי מהקישור" });
+    const pasteLink = (url: string) => {
+      fireEvent.paste(linkField(), { clipboardData: { getData: () => url } });
+      fireEvent.change(linkField(), { target: { value: url } });
+    };
+    const imported = (overrides: Record<string, unknown> = {}) =>
+      json({
+        source_url: "https://www.linkedin.com/jobs/view/4498146916/",
+        company: "Comblack",
+        target_role: "Python Developer",
+        job_text: "COMBLACK is hiring a Python Developer.\n\n- 3 years of Python",
+        source: "linkedin",
+        ...overrides,
+      });
+
+    it("reads a pasted link and fills every empty field, keeping the canonical link", async () => {
+      const calls = stubFetch({ [IMPORT_PATH]: [imported()] });
+      renderPage();
+
+      pasteLink("https://www.linkedin.com/jobs/search/?currentJobId=4498146916");
+
+      expect(await screen.findByText(/מולאו מהמודעה: החברה, התפקיד וטקסט המודעה/)).toBeInTheDocument();
+      expect(calls).toEqual([
+        { path: IMPORT_PATH, body: { url: "https://www.linkedin.com/jobs/search/?currentJobId=4498146916" } },
+      ]);
+      expect(screen.getByLabelText("חברה")).toHaveValue("Comblack");
+      expect(screen.getByLabelText("תפקיד")).toHaveValue("Python Developer");
+      expect(jobTextArea()).toHaveValue("COMBLACK is hiring a Python Developer.\n\n- 3 years of Python");
+      expect(linkField()).toHaveValue("https://www.linkedin.com/jobs/view/4498146916/");
+      await waitFor(() => {
+        expect(JSON.parse(window.localStorage.getItem(INTAKE_DRAFT_STORAGE_KEY) ?? "null")).toMatchObject({
+          fields: { company: "Comblack", source_url: "https://www.linkedin.com/jobs/view/4498146916/" },
+        });
+      });
+    });
+
+    it("never replaces what the user already entered, and says what it kept", async () => {
+      stubFetch({ [IMPORT_PATH]: [imported()] });
+      renderPage();
+      fireEvent.change(screen.getByLabelText("חברה"), { target: { value: "My own name" } });
+      fireEvent.change(jobTextArea(), { target: { value: "My own pasted text" } });
+
+      pasteLink("https://jobs.example/1");
+
+      expect(await screen.findByText(/מולאו מהמודעה: התפקיד/)).toBeInTheDocument();
+      expect(screen.getByText(/החברה וטקסט המודעה לא הוחלפו/)).toBeInTheDocument();
+      expect(screen.getByLabelText("חברה")).toHaveValue("My own name");
+      expect(screen.getByLabelText("תפקיד")).toHaveValue("Python Developer");
+      expect(jobTextArea()).toHaveValue("My own pasted text");
+    });
+
+    it("asks for what the page did not name", async () => {
+      stubFetch({ [IMPORT_PATH]: [imported({ company: "", source: "page_text" })] });
+      renderPage();
+
+      pasteLink("https://jobs.example/2");
+
+      expect(await screen.findByText(/לא נמצאו בדף: החברה. יש להשלים ידנית/)).toBeInTheDocument();
+      expect(screen.getByText(/הטקסט נלקח מהדף כולו/)).toBeInTheDocument();
+      expect(screen.getByLabelText("חברה")).toHaveValue("");
+    });
+
+    it("explains a refusal by its reason and leaves the form as it was", async () => {
+      stubFetch({
+        [IMPORT_PATH]: [
+          problemResponse(422, "JOB_POSTING_IMPORT_FAILED", "the site refused to serve the page", {
+            reason: "refused",
+          }),
+        ],
+      });
+      renderPage();
+
+      pasteLink("https://www.linkedin.com/jobs/view/1234567");
+
+      expect(await screen.findByText(/האתר לא מאפשר לקרוא את המודעה מכאן/)).toBeInTheDocument();
+      expect(jobTextArea()).toHaveValue("");
+      expect(linkField()).toHaveValue("https://www.linkedin.com/jobs/view/1234567");
+    });
+
+    it("falls back to a general message when the failure names no reason", async () => {
+      stubFetch({ [IMPORT_PATH]: [problemResponse(500, "INTERNAL", "An internal dependency failed.")] });
+      renderPage();
+
+      pasteLink("https://jobs.example/3");
+
+      expect(await screen.findByText(/לא הצלחנו לקרוא את המודעה מהקישור/)).toBeInTheDocument();
+    });
+
+    it("does not read pasted text that is not a link, or a paste into part of a link", () => {
+      const calls = stubFetch({});
+      renderPage();
+
+      fireEvent.paste(linkField(), { clipboardData: { getData: () => "not a link" } });
+      fireEvent.change(linkField(), { target: { value: "https://jobs.example/" } });
+      const input = linkField() as HTMLInputElement;
+      input.setSelectionRange(input.value.length, input.value.length);
+      fireEvent.paste(input, { clipboardData: { getData: () => "https://other.example/" } });
+
+      expect(calls).toEqual([]);
+    });
+
+    it("reads a typed link from the press, which waits for a valid address", async () => {
+      const calls = stubFetch({ [IMPORT_PATH]: [imported()] });
+      renderPage();
+
+      expect(importButton()).toBeDisabled();
+      fireEvent.change(linkField(), { target: { value: "jobs.example/4" } });
+      expect(importButton()).toBeDisabled();
+      fireEvent.change(linkField(), { target: { value: "  https://jobs.example/4 " } });
+      fireEvent.click(importButton());
+
+      expect(await screen.findByText(/מולאו מהמודעה/)).toBeInTheDocument();
+      expect(calls).toEqual([{ path: IMPORT_PATH, body: { url: "https://jobs.example/4" } }]);
+    });
+
+    it("drops the answer to a link the user has since replaced", async () => {
+      let answerFirst: (response: Response) => void = () => undefined;
+      const first = new Promise<Response>((resolve) => {
+        answerFirst = resolve;
+      });
+      const fetchMock = vi
+        .fn()
+        .mockImplementationOnce((_input: RequestInfo | URL, init: RequestInit = {}) => {
+          init.signal?.addEventListener("abort", () => answerFirst(imported({ company: "Stale Co" })));
+          return first;
+        })
+        .mockImplementationOnce(() => Promise.resolve(imported({ company: "Fresh Co" })));
+      vi.stubGlobal("fetch", fetchMock);
+      renderPage();
+
+      pasteLink("https://jobs.example/old");
+      fireEvent.change(linkField(), { target: { value: "" } });
+      pasteLink("https://jobs.example/new");
+
+      expect(await screen.findByText(/מולאו מהמודעה/)).toBeInTheDocument();
+      expect(screen.getByLabelText("חברה")).toHaveValue("Fresh Co");
+    });
+  });
 });

@@ -31,6 +31,9 @@ export type ApplicationIntake = ApiSchemas["DuplicateCheckRequest"];
 export type CreateApplicationRequest = ApiSchemas["CreateApplicationRequest"];
 export type CreatedApplication = ApiSchemas["CreateApplicationResponse"];
 export type DeletedApplication = ApiSchemas["DeleteApplicationResponse"];
+/* What a posting's link says about the job, read by the server to fill the intake form;
+   nothing is stored until the form is submitted. */
+export type ImportedJobPosting = ApiSchemas["ImportJobPostingResponse"];
 /* An edit of the posting an Application holds. It replaces the text in place, names the
    text it replaces by hash. */
 export type UpdateJobTextRequest = ApiSchemas["UpdateJobTextRequest"];

@@ -16,6 +16,7 @@ import type {
   DuplicateCheckResult,
   DuplicateMatch,
   DuplicateMatchReason,
+  ImportedJobPosting,
   Operation,
   PreparationState,
 } from "./contracts";
@@ -35,6 +36,49 @@ export const duplicateCheck = async (intake: ApplicationIntake): Promise<Duplica
     body: intake,
   });
   return response.data.matches;
+};
+
+/* Reads the posting a link points to. Nothing is created: the form shows what was read,
+   and the user edits it before saving. */
+export const importJobPosting = async (url: string, signal?: AbortSignal): Promise<ImportedJobPosting> => {
+  const response = await apiRequest<ImportedJobPosting>("/api/v1/applications/posting-import", {
+    method: "POST",
+    body: { url },
+    ...(signal === undefined ? {} : { signal }),
+  });
+  return response.data;
+};
+
+/* Why the server could not read a link, as `JobPostingImportFailed` names it. */
+export type JobPostingImportReason =
+  | "invalid_url"
+  | "blocked_address"
+  | "unreachable"
+  | "not_found"
+  | "refused"
+  | "site_error"
+  | "not_html"
+  | "too_large"
+  | "no_posting";
+
+const jobPostingImportReasons: Record<JobPostingImportReason, true> = {
+  invalid_url: true,
+  blocked_address: true,
+  unreachable: true,
+  not_found: true,
+  refused: true,
+  site_error: true,
+  not_html: true,
+  too_large: true,
+  no_posting: true,
+};
+
+export const jobPostingImportReason = (error: unknown): JobPostingImportReason | null => {
+  if (!(error instanceof ApiProblem)) return null;
+  const reason = (error.problem.context as Record<string, unknown> | null | undefined)?.reason;
+  return typeof reason === "string" && Object.hasOwn(jobPostingImportReasons, reason)
+    ? (reason as JobPostingImportReason)
+    : null;
 };
 
 export const createApplication = async (
