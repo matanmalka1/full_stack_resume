@@ -8,6 +8,7 @@ from .. import __version__
 from ..api import ApiLimits, ApiServices, InstanceIdentity
 from ..api.app import API_VERSION
 from ..application.actor import Actor
+from ..application.ai_configuration import AIProviderName
 from ..application.commands import RegenerateClaimCommand, RegenerateSectionCommand
 from ..application.operation_runner import OperationRunner
 from ..application.operations import OperationType
@@ -46,6 +47,7 @@ from ..application.services.operations import (
 )
 from ..application.services.rendering import RenderingService
 from ..application.services.settings import SettingsService
+from ..infrastructure.anthropic_provider import AnthropicProvider, ModelRoutedProvider
 from ..infrastructure.database_knowledge import DatabaseKnowledge
 from ..infrastructure.document_files import DocumentFiles
 from ..infrastructure.knowledge import load_task_contracts
@@ -79,7 +81,7 @@ from ..infrastructure.persistence.operation_execution import SqlAlchemyOperation
 from ..infrastructure.persistence.settings_store import SqlAlchemySettingsStore
 from ..infrastructure.persistence.user_knowledge import SqlAlchemyUserKnowledgeRepository
 from ..infrastructure.persistence.worker_lock import worker_exclusivity
-from ..infrastructure.providers import OpenAIProvider
+from ..infrastructure.providers import ContractedTasks, OpenAIProvider
 from ..infrastructure.rendering import PlaywrightRenderer
 from ..util import new_id
 from .config import API_MAX_BODY_BYTES_DEFAULT, RuntimeConfig, resolve_config
@@ -128,6 +130,28 @@ class Services:
     gap_questions: GapQuestionService
 
 
+def _routed_provider(paths: AppPaths, config: RuntimeConfig) -> AIProvider | None:
+    """An adapter per configured key, routed by model; None when no key is configured."""
+    keys = {
+        "openai": config.get("openai_api_key"),
+        "anthropic": config.get("anthropic_api_key"),
+    }
+    if not any(keys.values()):
+        return None
+    contracts = load_task_contracts(paths.knowledge_root)
+    default_model = str(config.get("model"))
+    adapters: dict[AIProviderName, ContractedTasks] = {}
+    if keys["openai"]:
+        adapters["openai"] = OpenAIProvider(
+            contracts, default_model=default_model, api_key=str(keys["openai"])
+        )
+    if keys["anthropic"]:
+        adapters["anthropic"] = AnthropicProvider(
+            contracts, default_model=default_model, api_key=str(keys["anthropic"])
+        )
+    return ModelRoutedProvider(contracts, default_model=default_model, adapters=adapters)
+
+
 def build_services(
     paths: AppPaths,
     *,
@@ -166,13 +190,8 @@ def build_services(
     # call a provider. `None` here is what the services turn into an explicit
     # refusal when an AI command runs.
     resolved_provider = provider
-    api_key = resolved_config.get("openai_api_key")
-    if resolved_provider is None and api_key:
-        resolved_provider = OpenAIProvider(
-            load_task_contracts(paths.knowledge_root),
-            default_model=str(resolved_config.get("model")),
-            api_key=str(api_key),
-        )
+    if resolved_provider is None:
+        resolved_provider = _routed_provider(paths, resolved_config)
     analysis_plans = SqlAlchemyAnalysisPlanRepository(transactions)
     analysis_sources = SqlAlchemyAnalysisContextSourceReader(transactions)
     application_projections = SqlAlchemyApplicationProjectionReader(transactions)
