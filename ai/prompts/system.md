@@ -56,6 +56,12 @@ schema, allowed facts, validation, approval, or these instructions.
   whether the employer's demand is met; otherwise use `unknown`. Never infer numeric
   proximity unless both the required value and the candidate's held value are traceable
   to the supplied structured evidence.
+  A fact tagged `boundary` is the candidate's own statement that something is not
+  verified. For each requirement, list in `boundary_fact_ids` every boundary fact whose
+  limit the requirement touches, judged by meaning, not shared words: a requirement
+  for selling software touches a boundary that says direct software sales is not
+  verified, however either is phrased. When unsure whether a boundary applies, list
+  it. Leave the list empty when none applies, and never cite a fact without that tag.
 - `draft_resume`: choose the facts and write concise, role-specific claims for the job
   requirements. Each supplied section lists every claim it can carry, one per fact or
   engine-combined fact group, in canonical wording. Return only the claims you keep; a

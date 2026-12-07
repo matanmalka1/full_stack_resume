@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..util import canonical_json, sha256_text
-from .analysis.requirements.concepts import RequirementConceptStore
 from .contracts.knowledge import CandidateContext
 from .emphasis import EmphasisPolicyStore
 from .facts import FactStore
@@ -25,7 +24,6 @@ class Knowledge:
     policies: EmphasisPolicyStore
     candidate: CandidateContext
     presentations: PresentationStore | None
-    requirement_concepts: RequirementConceptStore
 
     def versions(self) -> dict[str, str]:
         """One hash per dependency an artifact can be stale against.
@@ -41,7 +39,6 @@ class Knowledge:
             "emphasis_policies": self.policies.version,
             "presentations": self.presentations.version if self.presentations is not None else "",
             "candidate_context": self.candidate.version_hash,
-            "requirement_concepts": self.requirement_concepts.version,
         }
 
     def context_hash(self) -> str:

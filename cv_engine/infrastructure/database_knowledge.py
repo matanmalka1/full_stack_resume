@@ -1,8 +1,8 @@
 """Knowledge read from the user's rows, with policy from the installation's files.
 
 Facts, the candidate context and each Profile's binding are the user's, in PostgreSQL
-(architecture §18.2). Profile templates, emphasis policy, presentation rules and
-requirement concepts are product policy and stay version-controlled files. A Profile is
+(architecture §18.2). Profile templates, emphasis policy and presentation rules
+are product policy and stay version-controlled files. A Profile is
 its template joined with the user's binding, so it validates exactly as the file
 Profile it was imported from did, and hashes the same.
 
@@ -24,7 +24,7 @@ from ..domain.facts import FactStore
 from ..domain.knowledge import Knowledge
 from ..domain.knowledge_import import fact_store_from_rows, join_profile, template_of
 from ..domain.profiles import ProfileStore, ProfileStoreError
-from .knowledge import load_emphasis_policies, load_presentations, load_requirement_concepts
+from .knowledge import load_emphasis_policies, load_presentations
 
 CANDIDATE_ORIGIN = "candidate_contexts"
 
@@ -67,7 +67,6 @@ class DatabaseKnowledge:
             policies=load_emphasis_policies(self._root),
             candidate=build_candidate_context(state.candidate, facts, origin=CANDIDATE_ORIGIN),
             presentations=load_presentations(self._root, facts),
-            requirement_concepts=load_requirement_concepts(self._root),
         )
 
     def _scope(self, tx: ReadTransaction | None):

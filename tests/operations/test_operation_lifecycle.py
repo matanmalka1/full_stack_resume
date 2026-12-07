@@ -276,7 +276,6 @@ def test_operation_creation_is_idempotent_by_key_and_projects_active_work(
     services,
     ai_services,
     fake_openai,
-    requirement_concepts,
 ) -> None:
     """One idempotency key names one request, and replaying it is the same Operation.
 

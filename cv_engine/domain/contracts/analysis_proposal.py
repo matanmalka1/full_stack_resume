@@ -60,6 +60,13 @@ class ProposedRequirement(StrictModel):
     location, the terms, how to apply. Only the first is a requirement; the
     engine drops the second. An explicit per-item answer, because an
     instruction alone left duties and location lines counted as mandatory.
+
+    `boundary_fact_ids` names the canonical facts tagged `boundary` - the
+    candidate's own statements that something is not verified - that apply to
+    this requirement. The engine keeps only ids that are canonical boundary
+    facts, and any one kept caps `matched` to `partial`. Reading which limit a
+    requirement touches is semantic, so the provider makes the call; what a
+    limit does once named stays the engine's.
     """
 
     text: str
@@ -69,6 +76,7 @@ class ProposedRequirement(StrictModel):
     shortfall_severity: ShortfallSeverity = "unknown"
     shortfall_reason: str | None = None
     fact_ids: list[str] = []
+    boundary_fact_ids: list[str] = []
     rationale: str | None = None
 
 
@@ -127,6 +135,7 @@ IssueCode = Literal[
     "quote_ambiguous",
     "unknown_fact",
     "fact_not_canonical",
+    "not_a_boundary",
     "coverage_without_evidence",
     "duplicate_requirement",
     "requirement_unusable",

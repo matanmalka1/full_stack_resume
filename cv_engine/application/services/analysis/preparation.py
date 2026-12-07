@@ -88,7 +88,6 @@ class AnalysisPreparation:
                 source_text=job_text,
                 facts=knowledge.facts,
                 profiles=profiles,
-                concepts=knowledge.requirement_concepts,
                 normalized_hash=source.normalized_hash,
                 overrides=overrides,
             )

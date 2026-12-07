@@ -174,7 +174,7 @@ Not on disk:
 
 Facts, CandidateContext, and Profile bindings are per-user rows (§18.2). Policy stays in
 version-controlled files: Profile templates, emphasis policy, prompts, task contracts,
-requirement concepts, rendering rules.
+rendering rules.
 
 ## 7. Transaction ownership and consistency
 

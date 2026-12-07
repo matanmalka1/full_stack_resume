@@ -45,8 +45,9 @@ The engine then applies the checks it can run itself: each quoted requirement mu
 occur in the job text, cited facts must exist and be canonical, boundary facts and
 Profile legality apply, and requirement identity, gaps, Fit, and review routing are
 derived. These checks only lower a proposal, never raise it. What cannot be determined
-is `unknown`. `config/requirements.json` supplies boundary applicability and scale
-ordering only.
+is `unknown`. Which boundary facts (canonical facts tagged `boundary`) a requirement
+touches is the provider's semantic reading; the engine keeps only cited ids that are
+canonical boundary facts, and any one kept caps `matched` to `partial`.
 
 `draft_resume` chooses which facts go in each section and words them (§10). The engine
 refuses a fact that is not canonical, not in the section's pool, or has no rendering in
@@ -65,7 +66,7 @@ without a provider.
   `CandidateContext`; the code contains no candidate names or identities.
 - Facts, CandidateContext, and each user's Profile binding (section pools, pins,
   headlines, omitted roles) live in PostgreSQL per user. Profile templates, emphasis
-  policy, prompts, task contracts, requirement concepts, and rendering rules are
+  policy, prompts, task contracts, and rendering rules are
   version-controlled files (`profiles/`, `config/`, `ai/`, `rendering/`). `base/` is
   import input only.
 - React is the interface; FastAPI is the only user-facing adapter. The worker executes
