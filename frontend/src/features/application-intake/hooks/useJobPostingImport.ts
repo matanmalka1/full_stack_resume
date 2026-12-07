@@ -47,5 +47,12 @@ export const useJobPostingImport = ({ apply }: UseJobPostingImportOptions) => {
     }
   };
 
-  return { state, start: (url: string) => void start(url) };
+  /* Drops a read in flight and its answer, and forgets the last outcome. */
+  const cancel = () => {
+    controller.current?.abort();
+    controller.current = null;
+    setState({ status: "idle" });
+  };
+
+  return { state, start: (url: string) => void start(url), cancel };
 };

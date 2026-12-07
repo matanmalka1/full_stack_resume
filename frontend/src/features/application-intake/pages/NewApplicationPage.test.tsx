@@ -894,4 +894,100 @@ describe("NewApplicationPage", () => {
       expect(screen.getByLabelText("חברה")).toHaveValue("Fresh Co");
     });
   });
+
+  describe("a posting shared from another app", () => {
+    const IMPORT_PATH = "/api/v1/applications/posting-import";
+    const linkField = () => screen.getByLabelText("קישור למודעה (לא חובה)");
+    const imported = () =>
+      json({
+        source_url: "https://www.linkedin.com/jobs/view/4498146916/",
+        company: "Comblack",
+        target_role: "Python Developer",
+        job_text: "COMBLACK is hiring a Python Developer.",
+        source: "linkedin",
+      });
+    const shareEntry = (params: Record<string, string>) => `/?${new URLSearchParams(params).toString()}`;
+
+    it("reads a link shared inside text and leaves the share out of the address", async () => {
+      const calls = stubFetch({ [IMPORT_PATH]: [imported()] });
+      renderPage(shareEntry({ text: "Check out this job: https://www.linkedin.com/jobs/view/4498146916" }));
+
+      expect(await screen.findByText(/מולאו מהמודעה: החברה, התפקיד וטקסט המודעה/)).toBeInTheDocument();
+      expect(calls.map((call) => call.body)).toContainEqual({ url: "https://www.linkedin.com/jobs/view/4498146916" });
+      expect(screen.getByLabelText("חברה")).toHaveValue("Comblack");
+      expect(linkField()).toHaveValue("https://www.linkedin.com/jobs/view/4498146916/");
+    });
+
+    it("puts a shared posting text, with no link, into the posting field", async () => {
+      const calls = stubFetch({});
+      const posting =
+        "Senior Data Engineer. We need five years of Spark, Airflow and SQL, and a love of clean pipelines.";
+      renderPage(shareEntry({ text: posting }));
+
+      expect(await screen.findByRole("textbox", { name: /^טקסט המודעה/ })).toHaveValue(posting);
+      expect(calls).toEqual([]);
+    });
+
+    it("starts the shared job on a clean form and lets the displaced draft be restored", async () => {
+      storeIntakeDraft({
+        company: "Old Co",
+        target_role: "Old Role",
+        source_url: "https://jobs.example/old",
+        job_text: "Old posting",
+      });
+      stubFetch({ [IMPORT_PATH]: [imported()] });
+      renderPage(shareEntry({ url: "https://www.linkedin.com/jobs/view/4498146916" }));
+
+      expect(await screen.findByText(/מולאו מהמודעה/)).toBeInTheDocument();
+      expect(screen.getByText("המשרה ששותפה החליפה טיוטה קודמת")).toBeInTheDocument();
+      expect(screen.getByText(/Old Role · Old Co/)).toBeInTheDocument();
+      expect(screen.getByLabelText("חברה")).toHaveValue("Comblack");
+
+      fireEvent.click(screen.getByRole("button", { name: "שחזור הטיוטה הקודמת" }));
+
+      expect(screen.getByLabelText("חברה")).toHaveValue("Old Co");
+      expect(jobTextArea()).toHaveValue("Old posting");
+      expect(linkField()).toHaveValue("https://jobs.example/old");
+      expect(screen.queryByText("המשרה ששותפה החליפה טיוטה קודמת")).not.toBeInTheDocument();
+      expect(screen.queryByText(/מולאו מהמודעה/)).not.toBeInTheDocument();
+    });
+
+    it("keeps the draft of the same job when that job is shared again", async () => {
+      storeIntakeDraft({
+        company: "Comblack",
+        target_role: "",
+        source_url: "https://www.linkedin.com/jobs/view/4498146916/",
+        job_text: "",
+      });
+      stubFetch({ [IMPORT_PATH]: [imported()] });
+      renderPage(shareEntry({ url: "https://www.linkedin.com/jobs/view/4498146916" }));
+
+      expect(await screen.findByText(/מולאו מהמודעה: התפקיד וטקסט המודעה/)).toBeInTheDocument();
+      expect(screen.queryByText("המשרה ששותפה החליפה טיוטה קודמת")).not.toBeInTheDocument();
+      expect(screen.queryByText(/לא נמצאו בדף/)).not.toBeInTheDocument();
+    });
+
+    it("says the form already matches when the same posting is read again", async () => {
+      storeIntakeDraft({
+        company: "Comblack",
+        target_role: "Python Developer",
+        source_url: "https://www.linkedin.com/jobs/view/4498146916/",
+        job_text: "COMBLACK is hiring a Python Developer.",
+      });
+      stubFetch({ [IMPORT_PATH]: [imported()] });
+      renderPage(shareEntry({ url: "https://www.linkedin.com/jobs/view/4498146916" }));
+
+      expect(await screen.findByText("הפרטים בטופס כבר תואמים את המודעה.")).toBeInTheDocument();
+      expect(screen.queryByText(/לא נמצאו בדף|לא הוחלפו/)).not.toBeInTheDocument();
+    });
+
+    it("says when nothing shared could be used", () => {
+      stubFetch({});
+      renderPage(shareEntry({ title: "Acme", text: "look at this" }));
+
+      expect(screen.getByText("לא נמצא קישור במה ששותף")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "הבנתי" }));
+      expect(screen.queryByText("לא נמצא קישור במה ששותף")).not.toBeInTheDocument();
+    });
+  });
 });

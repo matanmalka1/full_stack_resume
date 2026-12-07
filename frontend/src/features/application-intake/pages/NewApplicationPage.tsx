@@ -1,6 +1,6 @@
 import { Sparkle, X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import type { ImportedJobPosting } from "@/api/contracts";
 import { useIsPhone } from "@/ui/useIsPhone";
@@ -20,6 +20,8 @@ import { useApplicationIntakeSubmission } from "../hooks/useApplicationIntakeSub
 import { type ImportedField, useJobPostingImport } from "../hooks/useJobPostingImport";
 import { readApplicationIntakeDraft, useApplicationIntakeDraft } from "../hooks/useApplicationIntakeDraft";
 import { emptyApplicationIntake, intakeFromFields, type ApplicationIntakeFields } from "../model/applicationIntake";
+import { sharedPosting } from "../model/sharedPosting";
+import { SharedPostingNotice } from "../components/SharedPostingNotice";
 
 const INTAKE_FORM_ID = "application-intake-form";
 
@@ -64,14 +66,43 @@ const IntakeStepper = () => (
   </ol>
 );
 
+/* Two addresses of one page: a trailing slash, as the canonical LinkedIn link has and a
+   shared one often lacks, does not make another job. */
+const sameLink = (a: string, b: string | null): boolean =>
+  b !== null && a.trim().replace(/\/+$/, "").toLowerCase() === b.trim().replace(/\/+$/, "").toLowerCase();
+
 /* The first step of the flow: paste the posting or its link, name the job, and save it - which
    creates the Application and, where a provider is set, starts its analysis. The screen
    then moves to the analysis step, where the run is reported. */
 export const NewApplicationPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const isPhone = useIsPhone();
-  const [recoveredDraft] = useState(readApplicationIntakeDraft);
-  const form = useAppForm<ApplicationIntakeFields>({ defaultValues: recoveredDraft ?? emptyApplicationIntake });
+  /* Where the form starts: the draft left here last time, or - when another app shared a
+     posting into this screen - that posting. A share is a new job, so it starts a clean
+     form; a draft of a different job it displaces is held aside, to be restored by a
+     press, rather than mixed into the shared one. */
+  const [arrival] = useState(() => {
+    const recovered = readApplicationIntakeDraft();
+    const shared = sharedPosting(location.search);
+    if (
+      shared === null ||
+      (shared.url === null && shared.text === null) ||
+      (recovered !== null && sameLink(recovered.source_url, shared.url))
+    ) {
+      return { initial: recovered ?? emptyApplicationIntake, restored: recovered !== null, displaced: null };
+    }
+    const displaced =
+      recovered !== null && Object.values(recovered).some((value) => value.trim() !== "") ? recovered : null;
+    return {
+      initial: { ...emptyApplicationIntake, source_url: shared.url ?? "", job_text: shared.text ?? "" },
+      restored: false,
+      displaced,
+    };
+  });
+  const [displacedDraft, setDisplacedDraft] = useState(arrival.displaced);
+  const [emptyShare, setEmptyShare] = useState(false);
+  const form = useAppForm<ApplicationIntakeFields>({ defaultValues: arrival.initial });
   /* `watch()` rather than `useWatch`: without a field name `useWatch` reports every value
      as optional, which is not what this form holds - it is registered from
      `emptyApplicationIntake`, so every field is a string from the first render. The
@@ -79,7 +110,7 @@ export const NewApplicationPage = () => {
      `watch()` returns a fresh object every time and the memo could never hit. */
   const fields = form.watch();
   const currentIntake = intakeFromFields(fields);
-  const intakeDraft = useApplicationIntakeDraft(fields, recoveredDraft !== null);
+  const intakeDraft = useApplicationIntakeDraft(fields, arrival.restored);
   /* Analysis is AI-only. Until the settings read settles, creation requests it as before;
      once Settings say there is no provider, the screen says so and creation does not
      queue a run the server would only refuse. */
@@ -153,6 +184,30 @@ export const NewApplicationPage = () => {
     return { filled, kept, missing };
   };
   const postingImport = useJobPostingImport({ apply: applyImportedPosting });
+
+  /* A share arrives once: its link is read, the draft keeps what arrived, and the share
+     leaves the address so a reload or Back does not read it again. Not guarded by a
+     "done" flag: StrictMode's second run must read again, since the first run's read
+     was cancelled with it, and once the address is clean there is nothing to read. */
+  useEffect(() => {
+    const shared = sharedPosting(location.search);
+    if (shared === null) return;
+    if (shared.url !== null) postingImport.start(shared.url);
+    else if (shared.text === null) setEmptyShare(true);
+    intakeDraft.updateDraft(form.getValues());
+    void navigate({ pathname: location.pathname, search: "" }, { replace: true });
+    // The share is read from the address alone; the callbacks it reaches are stable in effect.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
+
+  const restoreDisplacedDraft = () => {
+    if (displacedDraft === null) return;
+    postingImport.cancel();
+    form.reset(displacedDraft);
+    intakeDraft.updateDraft(displacedDraft);
+    submission.resetSettledResult();
+    setDisplacedDraft(null);
+  };
 
   const onPaste = (text: string) => {
     form.setValue("job_text", text, { shouldDirty: true });
@@ -249,6 +304,16 @@ export const NewApplicationPage = () => {
       </div>
 
       <IntakeStepper />
+
+      <SharedPostingNotice
+        displacedDraft={displacedDraft}
+        emptyShare={emptyShare}
+        onDismiss={() => {
+          setDisplacedDraft(null);
+          setEmptyShare(false);
+        }}
+        onRestore={restoreDisplacedDraft}
+      />
 
       <ApplicationIntakeForm
         {...(isPhone
