@@ -5,6 +5,7 @@
    their logic. What it does own is the Application's identity, so the label is exported
    for the screens that name the same record from outside. Its screens are not exported: the route table loads each one on its own. */
 export { applicationLabel } from "./model/applicationPresentation";
+export { DeleteApplicationDialog } from "./components/DeleteApplicationDialog";
 export {
   isJobTextWithinBudget,
   JOB_TEXT_REQUIRED_MESSAGE,
