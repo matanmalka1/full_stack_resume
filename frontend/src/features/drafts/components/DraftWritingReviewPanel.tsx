@@ -5,7 +5,7 @@ import { cardClasses } from "@/ui/surface";
 
 /* What each finding is, in the reader's words. Keyed by the generated union, so a code the
    backend adds fails the build instead of reaching the screen untranslated. */
-export const writingReviewCodeLabels: Record<WritingReviewFinding["code"], string> = {
+const writingReviewCodeLabels: Record<WritingReviewFinding["code"], string> = {
   "weak-opener": "פתיחה חלשה",
   "first-person": "גוף ראשון",
   "duty-not-result": "תפקיד בלי תוצאה",
