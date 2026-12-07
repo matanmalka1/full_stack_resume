@@ -60,10 +60,6 @@ class CreateDraftRequest(DocumentActionRequest):
     provider: AIProviderName = "openai"
 
 
-class ReviewWritingRequest(DocumentActionRequest):
-    provider: AIProviderName = "openai"
-
-
 class RegenerateDocumentSectionRequest(DocumentActionRequest):
     section: str = Field(max_length=200)
     instruction: str = Field(default="", max_length=2000)

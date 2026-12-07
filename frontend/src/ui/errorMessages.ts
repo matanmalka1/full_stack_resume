@@ -216,8 +216,6 @@ const validationIssueMessages: Record<string, string> = {
   "composite-wording-mismatch": "ניסוח הטענה המשולבת אינו תואם לתבנית המאושרת.",
   "invalid-fact-link": "אחד מקישורי העובדות אינו תקין.",
   "canonical-wording-mismatch": "ניסוח הטענה אינו תואם לניסוח המאושר של העובדה.",
-  "weak-opener": "השורה נפתחת בניסוח חלש (למשל Responsible for). עדיף לפתוח בפועל פעולה.",
-  "first-person": "השורה כתובה בגוף ראשון (I / my / me).",
   "long-bullet": "השורה ארוכה מ-35 מילים.",
   "repeated-opener": "שלוש שורות או יותר באותו תפקיד נפתחות באותה מילה.",
   "em-dash": "השורה משתמשת בקו מפריד ארוך (—).",

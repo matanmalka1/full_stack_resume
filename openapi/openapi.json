@@ -4228,30 +4228,6 @@
         "title": "RenderCheckReason",
         "type": "object"
       },
-      "ReviewWritingRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "expected_document_hash": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Expected Document Hash",
-            "type": "string"
-          },
-          "provider": {
-            "default": "openai",
-            "enum": [
-              "openai",
-              "anthropic"
-            ],
-            "title": "Provider",
-            "type": "string"
-          }
-        },
-        "required": [
-          "expected_document_hash"
-        ],
-        "title": "ReviewWritingRequest",
-        "type": "object"
-      },
       "SetDocumentTemplateRequest": {
         "additionalProperties": false,
         "description": "Choose the render template; null returns to the track's own.",
@@ -6417,7 +6393,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReviewWritingRequest"
+                "$ref": "#/components/schemas/DocumentActionRequest"
               }
             }
           },

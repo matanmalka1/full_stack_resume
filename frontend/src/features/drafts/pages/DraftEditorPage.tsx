@@ -40,6 +40,7 @@ import { DraftSaveState } from "../components/DraftSaveState";
 import { DraftSectionNav } from "../components/DraftSectionNav";
 import { DraftTemplateControl } from "../components/DraftTemplateControl";
 import { DraftValidationPanel } from "../components/DraftValidationPanel";
+import { DraftWritingReviewPanel } from "../components/DraftWritingReviewPanel";
 import { type DraftWorkspaceMode, DraftWorkspace } from "../components/DraftWorkspace";
 import { RegenerationDiffPanel } from "../components/RegenerationDiffPanel";
 import { useDraftDocument } from "../api/queries";
@@ -63,15 +64,17 @@ const draftLoading = (
   </div>
 );
 
-/* Operation types whose success rewrites the document this screen holds. Read back from
-   the document itself when one finishes, because the Operation reaches terminal state
-   before the projection necessarily polls again - and the next command must carry the
-   hash the finished run produced, not the one before it. */
+/* Operation types whose success changes the document read this screen holds: a rewrite,
+   or - for `review_writing` - the findings the read carries. Read back from the document
+   itself when one finishes, because the Operation reaches terminal state before the
+   projection necessarily polls again - and the next command must carry the hash the
+   finished run produced, not the one before it. */
 const DOCUMENT_WRITING_OPERATIONS = new Set([
   "create_draft",
   "regenerate_section",
   "regenerate_claim",
   "render_document",
+  "review_writing",
 ]);
 
 /* A.4 frame 3: read the document, check what stands behind each line, check, approve, and
@@ -613,6 +616,17 @@ export const DraftEditorPage = () => {
                       />
                     </div>
                     {approvable ? <DraftApprovalNote className="max-lg:order-5" state={approval} /> : null}
+                    <div className="max-lg:order-6 empty:hidden">
+                      <DraftWritingReviewPanel
+                        available={detail?.available_actions.includes("review_writing") ?? false}
+                        disabled={editing.writingReview.disabled}
+                        error={editing.writingReview.error}
+                        onShowClaim={showClaim}
+                        onStart={editing.writingReview.start}
+                        pending={editing.writingReview.pending}
+                        review={draft.writing_review}
+                      />
+                    </div>
                     {mode === "read" && checkNeedsReader ? (
                       <div className="max-lg:order-6">
                         <DraftValidationPanel check={check} />

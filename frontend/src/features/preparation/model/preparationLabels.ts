@@ -26,6 +26,7 @@ const actionLabels: Record<string, string> = {
   edit: "עריכת הטיוטה",
   regenerate_section: "יצירה מחדש של פרק",
   regenerate_claim: "יצירה מחדש של טענה",
+  review_writing: "בדיקת ניסוח עם AI",
   check: "בדיקת הטיוטה",
   approve: "אישור הגרסה",
   render: "יצירת קובץ קורות החיים",
@@ -48,6 +49,7 @@ const actionDescriptions: Record<string, string> = {
   edit: "הטיוטה פתוחה לעריכה ועדיין לא אושרה.",
   regenerate_section: "יצירה מחדש של פרק בטיוטה מאותן עובדות.",
   regenerate_claim: "יצירה מחדש של טענה בטיוטה מאותה עובדה.",
+  review_writing: "קריאה של השורות בטיוטה והערות על ניסוח חלש, בלי לשנות אותן.",
   check: "בדיקת הטיוטה מול העובדות לפני האישור.",
   approve: "הטיוטה מוכנה לבדיקה ולאישור שלך.",
   render: "הגרסה אושרה, ונשאר להפיק ממנה את קובץ קורות החיים.",
@@ -69,6 +71,7 @@ const blockedReasonLabels: Record<string, string> = {
   FACT_DELETED_REQUIRES_RESOLUTION: "הטיוטה נשענת על עובדה שנמחקה.",
   DUPLICATE_ACKNOWLEDGEMENT_REQUIRED: "צריך לאשר שזו מועמדות כפולה.",
   GAP_QUESTIONS_IN_PROGRESS: "השאלות על הפערים מנוסחות כרגע.",
+  WRITING_REVIEW_IN_PROGRESS: "בדיקת הניסוח רצה כרגע.",
 };
 
 export const blockedReasonLabel = (reason: string): string | null => blockedReasonLabels[reason] ?? null;

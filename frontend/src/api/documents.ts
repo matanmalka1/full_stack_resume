@@ -251,6 +251,20 @@ export const regenerateClaim = async (
   );
 };
 
+/* An AI reading of how the document's lines are written. Advice only: it changes nothing,
+   and its findings arrive on the document read as `writing_review` once it succeeds -
+   for exactly the hash it read, so an edit retires them. */
+export const reviewWriting = async (document: CVDocument, idempotencyKey: string): Promise<QueuedOperation> => {
+  const body: DocumentActionRequest = { expected_document_hash: document.document_hash };
+  return queuedOperation(
+    await apiRequest<Operation>(documentPath(document.application_id, "/review-writing"), {
+      method: "POST",
+      body,
+      idempotencyKey,
+    }),
+  );
+};
+
 const documentAction = async <T>(applicationId: string, suffix: string, expectedDocumentHash: string): Promise<T> => {
   const body: DocumentActionRequest = { expected_document_hash: expectedDocumentHash };
   const response = await apiRequest<T>(documentPath(applicationId, suffix), { method: "POST", body });

@@ -2544,17 +2544,6 @@ export interface components {
              */
             code: "content_overflow" | "direction_isolation" | "document_direction" | "html_missing" | "pdf_corrupt" | "pdf_date_range" | "pdf_filename" | "pdf_link_targets" | "pdf_missing" | "pdf_text_coverage" | "render_validation";
         };
-        /** ReviewWritingRequest */
-        ReviewWritingRequest: {
-            /** Expected Document Hash */
-            expected_document_hash: string;
-            /**
-             * Provider
-             * @default openai
-             * @enum {string}
-             */
-            provider: "openai" | "anthropic";
-        };
         /**
          * SetDocumentTemplateRequest
          * @description Choose the render template; null returns to the track's own.
@@ -3787,7 +3776,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReviewWritingRequest"];
+                "application/json": components["schemas"]["DocumentActionRequest"];
             };
         };
         responses: {

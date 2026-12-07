@@ -48,7 +48,6 @@ from ..schemas.documents import (
     PreviewTemplateParameter,
     RegenerateDocumentClaimRequest,
     RegenerateDocumentSectionRequest,
-    ReviewWritingRequest,
     SetDocumentTemplateRequest,
     UpdateDocumentRequest,
 )
@@ -336,7 +335,7 @@ def regenerate_claim(
 )
 def review_writing(
     application_id: str,
-    request: ReviewWritingRequest,
+    request: DocumentActionRequest,
     services: Services,
     actor: CurrentActor,
     response: Response,

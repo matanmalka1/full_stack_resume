@@ -40,6 +40,7 @@ export const operationTypeLabels: Record<OperationType, string> = {
   render_document: "יצירת קובץ קורות החיים",
   ask_gap_questions: "ניסוח שאלות על פערים",
   draft_gap_fact: "ניסוח עובדה מתשובה",
+  review_writing: "בדיקת ניסוח",
 };
 
 /* What a run is doing, in a sentence under its heading on a screen that is nothing but
@@ -52,6 +53,7 @@ export const operationRunNotes: Record<OperationType, string> = {
   render_document: "יוצרים את קובץ קורות החיים…",
   ask_gap_questions: "מנסחים שאלה לכל דרישה שלא כוסתה…",
   draft_gap_fact: "מנסחים עובדה ממתינה מתוך התשובה שלך…",
+  review_writing: "קוראים את השורות ומחפשים ניסוח חלש…",
 };
 
 export const statusTones: Record<OperationStatus, Tone> = {
