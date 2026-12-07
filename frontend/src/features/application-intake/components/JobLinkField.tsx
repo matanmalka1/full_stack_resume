@@ -9,7 +9,7 @@ import { Input } from "@/ui/Input";
 import { LiveRegion } from "@/ui/LiveRegion";
 import { SOURCE_URL_MAX_CHARACTERS, validateSourceUrl } from "@/features/application-detail";
 import type { ApplicationIntakeFields } from "../model/applicationIntake";
-import type { ImportedField, JobPostingImportState } from "../hooks/useJobPostingImport";
+import type { ImportedField, ImportOutcome, JobPostingImportState } from "../hooks/useJobPostingImport";
 
 const IMPORTABLE_URL = /^https?:\/\/\S+$/i;
 
@@ -39,7 +39,7 @@ const listed = (fields: ImportedField[]): string => {
   return `${names.slice(0, -1).join(", ")} ו${names.at(-1) ?? ""}`;
 };
 
-const doneMessage = (filled: ImportedField[], kept: ImportedField[], wholePage: boolean): string => {
+const doneMessage = ({ filled, kept, missing }: ImportOutcome, wholePage: boolean): string => {
   const parts: string[] = [];
   if (filled.length > 0) parts.push(`מולאו מהמודעה: ${listed(filled)}. כדאי לעבור עליהם לפני השמירה.`);
   /* No structured posting on the page: its text is the page's main text, which can carry
@@ -47,10 +47,9 @@ const doneMessage = (filled: ImportedField[], kept: ImportedField[], wholePage: 
   if (wholePage && filled.includes("job_text"))
     parts.push("הטקסט נלקח מהדף כולו, אז כדאי למחוק ממנו שורות שאינן חלק מהמודעה.");
   if (kept.length > 0) parts.push(`${listed(kept)} לא הוחלפו, כי כבר הוזן בהם טקסט.`);
-  const missing = (["company", "target_role"] as const).filter(
-    (field) => !filled.includes(field) && !kept.includes(field),
-  );
   if (missing.length > 0) parts.push(`לא נמצאו בדף: ${listed(missing)}. יש להשלים ידנית.`);
+  /* Read again into a form that already says what the page says. */
+  if (parts.length === 0) parts.push("הפרטים בטופס כבר תואמים את המודעה.");
   return parts.join(" ");
 };
 
@@ -95,7 +94,7 @@ export const JobLinkField = ({
     ) : importState.status === "done" ? (
       <span className="flex items-start gap-1.5 text-cv-text">
         <CircleCheck aria-hidden="true" className="mt-0.5 size-icon-sm shrink-0 text-cv-success" />
-        {doneMessage(importState.filled, importState.kept, importState.source === "page_text")}
+        {doneMessage(importState, importState.source === "page_text")}
       </span>
     ) : importState.status === "failed" ? (
       <span className="flex items-start gap-1.5 text-cv-warning">

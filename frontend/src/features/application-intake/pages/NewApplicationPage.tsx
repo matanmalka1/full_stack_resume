@@ -131,9 +131,13 @@ export const NewApplicationPage = () => {
   const applyImportedPosting = (posting: ImportedJobPosting) => {
     const filled: ImportedField[] = [];
     const kept: ImportedField[] = [];
+    const missing: ImportedField[] = [];
     for (const field of ["company", "target_role", "job_text"] as const) {
       const value = posting[field];
-      if (value.trim() === "") continue;
+      if (value.trim() === "") {
+        if (form.getValues(field).trim() === "") missing.push(field);
+        continue;
+      }
       if (form.getValues(field).trim() === "") {
         form.setValue(field, value, { shouldDirty: true });
         form.clearErrors(field);
@@ -146,7 +150,7 @@ export const NewApplicationPage = () => {
     form.clearErrors("source_url");
     intakeDraft.updateDraft(form.getValues());
     submission.resetSettledResult();
-    return { filled, kept };
+    return { filled, kept, missing };
   };
   const postingImport = useJobPostingImport({ apply: applyImportedPosting });
 
