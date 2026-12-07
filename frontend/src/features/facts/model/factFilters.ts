@@ -18,7 +18,7 @@ export const emptyFactFilters: FactFilters = {
 
 /* Everything a fact is found by, as one lowercased string: its meaning, every rendering,
    knowledge source and tags. */
-export const factSearchText = (fact: Fact): string =>
+const factSearchText = (fact: Fact): string =>
   [fact.meaning, ...Object.values(fact.renderings), fact.source, ...fact.tags].join(" ").toLocaleLowerCase();
 
 export const filterFactEntries = (entries: FactPoolEntry[], filters: FactFilters): FactPoolEntry[] => {

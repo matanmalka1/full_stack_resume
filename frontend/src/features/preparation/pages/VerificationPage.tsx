@@ -69,8 +69,8 @@ export const VerificationPage = () => {
           >
             {detail === undefined ? null : detail.application.deleted_at ? (
               <Callout role="alert" title="המועמדות הזו נמחקה" tone="warning">
-                המועמדות הוסרה מרשימת קורות החיים ואין לבצע עליה פעולות הכנה נוספות. נוסח המשרה, הניתוח ומסמך קורות החיים
-                נשארים בדיוק כפי שהם.
+                המועמדות הוסרה מרשימת קורות החיים ואין לבצע עליה פעולות הכנה נוספות. נוסח המשרה, הניתוח ומסמך קורות
+                החיים נשארים בדיוק כפי שהם.
               </Callout>
             ) : (
               <NextStepPanel

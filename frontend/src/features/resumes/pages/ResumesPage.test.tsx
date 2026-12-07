@@ -65,7 +65,11 @@ afterEach(() => {
 
 describe("ResumesPage", () => {
   it("lists CVs in preparation and Ready ones, and previews the newest Ready one", async () => {
-    const fetchMock = renderPage([draftItem("app-0", "Draftco"), readyItem("app-1", "Acme"), readyItem("app-2", "Binat")]);
+    const fetchMock = renderPage([
+      draftItem("app-0", "Draftco"),
+      readyItem("app-1", "Acme"),
+      readyItem("app-2", "Binat"),
+    ]);
 
     expect(await screen.findByRole("button", { name: /Acme/ })).toBeInTheDocument();
     const requested = new URL(String(fetchMock.mock.calls[0]?.[0]), "http://localhost");

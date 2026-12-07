@@ -56,7 +56,3 @@ export const toneBackgroundClasses: Record<Tone, string> = {
   progress: "bg-cv-accent-soft",
   neutral: "bg-cv-surface-muted",
 };
-
-/* The soft tinted treatment a badge or a marker draws: tinted edge, tinted fill, toned text. */
-export const toneSoftClasses = (tone: Tone): string =>
-  `${toneBorderClasses[tone]} ${toneBackgroundClasses[tone]} ${toneTextClasses[tone]}`;

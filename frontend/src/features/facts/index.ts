@@ -14,4 +14,4 @@ export {
   FactTagsField,
 } from "./components/FactFormFieldset";
 export { emptyFactForm, parseFactTags, type FactFormFields } from "./model/factForm";
-export { factLabel, factLabelInLanguage, factSourceLabel, factStatusLabel } from "./model/factLabels";
+export { factLabelInLanguage, factSourceLabel, factStatusLabel } from "./model/factLabels";

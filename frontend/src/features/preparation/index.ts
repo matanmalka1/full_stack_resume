@@ -38,4 +38,4 @@ export { ReasonCallout, ReasonDetails } from "./components/ReasonCallout";
    supports, which the analysis step's rows offer too. */
 export { documentRequirements } from "./model/documentRequirements";
 export { RequirementFactAction } from "./components/RequirementFactAction";
-export { actionLabel, preparationStateLabels, reasonTitle, warningTitle } from "./model/preparationLabels";
+export { actionLabel, preparationStateLabels, reasonTitle } from "./model/preparationLabels";

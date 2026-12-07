@@ -42,7 +42,14 @@ const fitZoomForWidth = (width: number): number =>
    It owns its whole presentation - toolbar, canvas, and the page on it - so every
    screen that shows a CV shows the same object, and no caller wraps the toolbar in a
    surface of its own. */
-export const DocumentFrame = ({ busy = false, className, onLoad, scroll = "frame", src, title }: DocumentFrameProps) => {
+export const DocumentFrame = ({
+  busy = false,
+  className,
+  onLoad,
+  scroll = "frame",
+  src,
+  title,
+}: DocumentFrameProps) => {
   const viewportRef = useRef<HTMLElement>(null);
   const [fitZoom, setFitZoom] = useState(100);
   const [manualZoom, setManualZoom] = useState(100);
@@ -78,11 +85,7 @@ export const DocumentFrame = ({ busy = false, className, onLoad, scroll = "frame
         className,
       )}
     >
-      <div
-        aria-label="בקרות זום למסמך"
-        className="flex justify-center px-3 pt-3"
-        role="toolbar"
-      >
+      <div aria-label="בקרות זום למסמך" className="flex justify-center px-3 pt-3" role="toolbar">
         <div className="inline-flex items-center gap-0.5 rounded-control-sm border border-cv-hairline bg-cv-surface p-0.5 shadow-surface">
           <Button
             aria-label="הקטנת המסמך"

@@ -66,11 +66,7 @@ export const AppNavigation = () => {
             key={key}
             to={to}
           >
-            <span
-              className={cx(
-                "flex h-6 shrink-0 items-center justify-center lg:size-auto",
-              )}
-            >
+            <span className={cx("flex h-6 shrink-0 items-center justify-center lg:size-auto")}>
               <Icon aria-hidden="true" className="size-5 lg:size-4.5" />
             </span>
             <span className="max-w-full truncate lg:hidden">{short}</span>
