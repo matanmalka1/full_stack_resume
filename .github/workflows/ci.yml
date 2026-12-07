@@ -105,6 +105,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      # The image installs from uv.lock with --frozen, which does not compare the
+      # lock with pyproject.toml: a dependency missing from the lock passes every
+      # job here and fails only when the deployed app imports it.
+      - name: uv.lock matches pyproject.toml
+        run: uv lock --check
       - name: Install the engine with test extras
         run: |
           uv venv --python 3.12 .venv
