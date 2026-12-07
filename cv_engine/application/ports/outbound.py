@@ -103,6 +103,25 @@ class Renderer(Protocol):
     def filename_for(self, normalized_role: str, candidate: CandidateContext) -> str: ...
 
 
+@dataclass(frozen=True)
+class FetchedPage:
+    """A web page's text, and the address it was finally served from."""
+
+    url: str
+    html: str
+
+
+class WebPageFetcher(Protocol):
+    """Reads one public web page, for importing a job posting from its link.
+
+    An implementation refuses an address on this machine or a private network, at
+    every redirect, and bounds the time and the size it reads. Every refusal is a
+    `JobPostingImportFailed` naming its reason.
+    """
+
+    def fetch(self, url: str) -> FetchedPage: ...
+
+
 ProposalT = TypeVar("ProposalT", bound=StrictModel)
 
 

@@ -83,6 +83,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/applications/posting-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a job posting from its link, to fill the intake form */
+        post: operations["import_job_posting_api_v1_applications_posting_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applications/{application_id}": {
         parameters: {
             query?: never;
@@ -2137,6 +2154,30 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** ImportJobPostingRequest */
+        ImportJobPostingRequest: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * ImportJobPostingResponse
+         * @description What the link's page says; empty `company` or `target_role` is one it did not name.
+         */
+        ImportJobPostingResponse: {
+            /** Company */
+            company: string;
+            /** Job Text */
+            job_text: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "linkedin" | "structured_data" | "page_text";
+            /** Source Url */
+            source_url: string;
+            /** Target Role */
+            target_role: string;
+        };
         /**
          * JobAnalysisResponse
          * @description The stored analysis and its read-time projection.
@@ -2866,6 +2907,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DuplicateCheckResponse"];
+                };
+            };
+            /** @description No valid session (`AUTHENTICATION_REQUIRED`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request did not match the API contract. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    import_job_posting_api_v1_applications_posting_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportJobPostingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobPostingResponse"];
                 };
             };
             /** @description No valid session (`AUTHENTICATION_REQUIRED`). */

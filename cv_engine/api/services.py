@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from ..application.services.accounts import AccountService
 from ..application.services.analysis.service import AnalysisService
 from ..application.services.applications.intake import ApplicationService
+from ..application.services.applications.posting_import import JobPostingImportService
 from ..application.services.applications.queries import ApplicationQueryService
 from ..application.services.drafts import DraftAuthoringService, DraftEditingService
 from ..application.services.drafts.history import DraftHistoryService
@@ -74,5 +75,6 @@ class ApiServices:
     settings: SettingsService
     accounts: AccountService
     gap_questions: GapQuestionService
+    posting_import: JobPostingImportService
     identity: InstanceIdentity
     limits: ApiLimits

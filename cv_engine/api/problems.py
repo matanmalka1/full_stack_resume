@@ -27,6 +27,7 @@ from ..application.errors import (
     DependencyUnavailable,
     DuplicateAcknowledgementRequired,
     InfrastructureFailure,
+    JobPostingImportFailed,
     KnowledgeRejected,
     LineageBroken,
     PasswordPolicyFailed,
@@ -114,6 +115,9 @@ STATUS_BY_ERROR: dict[type[ApplicationError], int] = {
     UnknownRecord: 404,
     StateConflict: 409,
     DuplicateAcknowledgementRequired: 412,
+    # The link is the request's own input, and it could not be read: not a
+    # precondition on stored state.
+    JobPostingImportFailed: 422,
     ValidationBlocked: 412,
     LineageBroken: 412,
     KnowledgeRejected: 412,
@@ -203,6 +207,8 @@ def _safe_context(error: ApplicationError) -> dict[str, Any] | None:
         return {"field": error.field}
     if isinstance(error, DuplicateAcknowledgementRequired):
         return {"matches": error.matches}
+    if isinstance(error, JobPostingImportFailed):
+        return {"reason": error.reason}
     if isinstance(error, ValidationBlocked) and error.report is not None:
         report = error.report
         groups = getattr(report, "groups", None)

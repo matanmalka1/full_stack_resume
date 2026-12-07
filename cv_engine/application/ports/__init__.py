@@ -18,11 +18,13 @@ from .outbound import (
     AssessClaimSupportContext,
     DraftResumeContext,
     FactFromAnswerContext,
+    FetchedPage,
     GapQuestionsContext,
     KnowledgeStore,
     RegenerateClaimContext,
     RegenerateSectionContext,
     Renderer,
+    WebPageFetcher,
 )
 from .settings import SettingsRepository, SettingsStore
 from .transactions import ReadTransaction, TransactionManager, WriteTransaction
@@ -42,6 +44,7 @@ __all__ = [
     "ArtifactStream",
     "DraftResumeContext",
     "FactFromAnswerContext",
+    "FetchedPage",
     "GapQuestionsContext",
     "KnowledgeLifecycleStore",
     "KnowledgeStore",
@@ -57,5 +60,6 @@ __all__ = [
     "TaskContract",
     "TaskContracts",
     "TransactionManager",
+    "WebPageFetcher",
     "WriteTransaction",
 ]
