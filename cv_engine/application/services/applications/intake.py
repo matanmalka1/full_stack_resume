@@ -34,7 +34,7 @@ from ...ports.application_intake import AuditLogWriter, IntakeApplicationStore
 from ...ports.transactions import TransactionManager
 
 JOB_TEXT_MAX_BYTES = 1024 * 1024
-_LABEL_MAX_CHARACTERS = 500
+LABEL_MAX_CHARACTERS = 500
 _SOURCE_URL = re.compile(r"https?://[^\s]+\Z", re.IGNORECASE)
 _DUPLICATE_WARNING: dict[DuplicateMatchReason, str] = {
     "source_url": "DUPLICATE_SOURCE_URL",
@@ -295,7 +295,7 @@ def _validate_intake(
     for field, label, value in labels:
         if not value.strip():
             raise ApplicationIntakeInvalid(field, f"{label} is required")
-        if len(value) > _LABEL_MAX_CHARACTERS:
+        if len(value) > LABEL_MAX_CHARACTERS:
             raise ApplicationIntakeInvalid(field, f"{label} is too long")
         if _has_forbidden_control(value, allow_job_whitespace=False):
             raise ApplicationIntakeInvalid(field, f"{label} contains control characters")

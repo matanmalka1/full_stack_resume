@@ -69,6 +69,28 @@ class MissingFactRendering(PreconditionFailed):
         )
 
 
+#: Why a job posting could not be read from a link, as the client words it.
+JobPostingImportReason = Literal[
+    "invalid_url",  # not an absolute http(s) address
+    "blocked_address",  # names this machine or a private network
+    "unreachable",  # no answer: DNS, connection, TLS, or timeout
+    "not_found",  # the site answered 404 or 410
+    "refused",  # the site answered with a sign-in wall, 401/403, or a rate limit
+    "site_error",  # any other non-success answer
+    "not_html",  # an answer that is not a web page
+    "too_large",  # a page past the size the reader takes
+    "no_posting",  # a page with no text to read a posting from
+]
+
+
+class JobPostingImportFailed(PreconditionFailed):
+    """A link's page could not be fetched, or held no posting to read."""
+
+    def __init__(self, reason: JobPostingImportReason, message: str):
+        self.reason: JobPostingImportReason = reason
+        super().__init__(message)
+
+
 class DuplicateAcknowledgementRequired(PreconditionFailed):
     """Application creation found duplicates that were not acknowledged."""
 

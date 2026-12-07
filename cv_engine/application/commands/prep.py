@@ -292,6 +292,20 @@ class DuplicateCheckResult(BoundaryDTO):
     matches: list[DuplicateMatch] = []
 
 
+class ImportedJobPosting(BoundaryDTO):
+    """What a link's page says about the job, for the intake form to fill in.
+
+    Nothing is stored: the user reads and edits these before creating the
+    Application. An empty `company` or `target_role` is one the page did not name.
+    """
+
+    source_url: str
+    company: str
+    target_role: str
+    job_text: str
+    source: Literal["linkedin", "structured_data", "page_text"]
+
+
 class UpdatedJobText(BoundaryDTO):
     application_id: str
     job_text_hash: str

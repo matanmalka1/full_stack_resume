@@ -15,6 +15,7 @@ from ..application.operations import OperationType
 from ..application.ports import (
     AIProvider,
     Renderer,
+    WebPageFetcher,
 )
 from ..application.ports.user_knowledge import UserKnowledgeSource
 from ..application.services.accounts import AccountService
@@ -22,6 +23,7 @@ from ..application.services.ai_calls import AICallRunner
 from ..application.services.analysis.activation import AnalysisActivation
 from ..application.services.analysis.service import AnalysisService
 from ..application.services.applications.intake import ApplicationService
+from ..application.services.applications.posting_import import JobPostingImportService
 from ..application.services.applications.queries import ApplicationQueryService
 from ..application.services.drafts import DraftAuthoringService, DraftEditingService
 from ..application.services.drafts.activation import DraftActivation
@@ -83,6 +85,7 @@ from ..infrastructure.persistence.user_knowledge import SqlAlchemyUserKnowledgeR
 from ..infrastructure.persistence.worker_lock import worker_exclusivity
 from ..infrastructure.providers import ContractedTasks, OpenAIProvider
 from ..infrastructure.rendering import PlaywrightRenderer
+from ..infrastructure.web_pages import SafeWebPageFetcher
 from ..util import new_id
 from .config import API_MAX_BODY_BYTES_DEFAULT, RuntimeConfig, resolve_config
 from .execution import OperationWorker
@@ -128,6 +131,7 @@ class Services:
     knowledge_import: KnowledgeImportService
     knowledge_export: KnowledgeExportService
     gap_questions: GapQuestionService
+    posting_import: JobPostingImportService
 
 
 def _routed_provider(paths: AppPaths, config: RuntimeConfig) -> AIProvider | None:
@@ -158,6 +162,7 @@ def build_services(
     database_url: str | None = None,
     renderer: Renderer | None = None,
     provider: AIProvider | None = None,
+    page_fetcher: WebPageFetcher | None = None,
     config: RuntimeConfig | None = None,
 ) -> Services:
     """The manual composition root.
@@ -394,6 +399,8 @@ def build_services(
             resolved_knowledge,
         ),
         gap_questions=gap_service,
+        # Tests hand in a fetcher that serves fixed pages; nothing else reaches the web.
+        posting_import=JobPostingImportService(page_fetcher or SafeWebPageFetcher()),
     )
 
 
@@ -437,6 +444,7 @@ def build_api_services(
         settings=services.settings,
         accounts=services.accounts,
         gap_questions=services.gap_questions,
+        posting_import=services.posting_import,
         identity=InstanceIdentity(
             product_version=__version__,
             api_version=API_VERSION,

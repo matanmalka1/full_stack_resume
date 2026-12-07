@@ -30,6 +30,8 @@ from ..schemas.applications import (
     DeleteApplicationResponse,
     DuplicateCheckRequest,
     DuplicateCheckResponse,
+    ImportJobPostingRequest,
+    ImportJobPostingResponse,
     PreparationState,
     UpdateApplicationNotesRequest,
     UpdateApplicationNotesResponse,
@@ -54,6 +56,20 @@ def duplicate_check(
         actor, DuplicateCheckCommand(**request.model_dump(mode="python"))
     )
     return DuplicateCheckResponse.model_validate(result.model_dump(mode="json"))
+
+
+@router.post(
+    "/posting-import",
+    response_model=ImportJobPostingResponse,
+    summary="Read a job posting from its link, to fill the intake form",
+)
+def import_job_posting(
+    request: ImportJobPostingRequest, services: Services
+) -> ImportJobPostingResponse:
+    # Signed in by the router's own `require_session`; nothing is read or stored for
+    # the user, so the route takes no actor.
+    result = services.posting_import.import_posting(request.url)
+    return ImportJobPostingResponse.model_validate(result.model_dump(mode="json"))
 
 
 @router.post(

@@ -25,6 +25,20 @@ class CreateApplicationRequest(ApplicationIntake):
     acknowledged_duplicates: bool = False
 
 
+class ImportJobPostingRequest(HttpSchema):
+    url: str = Field(min_length=1, max_length=SOURCE_URL_MAX_CHARACTERS)
+
+
+class ImportJobPostingResponse(HttpSchema):
+    """What the link's page says; empty `company` or `target_role` is one it did not name."""
+
+    source_url: str
+    company: str
+    target_role: str
+    job_text: str
+    source: Literal["linkedin", "structured_data", "page_text"]
+
+
 class DuplicateMatchResponse(HttpSchema):
     application_id: str
     company: str
