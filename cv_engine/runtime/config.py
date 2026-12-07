@@ -110,6 +110,14 @@ SETTINGS: dict[str, Setting] = {
             default=None,
             environment_only=True,
         ),
+        # The Claude models' key, under the same rule: environment only, and
+        # absent means no Anthropic adapter, so a Claude model is refused.
+        Setting(
+            "anthropic_api_key",
+            "ANTHROPIC_API_KEY",
+            default=None,
+            environment_only=True,
+        ),
         # The host and port the API is actually reached on. They are not the
         # server's binding - the process is told that on the command line -
         # but what the app believes about itself, which is what the origin

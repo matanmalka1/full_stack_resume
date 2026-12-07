@@ -7,8 +7,6 @@ from ..actor import Actor
 from ..ai_configuration import (
     AI_MODELS,
     DEFAULT_AI_MODEL,
-    PRICING_SOURCE,
-    PRICING_VERSION,
     normalize_ai_model,
     normalize_reasoning_effort,
 )
@@ -55,8 +53,8 @@ class SettingsService:
                     ),
                     output_per_million_usd=format(item.output_per_million_usd, "f"),
                     recommended=item.recommended,
-                    pricing_version=PRICING_VERSION,
-                    pricing_source=PRICING_SOURCE,
+                    pricing_version=item.pricing_version,
+                    pricing_source=item.pricing_source,
                 )
                 for item in AI_MODELS
             ],

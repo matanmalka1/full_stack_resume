@@ -187,8 +187,12 @@ The Web settings page offers a closed model catalog and low/medium/high reasonin
 effort, frozen onto each queued AI Operation:
 
 ```bash
-export OPENAI_API_KEY='...'
+export OPENAI_API_KEY='...'      # the GPT-5.6 models
+export ANTHROPIC_API_KEY='...'   # the Claude models (Opus 5.5, Sonnet 5.5, Sonnet 5)
 ```
+
+The model decides the provider. Either key alone is enough for that provider's models;
+an Operation on a model whose key is missing is refused as not configured.
 
 Provider output is Pydantic-validated through strict Structured Outputs; each provider
 artifact preserves token usage, the dated pricing snapshot, and its calculated USD cost.

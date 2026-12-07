@@ -10,10 +10,11 @@ Nothing here carries a filesystem path.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import Field
 
+from ...application.ai_configuration import AIProviderName
 from ...domain.document import ContentCheck, PreparationState
 from ...domain.templates import PreviewTemplate, TemplateName
 from .drafts import (
@@ -55,7 +56,7 @@ class SetDocumentTemplateRequest(DocumentActionRequest):
 
 
 class CreateDraftRequest(DocumentActionRequest):
-    provider: Literal["openai"] = "openai"
+    provider: AIProviderName = "openai"
 
 
 class RegenerateDocumentSectionRequest(DocumentActionRequest):

@@ -12,6 +12,7 @@ from pydantic import Field
 
 from ...domain.contracts.knowledge import Fact
 from ...domain.gap_questions import ANSWER_MAX_CHARACTERS
+from ..ai_configuration import AIProviderName
 from ..operations import OperationView
 from ._base import BoundaryDTO
 
@@ -21,7 +22,8 @@ class AskGapQuestionsCommand(BoundaryDTO):
 
     application_id: str
     job_analysis_id: str = Field(min_length=1)
-    provider: Literal["openai"] = "openai"
+    #: Frozen at submission from the model; a client value is overwritten.
+    provider: AIProviderName = "openai"
     model: str | None = None
     reasoning_effort: str | None = None
 
@@ -32,7 +34,8 @@ class DraftGapFactCommand(BoundaryDTO):
     application_id: str
     gap_question_id: str = Field(min_length=1)
     answer: str = Field(min_length=1, max_length=ANSWER_MAX_CHARACTERS)
-    provider: Literal["openai"] = "openai"
+    #: Frozen at submission from the model; a client value is overwritten.
+    provider: AIProviderName = "openai"
     model: str | None = None
     reasoning_effort: str | None = None
 

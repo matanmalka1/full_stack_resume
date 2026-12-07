@@ -20,10 +20,11 @@ doing domain work; these are schemas.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import Field
 
+from ...application.ai_configuration import AIProviderName
 from ...domain.contracts.analysis import Language
 from ...domain.contracts.taxonomy import (
     Emphasis,
@@ -58,7 +59,7 @@ class CreateAnalysisRequest(ClassificationOverrides):
     """
 
     job_text_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
-    provider: Literal["openai"] = "openai"
+    provider: AIProviderName = "openai"
 
 
 class ApplyAnalysisDecisionsRequest(ClassificationOverrides):
