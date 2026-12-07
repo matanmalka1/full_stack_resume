@@ -360,7 +360,7 @@ def test_the_system_prompt_and_versions_come_from_the_contract_file(
     assert context.usage.cache_write_tokens == 0
     assert context.usage.total_tokens == 33
     assert context.pricing is not None
-    assert context.pricing.version == "openai-2026-09-30"
+    assert context.pricing.version == "openai-2026-12-07"
     assert context.cost is not None
     assert context.cost.total_usd == "0.00028060"
     assert context.latency_ms >= 0

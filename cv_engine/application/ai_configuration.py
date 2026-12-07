@@ -25,7 +25,7 @@ ReasoningEffort = Literal["low", "medium", "high"]
 
 DEFAULT_AI_MODEL: AIModel = "gpt-5.6-terra"
 DEFAULT_REASONING_EFFORT: ReasoningEffort = "medium"
-OPENAI_PRICING_VERSION = "openai-2026-09-30"
+OPENAI_PRICING_VERSION = "openai-2026-12-07"
 OPENAI_PRICING_SOURCE = "https://developers.openai.com/api/docs/models/compare"
 ANTHROPIC_PRICING_VERSION = "anthropic-2026-11-03"
 ANTHROPIC_PRICING_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing"
@@ -71,10 +71,10 @@ AI_MODELS: tuple[AIModelDefinition, ...] = (
     AIModelDefinition(
         "gpt-5.6-sol",
         "GPT-5.6 Sol",
-        Decimal("4.00"),
-        Decimal("0.40"),
-        Decimal("20.00"),
         Decimal("5.00"),
+        Decimal("0.50"),
+        Decimal("30.00"),
+        Decimal("6.25"),
     ),
     # Claude: cache reads at 0.1x (unless noted) and 5-minute cache writes at 1.25x the input rate.
     # The whole 1M-token context is billed at the standard rate, so no long-context

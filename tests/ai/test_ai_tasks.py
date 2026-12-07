@@ -1095,7 +1095,7 @@ def test_a_successful_run_registers_the_sanitized_response_with_full_provenance(
         row["total_tokens"],
     )
     assert usage == (11, 3, 0, 22, 33)
-    assert row["pricing"]["version"] == "openai-2026-09-30"
+    assert row["pricing"]["version"] == "openai-2026-12-07"
     assert row["pricing"]["cache_write_per_million_usd"] == "2.50"
     assert str(row["cost_usd"]) == "0.00028060"
     assert completed.cost_usd == "0.00028060"
