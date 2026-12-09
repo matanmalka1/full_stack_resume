@@ -121,7 +121,7 @@ export const FactPoolFilters = ({
       {/* A phone's row runs to the screen's edges and scrolls sideways; a wide screen has
           room to wrap it beside the field. */}
       <div
-        aria-label="סינון לפי מאגר מקור"
+        aria-label="סינון לפי תחום"
         className={cx(
           "flex gap-2",
           "cv-scroll-quiet max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 max-lg:py-0.5",

@@ -41,7 +41,7 @@ export const FactConfirmationControl = ({ className, fact }: { className?: strin
         title="לקדם את העובדה למקור אמת?"
       >
         <p className="text-cv-text-muted">
-          בדקתי את תוכן העובדה ואת המקור שלה. מרגע הקידום היא יכולה להיכנס לטיוטות, ותיקון שלה ייעשה בעובדה מחליפה.
+          בדקתי את תוכן העובדה. מרגע הקידום היא יכולה להיכנס לטיוטות, ותיקון שלה ייעשה בעובדה מחליפה.
         </p>
         {confirmation.error === null ? null : (
           <ErrorCallout

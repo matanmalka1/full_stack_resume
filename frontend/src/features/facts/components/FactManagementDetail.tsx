@@ -10,7 +10,7 @@ import { QueryState } from "@/ui/QueryState";
 import { cardClasses } from "@/ui/surface";
 import { useFactAttachmentTargets } from "../api/queries";
 import { replacementFactForm } from "../model/factForm";
-import { factContextLine, factLabel, factSourceLabel, factStyleLabel } from "../model/factLabels";
+import { factContextLine, factLabel, factStyleLabel } from "../model/factLabels";
 import { FactAttachmentControl } from "./FactAttachmentControl";
 import { FactConfirmationControl } from "./FactConfirmationControl";
 import { FactCreationDialog } from "./FactCreationDialog";
@@ -188,10 +188,6 @@ export const FactManagementDetail = ({
           ) : null}
 
           <dl className={cardClasses("divide-y divide-cv-canvas overflow-hidden")}>
-            <div className="px-4 py-3">
-              <dt className="text-caption text-cv-text-muted">מקור הידע</dt>
-              <dd className="mt-0.5 text-label font-bold text-cv-text">{factSourceLabel(fact.source)}</dd>
-            </div>
             <div className="px-4 py-3">
               <dt className="text-caption text-cv-text-muted">משמעות</dt>
               <dd className="mt-0.5 text-label text-cv-text" dir="auto">

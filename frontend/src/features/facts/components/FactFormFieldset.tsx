@@ -48,7 +48,7 @@ export const FactTagsField = ({ errors, register }: FactFormControl) => (
 );
 
 export const FactSourceField = ({ register }: Pick<FactFormControl, "register">) => (
-  <Field label="מקור הידע">
+  <Field label="תחום">
     {(control) => (
       <Select {...control} {...register("source")}>
         {Object.entries(factSourceLabels).map(([value, label]) => (
