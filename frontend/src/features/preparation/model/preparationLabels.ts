@@ -21,7 +21,7 @@ const actionLabels: Record<string, string> = {
   edit_matching_configuration: "עריכת הגדרות ההתאמה",
   ask_gap_questions: "שאלות על פערים",
   build_from_analysis: "בנייה מחדש מהניתוח החדש",
-  confirm_and_use_fact: "אישור עובדה ושימוש בה",
+  confirm_and_use_fact: "שימוש בעובדה",
   create_draft: "יצירת טיוטה",
   edit: "עריכת הטיוטה",
   regenerate_section: "יצירה מחדש של פרק",
@@ -40,12 +40,12 @@ export const actionLabel = (action: string): string => actionLabels[action] ?? a
    claim nothing the projection has not said. Keyed like `actionLabels`; the test that
    reads the backend's action vocabulary requires both for every action. */
 const actionDescriptions: Record<string, string> = {
-  analyze: "קריאת דרישות המשרה ובדיקה אילו עובדות מאושרות עונות עליהן.",
+  analyze: "קריאת דרישות המשרה ובדיקה אילו עובדות עונות עליהן.",
   edit_matching_configuration: "עדכון הגדרות ההתאמה לפני יצירת הטיוטה.",
   ask_gap_questions: "שאלות על דרישות שלא כוסו, כדי לתעד ניסיון אמיתי שלא נרשם עדיין כעובדה.",
   build_from_analysis: "קיים ניתוח חדש יותר מזה שהמסמך בנוי עליו, ואפשר לבנות ממנו את המסמך מחדש.",
-  confirm_and_use_fact: "עובדה ממתינה לאישור לפני שאפשר להשתמש בה בטיוטה.",
-  create_draft: "יצירת טיוטה ראשונה: ה־AI בוחר עובדות מאושרות ומנסח אותן.",
+  confirm_and_use_fact: "צירוף עובדה לפרופיל כדי שהטיוטה תוכל להשתמש בה.",
+  create_draft: "יצירת טיוטה ראשונה: ה־AI בוחר עובדות ומנסח אותן.",
   edit: "הטיוטה פתוחה לעריכה ועדיין לא אושרה.",
   regenerate_section: "יצירה מחדש של פרק בטיוטה מאותן עובדות.",
   regenerate_claim: "יצירה מחדש של טענה בטיוטה מאותה עובדה.",

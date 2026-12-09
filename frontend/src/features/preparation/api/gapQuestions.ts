@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { invalidateApplicationViews } from "@/api/applications";
 import type { ConfirmAndUseFactRequest, EditPendingFactRequest } from "@/api/contracts";
 import { invalidateDocumentViews } from "@/api/documents";
-import { confirmAndUseFact, confirmFact, editPendingFact, invalidateFactViews } from "@/api/facts";
+import { confirmAndUseFact, editPendingFact, invalidateFactViews } from "@/api/facts";
 import {
   answerGapQuestion,
   askGapQuestions,
@@ -98,19 +98,8 @@ export const useEditGapFact = (applicationId: string, factId: string, onSaved: (
   });
 };
 
-export const useConfirmGapFact = (applicationId: string, factId: string) => {
-  const refresh = useFactRefresh(applicationId, factId);
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => confirmFact(factId, { confirm: true, reason: "confirmed from a gap question answer" }),
-    onSuccess: () => {
-      refresh();
-      void invalidateApplicationViews(queryClient, applicationId);
-    },
-  });
-};
-
-/* Confirms and attaches in one command (§17): the document and its projection move with
+/* Attaches the fact to a section (§17 `confirm_and_use_fact`, which also confirms a fact
+   written before facts were saved ready to use): the document and its projection move with
    the Profile's pool, so both are read again. */
 export const useConfirmAndUseGapFact = (applicationId: string, factId: string) => {
   const refresh = useFactRefresh(applicationId, factId);
@@ -120,7 +109,7 @@ export const useConfirmAndUseGapFact = (applicationId: string, factId: string) =
       confirmAndUseFact(factId, {
         ...target,
         application_id: applicationId,
-        reason: "confirmed and used from a gap question answer",
+        reason: "used from a gap question answer",
       }),
     onSuccess: () => {
       refresh();

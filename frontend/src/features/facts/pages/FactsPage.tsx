@@ -64,7 +64,6 @@ export const FactsPage = () => {
     count: entries.filter(({ fact }) => fact.source === source).length,
     source,
   }));
-  const pending = entries.filter(({ fact }) => fact.status === "pending");
   const poolHref = (() => {
     const next = new URLSearchParams(searchParams);
     next.delete("fact");
@@ -90,7 +89,7 @@ export const FactsPage = () => {
 
   const integrityAlert = poolQuery.data?.outOfSyncCount ? (
     <Callout role="alert" title="נמצאה אי־התאמה ביומן העובדות" tone="blocker">
-      יש לפנות למפעיל המערכת לבדיקת התקינות לפני קידום עובדות או שימוש בהן.
+      יש לפנות למפעיל המערכת לבדיקת התקינות לפני שימוש בעובדות.
     </Callout>
   ) : null;
 
@@ -137,7 +136,7 @@ export const FactsPage = () => {
           </Button>
         )
       }
-      description="מה שקורות החיים נבנים ממנו. רק עובדות שאושרו כמקור אמת נכנסות לטיוטות."
+      description="מה שקורות החיים נבנים ממנו."
       title="מאגר העובדות"
       titleInPhoneBar
     >
@@ -160,9 +159,7 @@ export const FactsPage = () => {
       {poolEmpty ? (
         <EmptyState>
           <p className="text-body text-cv-text">מאגר העובדות עדיין ריק.</p>
-          <p className="mt-1 text-support text-cv-text-muted">
-            עובדה חדשה נוצרת במעמד ממתין, ואחר כך מקודמת למקור אמת.
-          </p>
+          <p className="mt-1 text-support text-cv-text-muted">עובדה חדשה נכנסת לשימוש בקורות החיים מיד.</p>
           {mutationsBlocked ? null : (
             <div className="mt-5 flex justify-center">
               <Button onClick={() => setCreating(true)} size="large">
@@ -175,14 +172,7 @@ export const FactsPage = () => {
       ) : (
         <div className="flex flex-col gap-3.5 lg:gap-5">
           {poolQuery.isSuccess ? (
-            <FactPoolFilters
-              filters={filters}
-              onChange={setFilters}
-              pendingCount={pending.length}
-              pendingHref={pending.length === 1 && pending[0] !== undefined ? factHref(pending[0].fact.fact_id) : null}
-              sources={sources}
-              total={entries.length}
-            />
+            <FactPoolFilters filters={filters} onChange={setFilters} sources={sources} total={entries.length} />
           ) : null}
           <QueryState
             empty={poolQuery.isSuccess && visible.length === 0}

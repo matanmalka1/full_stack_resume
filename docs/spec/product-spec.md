@@ -87,15 +87,14 @@ without a provider.
 - AI job analysis with requirements, coverage, gaps, Fit, and issues; a form to change
   Track, Profile, language, and Emphasis.
 - Gap questions: one AI question per unmet requirement, answered in the user's own
-  words; each answer becomes a pending fact the user edits and confirms (§9.1).
+  words; each answer becomes a fact, usable at once (§9.1).
 - One mutable CV document per Application: AI drafting, a section/claim editor with
   autosave, reordering within a section, undo/redo, section and claim regeneration,
   review of a user-written line, and HTML and draft-PDF previews.
 - Content check, explicit approval, rendering with PDF/ATS validation, and Ready.
-- Facts screen ("מאגר העובדות"): list, inspect, create pending, confirm, delete, attach
-  to Profile sections; create a fact from a claim; `Confirm and use`. A pending fact
-  drafted from a gap question is edited in place on the analysis step. *Not built:*
-  editing a canonical fact in place (§17).
+- Facts screen ("מאגר העובדות"): list, inspect, create, correct, delete, attach to
+  Profile sections; create a fact from a claim; `Confirm and use` (attach in one step).
+  *Not built:* editing a canonical fact in place (§17).
 - CV library (in preparation and Ready, with preview and search); Application Detail with
   preparation state, blockers, notes, and soft delete.
 - Recruiter PDF download and a provenance Markdown export.
@@ -113,7 +112,7 @@ without a provider.
 - Cover letters, messages, emails, or other document types.
 - AI extracting facts from edited text, a posting, or anything else on its own. The one
   exception: AI drafts a fact from the user's own explicit answer to a gap question
-  (§9.1), saved as `pending`, and it counts only once the user confirms it (§17).
+  (§9.1); it is worded from the answer only and is usable at once (§17).
 - Web editing of Profiles, policies, prompts, or rules.
 - Archive or retirement states for facts.
 - WYSIWYG editing, section reordering, drag-and-drop.
@@ -246,12 +245,11 @@ analysis gets no Hebrew rendering. A plain capitalized word (`Salesforce`) is no
 checked; that, and everything else the answer does not say, is the prompt's rule and
 the user's confirmation.
 
-A passing draft is saved as a `pending` fact in `situational_skills.json`, tagged with
-the track and `situational` plus the known tags it chose; the user's answer is kept,
-verbatim, on the question, together with the fact's ID. A pending
-fact reaches no CV: the user edits it (`edit_pending_fact`) and confirms it, or
-`Confirm and use`s it into a Profile section, before the next draft can choose it
-(§17).
+A passing draft is saved as a `canonical` fact in `situational_skills.json`, tagged
+with the track and `situational` plus the known tags it chose; the user's answer is
+kept, verbatim, on the question, together with the fact's ID. The user can
+`Confirm and use` it into a Profile section from the question; a correction is a new
+fact that replaces it (§17).
 
 ## 10. Drafting and editing
 
@@ -451,7 +449,7 @@ prompt `ai/prompts/system.md`:
 - `regenerate_section`, `regenerate_claim` — targeted rewording.
 - `assess_claim_support` — the reviewer for every writing Operation.
 - `propose_gap_questions` — one question per unmet requirement (§9.1).
-- `draft_fact_from_answer` — one pending fact worded from the user's answer only (§9.1).
+- `draft_fact_from_answer` — one fact worded from the user's answer only (§9.1).
 
 **Tolerant reading.** A flawed part of an analysis is narrowed and recorded as an
 issue; only an unparseable response fails. A quotation the engine cannot locate is kept
@@ -547,22 +545,24 @@ the environment's job.
 Facts belong to a user and live in PostgreSQL. Each fact mutation is one transaction
 covering fact rows, bindings, the fact-store version, and fact events.
 
-Fact statuses are `pending`, `canonical`, and `deleted`:
+Fact statuses are `canonical` and `deleted` (`pending` survives only on legacy facts):
 
-- **Create.** New facts are `pending` with a generated ID. `en` rendering is required,
-  `he` optional.
-- **Confirm.** `pending -> canonical` on explicit confirmation.
-- **Edit.** A `pending` fact's meaning, renderings, tags, and dates can be edited in
-  place before it is confirmed (`edit_pending_fact`); its identity, source, and style
-  cannot. *Not built:* editing a canonical fact in place. Today a correction
-  is a new fact with `replaces`; confirming it raises `FACT_SUPERSEDED` on documents
-  using the original.
+- **Create.** A new fact gets a generated ID and is `canonical` at once: the
+  application is personal, and what the user enters is the only source, so there is
+  no promotion step. Two events are recorded, `fact_created` and `fact_confirmed`
+  ("confirmed on creation"). `en` rendering is required, `he` optional.
+- **Legacy pending facts.** Facts created `pending` before this rule are confirmed by
+  the worker's periodic maintenance, one `fact_confirmed` event each; nothing is
+  rewritten or deleted. Until then `confirm` and `edit_pending_fact` still apply to them.
+- **Correct.** *Not built:* editing a canonical fact in place. A correction is a new
+  fact with `replaces`; it raises `FACT_SUPERSEDED` on documents using the original.
 - **Delete.** Confirmed soft delete, allowed even when in use; affected documents
   report `FACT_DELETED_REQUIRES_RESOLUTION`.
 - **Attach.** Adds a canonical fact to a Profile section's pool, optionally pinned.
-- **Confirm and use.** Confirms and attaches in one command; the next draft can use it.
-- **From a claim.** Creates a pending fact from a claim's exact text.
-- **From a gap answer.** AI drafts a pending fact from the user's answer to a gap
+- **Confirm and use.** Attaches in one command (confirming a legacy pending fact
+  first); the next draft can use it.
+- **From a claim.** Creates a fact from a claim's exact text.
+- **From a gap answer.** AI drafts a fact from the user's answer to a gap
   question; the answer stays on the question (§9.1).
 
 A fact change moves the basis of documents that use it; a change during a running
@@ -598,7 +598,7 @@ state-and-use-cases.md §22.
 - **Built:** the full workflow from intake through a Ready PDF; AI
   analysis and drafting with writer/reviewer; rejected-wording guidance; check →
   approve → render in the Web client; user accounts and per-user isolation; gap
-  questions and editing their pending facts on the analysis step.
+  questions whose answers become facts on the analysis step.
 - **Not built:** hosted deployment (public origin, Host allowlist, HSTS) and editing a
   canonical fact in place.
 

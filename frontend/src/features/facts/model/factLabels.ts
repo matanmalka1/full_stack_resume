@@ -46,7 +46,7 @@ export const factKindSections: { label: string; style: FactStyle }[] = [
 
 export const factStatusLabels: Record<FactStatus, string> = {
   pending: "ממתינה לאישור",
-  canonical: "מקור אמת",
+  canonical: "פעילה",
   deleted: "נמחקה",
 };
 

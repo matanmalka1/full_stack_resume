@@ -10,7 +10,7 @@ import { localizedValidationIssue } from "@/ui/errorMessages";
 
 const blockerResolution = (code: string): string => {
   if (code === "unlinked-claim" || code === "pending-claim") {
-    return "חזרו לעריכה וקשרו את הטענה לעובדה מאושרת, השלימו את מחזור אישור העובדה, או הסירו את הטענה; לאחר מכן הריצו אימות מחדש.";
+    return "חזרו לעריכה וקשרו את הטענה לעובדה, צרו ממנה עובדה, או הסירו את הטענה; לאחר מכן הריצו אימות מחדש.";
   }
   return "חזרו לעריכה, תקנו את הבעיה המתוארת והריצו אימות מחדש. האישור נשאר חסום עד לאימות שעובר.";
 };

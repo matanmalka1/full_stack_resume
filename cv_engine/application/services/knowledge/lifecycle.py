@@ -183,11 +183,19 @@ class FactLifecycleService:
         reason: str = "",
         application_id: str | None = None,
         claim_id: str | None = None,
+        confirm: bool = True,
     ) -> FactMutationResult:
-        """Create a new `pending` fact in its source and record the event.
+        """Create a new fact in its source, confirmed in the same transaction.
 
-        A pending fact cannot reach a CV: every rendering path resolves facts with
-        `canonical_only=True`; it becomes canonical only through `confirm_fact`.
+        The app is the user's own and everything in it is what they entered, so a new
+        fact is usable at once: there is no staging step between writing it and a CV
+        using it. The lifecycle still records both steps - `fact_created` as pending,
+        then `fact_confirmed` - so the event trail reads as it always has.
+
+        `confirm=False` writes the fact as facts were written before this: `pending`,
+        with its creation event only. Nothing in the product asks for it; it exists so a
+        fact of that kind - the state `confirm_fact`, `edit_pending_fact` and
+        `confirm_pending_facts` still handle - can be made deliberately.
         """
         with self.transactions.write() as tx:
             if application_id is not None:
@@ -201,6 +209,7 @@ class FactLifecycleService:
                 reason=reason,
                 application_id=application_id,
                 claim_id=claim_id,
+                confirm=confirm,
             )
 
     def add_fact_in(
@@ -213,6 +222,7 @@ class FactLifecycleService:
         reason: str = "",
         application_id: str | None = None,
         claim_id: str | None = None,
+        confirm: bool = True,
     ) -> FactMutationResult:
         """`add_fact` inside a scope the caller owns: an Operation's activation.
 
@@ -231,7 +241,31 @@ class FactLifecycleService:
             (row["ordinal"] for row in current.facts if row["source"] == source_id),
             default=0,
         )
-        row = fact_row(record, source_id, ordinal)
+        created = fact_from_row(fact_row(record, source_id, ordinal))
+        if not confirm:
+            knowledge, event_ids = self._commit(
+                tx,
+                current,
+                replace(current, facts=[*current.facts, fact_row(created, source_id, ordinal)]),
+                [
+                    self._event(
+                        created,
+                        event_type="fact_created",
+                        from_status=None,
+                        reason=reason or "new pending fact",
+                        application_id=application_id,
+                        claim_id=claim_id,
+                    )
+                ],
+            )
+            return self._result(created, knowledge, event_ids)
+        confirmed = created.model_copy(
+            update={
+                "status": FactStatus.CANONICAL,
+                "confirmed_at": created.confirmed_at or utc_now()[:10],
+            }
+        )
+        row = fact_row(confirmed, source_id, ordinal)
         fact = fact_from_row(row)
         knowledge, event_ids = self._commit(
             tx,
@@ -239,13 +273,21 @@ class FactLifecycleService:
             replace(current, facts=[*current.facts, row]),
             [
                 self._event(
-                    fact,
+                    created,
                     event_type="fact_created",
                     from_status=None,
-                    reason=reason or "new pending fact",
+                    reason=reason or "new fact",
                     application_id=application_id,
                     claim_id=claim_id,
-                )
+                ),
+                self._event(
+                    fact,
+                    event_type="fact_confirmed",
+                    from_status=created.status.value,
+                    reason="confirmed on creation",
+                    application_id=application_id,
+                    claim_id=claim_id,
+                ),
             ],
         )
         return self._result(fact, knowledge, event_ids)
@@ -309,6 +351,36 @@ class FactLifecycleService:
                 ],
             )
         return self._result(after, knowledge, event_ids)
+
+    def confirm_pending_facts(self, actor: Actor) -> int:
+        """Confirm every fact of `actor`'s still `pending`, in one transaction.
+
+        New facts are confirmed when they are created, so `pending` is only what was
+        written before that: the staging step is retired, and what it held is confirmed
+        the way a press would have - one `fact_confirmed` event each, appended. Nothing
+        recorded is rewritten. Writes nothing when no fact is pending.
+        """
+        with self.transactions.write() as tx:
+            current = self._state(tx, actor)
+            store = self._build(current).facts
+            pending = [fact.fact_id for fact in store.by_status(FactStatus.PENDING)]
+            if not pending:
+                return 0
+            proposed = current
+            events: list[dict[str, Any]] = []
+            for fact_id in pending:
+                before, after = self._confirmed(store, fact_id)
+                proposed = _with_fact(proposed, after)
+                events.append(
+                    self._event(
+                        after,
+                        event_type="fact_confirmed",
+                        from_status=before.status.value,
+                        reason="confirmed: the pending step was retired",
+                    )
+                )
+            self._commit(tx, current, proposed, events)
+        return len(pending)
 
     def delete_fact(
         self,
@@ -579,8 +651,25 @@ class FactLifecycleService:
                 )
 
             current = self._state(tx, actor)
-            before, canonical = self._confirmed(self._build(current).facts, fact_id)
-            confirmed = _with_fact(current, canonical)
+            store = self._build(current).facts
+            confirmation: list[dict[str, Any]] = []
+            if fact_id in store.facts and store.facts[fact_id].status is FactStatus.CANONICAL:
+                # A fact is confirmed when it is created, so this is usually only the
+                # attachment; a fact from before that still takes its confirmation here.
+                canonical = store.facts[fact_id]
+                confirmed = current
+            else:
+                before, canonical = self._confirmed(store, fact_id)
+                confirmed = _with_fact(current, canonical)
+                confirmation.append(
+                    self._event(
+                        canonical,
+                        event_type="fact_confirmed",
+                        from_status=before.status.value,
+                        reason=reason or "explicit confirmation",
+                        application_id=application_id,
+                    )
+                )
             proposed, _updated, _origin = self._attached(
                 self._build(confirmed), confirmed, fact_id, profile, section, pin=True
             )
@@ -589,13 +678,7 @@ class FactLifecycleService:
                 current,
                 proposed,
                 [
-                    self._event(
-                        canonical,
-                        event_type="fact_confirmed",
-                        from_status=before.status.value,
-                        reason=reason or "explicit confirmation",
-                        application_id=application_id,
-                    ),
+                    *confirmation,
                     self._event(
                         canonical,
                         event_type="fact_attached_to_profile",

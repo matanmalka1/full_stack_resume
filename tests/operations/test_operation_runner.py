@@ -202,9 +202,7 @@ def test_worker_reads_knowledge_for_the_operations_owner(
                 "resume_style": "bullet",
             },
         )
-        ai_services.knowledge_lifecycle.confirm_fact(
-            actor, created.fact.fact_id, explicitly_confirmed=True
-        )
+        assert created.fact.status.value == "canonical"
 
     canonical_fact(owner, "OWNER-ONLY-WORKER-FACT")
     canonical_fact(other, "OTHER-USER-WORKER-FACT")

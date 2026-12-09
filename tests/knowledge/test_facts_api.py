@@ -1,8 +1,8 @@
 """The fact lifecycle over HTTP.
 
 What these pin is the specification's refusals, not just the happy path: a
-promotion without explicit confirmation must fail, identity must not be
-caller-chosen, and only a canonical fact may enter a Profile pool. Each of
+new fact is usable at once, identity must not be caller-chosen, and only a
+canonical fact may enter a Profile pool. Each of
 those previously lacked an API surface.
 """
 
@@ -47,7 +47,6 @@ def test_fact_attachment_targets_are_read_only_and_report_existing_membership(ap
 
     created = _create_pending(api_worker)
     fact_id = created["fact"]["fact_id"]
-    _post(api_worker, f"/facts/{fact_id}/confirm", {"confirm": True})
     attached = _post(
         api_worker,
         f"/facts/{fact_id}/attachments",
@@ -76,8 +75,8 @@ def test_fact_attachment_targets_are_read_only_and_report_existing_membership(ap
     assert missing.status_code == 404, missing.text
 
 
-def test_fact_http_refusals_preserve_the_pending_fact(api_worker) -> None:
-    """Transport and lifecycle refusals share one unchanged source fact."""
+def test_fact_http_refusals_preserve_the_fact(api_worker) -> None:
+    """Transport and lifecycle refusals leave the source fact unchanged."""
     # product-spec.md §17: the UI never creates fact IDs.
     chosen_identity = _post(
         api_worker,
@@ -90,15 +89,8 @@ def test_fact_http_refusals_preserve_the_pending_fact(api_worker) -> None:
     fact_id = created["fact"]["fact_id"]
 
     refusals = [
-        (_post(api_worker, f"/facts/{fact_id}/confirm", {}), 412),
-        (
-            _post(
-                api_worker,
-                f"/facts/{fact_id}/attachments",
-                {"profile": "tech-sales", "section": "Professional Summary"},
-            ),
-            412,
-        ),
+        # A new fact is in use at once; there is nothing left to confirm.
+        (_post(api_worker, f"/facts/{fact_id}/confirm", {"confirm": True}), 412),
         (api_worker.client.get(f"{API_PREFIX}/facts/does-not-exist"), 404),
     ]
     for response, expected_status in refusals:
@@ -107,5 +99,5 @@ def test_fact_http_refusals_preserve_the_pending_fact(api_worker) -> None:
         api_worker.services.knowledge_queries.show_fact(
             actor_of(api_worker.services), fact_id
         ).fact.status.value
-        == "pending"
+        == "canonical"
     )

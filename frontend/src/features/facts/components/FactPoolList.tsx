@@ -94,7 +94,6 @@ const FactRow = ({
     <li
       className={cx(
         "relative flex items-start gap-3 border-t border-cv-hairline px-4 py-3.5 transition-colors hover:bg-cv-canvas/70 lg:px-5",
-        fact.status === "pending" && "bg-cv-canvas/50",
       )}
     >
       <div className="min-w-0 flex-1">
@@ -140,7 +139,6 @@ const FactRow = ({
 
 const SourceSection = ({ factHref, group }: { factHref: (factId: string) => string; group: FactSourceGroup }) => {
   const headingId = `${sourceAnchor(group.source)}-heading`;
-  const pending = group.entries.filter(({ fact }) => fact.status === "pending").length;
 
   return (
     <section
@@ -161,12 +159,6 @@ const SourceSection = ({ factHref, group }: { factHref: (factId: string) => stri
           </h2>
           <p className="text-caption text-cv-text-muted">
             <span className="tabular-nums">{group.entries.length}</span> עובדות
-            {pending === 0 ? null : (
-              <>
-                {" · "}
-                <span className="font-bold text-cv-text tabular-nums">{pending}</span> ממתינות לאישור
-              </>
-            )}
           </p>
         </div>
       </header>

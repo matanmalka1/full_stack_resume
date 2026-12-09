@@ -286,7 +286,7 @@ def test_an_answer_becomes_a_pending_fact_with_the_answer_as_its_evidence(
     assert sent["answer"] == answer and sent["question"] == question.question
 
     fact = ai_services.knowledge_queries.show_fact(actor, output.output_id).fact
-    assert fact.status is FactStatus.PENDING
+    assert fact.status is FactStatus.CANONICAL
     assert fact.source_file.endswith("situational_skills.json")
     assert fact.tags[:2] == ["sales", "situational"]
     assert "not-a-known-tag" not in fact.tags
@@ -303,15 +303,7 @@ def test_an_answer_becomes_a_pending_fact_with_the_answer_as_its_evidence(
     with pytest.raises(StateConflict):
         ai_services.gap_questions.skip(actor, application_id, question.id)
 
-    # The user edits the pending draft, then confirms it; only then is it canonical.
-    edited = ai_services.knowledge_lifecycle.edit_pending_fact(
-        actor, fact.fact_id, renderings={"en": "Owned the sales cycle for 12 SMB accounts."}
-    )
-    assert edited.fact.renderings["en"] == "Owned the sales cycle for 12 SMB accounts."
-    confirmed = ai_services.knowledge_lifecycle.confirm_fact(
-        actor, fact.fact_id, explicitly_confirmed=True
-    )
-    assert confirmed.fact.status is FactStatus.CANONICAL
+    # The answer's fact is usable at once: there is no pending step to edit or confirm.
     with pytest.raises(KnowledgeRejected):
         ai_services.knowledge_lifecycle.edit_pending_fact(actor, fact.fact_id, meaning="later")
 
@@ -456,7 +448,7 @@ def test_the_routes_ask_read_answer_skip_and_edit(ai_api_worker, fake_openai: Fa
     assert skipped.status_code == 200, skipped.text
     states = {item["id"]: item for item in skipped.json()["questions"]}
     assert states[questions[0]["id"]]["state"] == "answered"
-    assert states[questions[0]["id"]]["fact"]["status"] == "pending"
+    assert states[questions[0]["id"]]["fact"]["status"] == "canonical"
     assert states[questions[0]["id"]]["fact"]["source"] == "situational_skills.json"
     assert states[questions[1]["id"]]["state"] == "skipped"
     again = client.post(f"{base}/{questions[1]['id']}/skip", headers=MUTATION_HEADERS)
@@ -467,6 +459,5 @@ def test_the_routes_ask_read_answer_skip_and_edit(ai_api_worker, fake_openai: Fa
         json={"meaning": "Owned the whole sales cycle."},
         headers=MUTATION_HEADERS,
     )
-    assert edited.status_code == 200, edited.text
-    assert edited.json()["fact"]["meaning"] == "Owned the whole sales cycle."
-    assert edited.json()["fact"]["status"] == "pending"
+    # The fact is already in use; changing it goes through a correction, not an edit.
+    assert edited.status_code == 412, edited.text

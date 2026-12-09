@@ -34,15 +34,12 @@ const entries = toFactPool({
 } satisfies FactList).entries;
 
 describe("filterFactEntries", () => {
-  it("combines text, source, and pending filters", () => {
+  it("combines text and source filters", () => {
     expect(filterFactEntries(entries, { ...emptyFactFilters, query: "API" })).toHaveLength(1);
-    expect(filterFactEntries(entries, { ...emptyFactFilters, pendingOnly: true })[0]?.fact.fact_id).toBe("fact.sales");
     expect(
       filterFactEntries(entries, { ...emptyFactFilters, source: "development.json", query: "backend" }),
     ).toHaveLength(1);
-    expect(filterFactEntries(entries, { ...emptyFactFilters, source: "development.json", pendingOnly: true })).toEqual(
-      [],
-    );
+    expect(filterFactEntries(entries, { ...emptyFactFilters, source: "sales.json", query: "backend" })).toEqual([]);
   });
 
   it("finds a fact by its knowledge source", () => {

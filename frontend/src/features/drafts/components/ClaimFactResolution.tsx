@@ -19,7 +19,6 @@ import {
   FactSourceField,
   FactTagsField,
   factLabelInLanguage,
-  factStatusLabel,
   parseFactTags,
   useCaptureClaimFact,
   useFactDetail,
@@ -29,7 +28,6 @@ import { useAppForm } from "@/hooks/useAppForm";
 import { useServerFieldErrors } from "@/hooks/useServerFieldErrors";
 import { Button } from "@/ui/Button";
 import { Callout } from "@/ui/Callout";
-import { Checkbox } from "@/ui/Checkbox";
 import { DisclosureSummary } from "@/ui/Disclosure";
 import { QueryState } from "@/ui/QueryState";
 
@@ -55,8 +53,8 @@ const captureServerFields = {
 
 /* Turning an unsupported line of the draft into a fact the CV is allowed to carry. The
    claim's own text is copied into the fact verbatim - this flow never rewords it - and
-   the person supplies what it means and how it is attested. A fact captured here is
-   still pending; the second step confirms it and selects it in the document. */
+   the person supplies what it means. The fact is saved ready to use, as every fact is;
+   the second step attaches it to the Profile and selects it in the document. */
 export const ClaimFactResolution = ({
   beforeResolve,
   afterResolve,
@@ -78,7 +76,6 @@ export const ClaimFactResolution = ({
     values: emptyFactForm(profile, claim.text),
     resetOptions: { keepDirtyValues: true },
   });
-  const confirmationForm = useAppForm<{ confirmed: boolean }>({ defaultValues: { confirmed: false } });
 
   const historyQuery = useQuery(factHistoryQueryOptions);
   /* A fact captured for this claim on an earlier visit is found in the lifecycle log
@@ -98,8 +95,8 @@ export const ClaimFactResolution = ({
   const factId = capture.data?.fact.fact_id ?? recoveredFactId;
   const detailQuery = useFactDetail(factId);
 
-  // Follow-up failures do not undo a fact that the server has already confirmed.
-  // Retrying this step refreshes/validates only; it never resends confirmation.
+  // Follow-up failures do not undo a fact the server has already attached.
+  // Retrying this step refreshes/validates only; it never resends the attachment.
   const refresh = useMutation({
     onMutate: () => onResolvingChange?.(true),
     mutationFn: async () => {
@@ -128,7 +125,7 @@ export const ClaimFactResolution = ({
         job_analysis_id: analysisId,
         profile,
         section,
-        reason: "confirmed from the contextual draft claim flow",
+        reason: "used from the contextual draft claim flow",
       });
     },
     /* Confirming reaches past the fact store: the document's review reasons and the
@@ -142,7 +139,6 @@ export const ClaimFactResolution = ({
 
   const error = historyQuery.error ?? detailQuery.error ?? capture.error ?? useFact.error;
   const inlineFields = useServerFieldErrors(capture.error, captureForm.setError, captureServerFields);
-  const confirmed = confirmationForm.watch("confirmed");
   const captureFields = { errors: captureForm.formState.errors, register: captureForm.register };
 
   const submitCapture = (fields: FactFormFields) =>
@@ -162,7 +158,7 @@ export const ClaimFactResolution = ({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <DisclosureSummary className="text-support font-semibold text-cv-accent hover:text-cv-accent-hover" open={open}>
-        הפיכת הטקסט לעובדה מאושרת
+        הפיכת הטקסט לעובדה
       </DisclosureSummary>
       {error === null ? null : (
         <ErrorCallout
@@ -177,8 +173,8 @@ export const ClaimFactResolution = ({
         <div className="mt-4 flex flex-col gap-3">
           <ErrorCallout
             error={refresh.error}
-            title="העובדה אושרה, אך הטיוטה לא עודכנה"
-            fallbackDetail="אישור העובדה נשמר. אפשר לנסות שוב לעדכן את הטיוטה."
+            title="העובדה צורפה, אך הטיוטה לא עודכנה"
+            fallbackDetail="העובדה נשמרה. אפשר לנסות שוב לעדכן את הטיוטה."
           />
           <Button onClick={() => refresh.mutate()} pending={refresh.isPending} variant="secondary">
             ניסיון נוסף לעדכון מצב הטיוטה
@@ -199,7 +195,7 @@ export const ClaimFactResolution = ({
           />
           <FactTagsField {...captureFields} />
           <Button pending={capture.isPending} pendingLabel="יוצר עובדה…" type="submit">
-            יצירת עובדה ממתינה
+            יצירת עובדה
           </Button>
         </form>
       ) : detailQuery.data === undefined ? (
@@ -208,8 +204,8 @@ export const ClaimFactResolution = ({
         // role="status" is a Callout prop, not a DOM role; Callout already renders an
         // <output> for it.
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-        <Callout className="mt-4" role="status" title="העובדה אושרה וצורפה לפרופיל" tone="success">
-          אישור העובדה אינו בודק את השורה או את הטיוטה. אם הטיוטה סומנה כלא עדכנית, יש לעדכן אותה מההתראה שבמסך.
+        <Callout className="mt-4" role="status" title="העובדה צורפה לפרופיל" tone="success">
+          הצירוף אינו בודק את השורה או את הטיוטה. אם הטיוטה סומנה כלא עדכנית, יש לעדכן אותה מההתראה שבמסך.
         </Callout>
       ) : (
         <div className="mt-4 flex flex-col gap-4">
@@ -217,7 +213,6 @@ export const ClaimFactResolution = ({
             <p className="font-semibold text-cv-text" dir="auto">
               {factLabelInLanguage(detailQuery.data.fact, language)}
             </p>
-            <p className="text-support text-cv-text-muted">מצב: {factStatusLabel(detailQuery.data.fact.status)}</p>
             <Link
               className="mt-1 inline-flex text-support font-semibold text-cv-accent hover:text-cv-accent-hover"
               to={`${routePaths.facts}?fact=${encodeURIComponent(detailQuery.data.fact.fact_id)}`}
@@ -231,14 +226,11 @@ export const ClaimFactResolution = ({
               אי אפשר ליצור תוכנית בחירה חדשה בלי ניתוח ופרופיל פעילים.
             </Callout>
           ) : (
-            <form className="flex flex-col gap-3" onSubmit={confirmationForm.handleSubmit(() => useFact.mutate())}>
-              <Checkbox {...confirmationForm.register("confirmed")}>
-                בדקתי את הניסוח, המשמעות והתגיות ואני מאשר לקדם, לצרף ולבחור את העובדה
-              </Checkbox>
-              <Button disabled={!confirmed} pending={useFact.isPending} pendingLabel="מאשר ומשתמש…" type="submit">
-                אישור העובדה ושימוש בה
+            <div>
+              <Button onClick={() => useFact.mutate()} pending={useFact.isPending} pendingLabel="מצרף…">
+                שימוש בעובדה בשורה
               </Button>
-            </form>
+            </div>
           )}
         </div>
       )}

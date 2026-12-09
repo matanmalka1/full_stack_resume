@@ -453,7 +453,7 @@ describe("DraftEditorPage", () => {
     expect(screen.getByText("no canonical fact authorizes this wording")).toBeInTheDocument();
     /* Keeping it opens the way to make it a fact. */
     fireEvent.click(screen.getByRole("button", { name: "השארה" }));
-    expect(screen.getByText("הפיכת הטקסט לעובדה מאושרת")).toBeVisible();
+    expect(screen.getByText("הפיכת הטקסט לעובדה")).toBeVisible();
     /* Its part is marked in the navigation as holding a line to decide. */
     expect(screen.getByRole("button", { name: /^Core Skills.*שורה ממתינה להחלטה/ })).toBeInTheDocument();
   });
@@ -529,12 +529,13 @@ describe("DraftEditorPage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "השארה" }));
 
-    expect(await screen.findByText("מצב: מקור אמת", {}, { timeout: 5_000 })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "פתיחת העובדה במאגר העובדות" })).toHaveAttribute(
+    expect(
+      await screen.findByRole("link", { name: "פתיחת העובדה במאגר העובדות" }, { timeout: 5_000 }),
+    ).toHaveAttribute(
       "href",
       "/facts?fact=f-captured",
     );
-    expect(screen.getByText("ממתינה לאישור ← מקור אמת · explicit confirmation")).toBeInTheDocument();
+    expect(screen.getByText("ממתינה לאישור ← פעילה · explicit confirmation")).toBeInTheDocument();
     expect(screen.queryByText(/\bpending\b|\bcanonical\b/)).not.toBeInTheDocument();
   }, 10_000);
 
@@ -652,7 +653,7 @@ describe("DraftEditorPage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "מעבר לשורה להסרת התלות בעובדה" }));
     await waitFor(() => expect(document.activeElement?.id).toBe("draft-claim-c-1"));
-    expect(screen.queryByText("הפיכת הטקסט לעובדה מאושרת")).toBeNull();
+    expect(screen.queryByText("הפיכת הטקסט לעובדה")).toBeNull();
     expect(screen.queryByRole("button", { name: "שמירת ההחלטות" })).toBeNull();
   });
 
@@ -756,13 +757,12 @@ describe("DraftEditorPage", () => {
       vi.stubGlobal("fetch", fetchMock);
       renderPage();
       fireEvent.click(await screen.findByRole("button", { name: "השארה" }));
-      fireEvent.click(await screen.findByText("הפיכת הטקסט לעובדה מאושרת"));
-      fireEvent.click(await screen.findByRole("checkbox"));
+      fireEvent.click(await screen.findByText("הפיכת הטקסט לעובדה"));
       if (outcome === "edit-during-confirmation") {
         fireEvent.click(screen.getByRole("button", { name: "עריכה" }));
         fireEvent.change(await screen.findByDisplayValue(wording), { target: { value: "Saved before confirmation." } });
       }
-      fireEvent.click(screen.getByRole("button", { name: "אישור העובדה ושימוש בה" }));
+      fireEvent.click(await screen.findByRole("button", { name: "שימוש בעובדה בשורה" }));
       if (outcome === "edit-during-confirmation") {
         await waitFor(() => expect(confirmed).toBe(true));
         expect(version).toBe(5);
@@ -771,7 +771,7 @@ describe("DraftEditorPage", () => {
         });
         await act(async () => finishConfirmation(jsonResponse({ fact_id: "f-captured" })));
       }
-      expect(await screen.findByText("העובדה אושרה וצורפה לפרופיל")).toBeInTheDocument();
+      expect(await screen.findByText("העובדה צורפה לפרופיל")).toBeInTheDocument();
       if (outcome.endsWith("error")) {
         const retryButton = await screen.findByRole("button", { name: "ניסיון נוסף לעדכון מצב הטיוטה" });
         expect(screen.getByRole("button", { name: "אישור הטיוטה ויצירת הקובץ" })).toBeDisabled();

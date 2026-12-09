@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronRight, Info } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { FactDetail } from "@/api/contracts";
@@ -13,7 +13,6 @@ import { useFactAttachmentTargets } from "../api/queries";
 import { replacementFactForm } from "../model/factForm";
 import { factContextLine, factLabel, factStyleLabel } from "../model/factLabels";
 import { FactAttachmentControl } from "./FactAttachmentControl";
-import { FactConfirmationControl } from "./FactConfirmationControl";
 import { FactCreationDialog } from "./FactCreationDialog";
 import { FactDeletionControl } from "./FactDeletionControl";
 import { FactEventHistory } from "./FactEventHistory";
@@ -72,7 +71,6 @@ export const FactManagementDetail = ({
   const targets = useFactAttachmentTargets(fact.fact_id);
   const [correcting, setCorrecting] = useState(false);
   const correctable = fact.status === "canonical" && !mutationsBlocked;
-  const promotable = fact.status === "pending" && !mutationsBlocked;
   const context = factContextLine(fact);
   const hebrew = fact.renderings.he;
   const english = fact.renderings.en;
@@ -81,7 +79,7 @@ export const FactManagementDetail = ({
   return (
     <section
       aria-labelledby="route-heading"
-      className={cx("page-frame w-full [--page-measure:65rem]", (correctable || promotable) && "max-lg:pb-24")}
+      className={cx("page-frame w-full [--page-measure:65rem]", correctable && "max-lg:pb-24")}
       key={fact.fact_id}
     >
       {/* A wide screen's breadcrumb, with the fact's menu at its end. A phone has neither
@@ -153,28 +151,18 @@ export const FactManagementDetail = ({
 
           {/* The fact's one command. A phone pins it above the tab bar, where a thumb finds
               it; a wide screen keeps it under the wording it acts on. */}
-          {correctable || promotable ? (
+          {correctable ? (
             <div
               className={cx(
                 "flex gap-2.5",
                 "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-(--cv-bottom-nav-height) max-lg:z-(--cv-z-sticky) max-lg:border-t max-lg:border-cv-hairline max-lg:bg-cv-surface/95 max-lg:px-4 max-lg:py-3",
               )}
             >
-              {promotable ? (
-                <FactConfirmationControl className={cx(pinnedCommand, "lg:shadow-action")} fact={fact} />
-              ) : null}
-              {/* A canonical fact is never edited in place: correcting one creates a new
-                  pending fact that replaces it, and the original stays as it is. */}
-              {correctable ? (
-                <Button
-                  className={pinnedCommand}
-                  onClick={() => setCorrecting(true)}
-                  size="default"
-                  variant="secondary"
-                >
-                  יצירת תיקון לעובדה
-                </Button>
-              ) : null}
+              {/* A fact is never edited in place: correcting one creates a new fact that
+                  replaces it, and the original stays as it is. */}
+              <Button className={pinnedCommand} onClick={() => setCorrecting(true)} size="default" variant="secondary">
+                יצירת תיקון לעובדה
+              </Button>
             </div>
           ) : null}
 
@@ -191,13 +179,6 @@ export const FactManagementDetail = ({
         </div>
 
         <aside aria-label="פרטי העובדה" className="flex flex-col gap-3.5 lg:w-70 lg:shrink-0">
-          {promotable ? (
-            <p className="flex items-start gap-2.5 rounded-control-lg bg-cv-surface-muted px-3.5 py-3 text-support leading-normal text-cv-text lg:px-4 lg:py-3.5 lg:text-label">
-              <Info aria-hidden="true" className="mt-0.5 size-icon-md shrink-0" />
-              שיוך לפרופיל יתאפשר לאחר הקידום למקור אמת
-            </p>
-          ) : null}
-
           <dl className={cardClasses("divide-y divide-cv-canvas overflow-hidden")}>
             <div className="px-4 py-3">
               <dt className="text-caption text-cv-text-muted">משמעות</dt>
@@ -250,8 +231,8 @@ export const FactManagementDetail = ({
           initialValues={replacementFactForm(fact)}
           intro={
             <Callout title="העובדה המקורית לא תשתנה" tone="warning">
-              התיקון ייווצר כעובדה ממתינה חדשה עם קשר החלפה לעובדה הזו. השדות נטענו מהעובדה הקיימת - יש לשנות רק את מה
-              שצריך לתקן.
+              התיקון ייווצר כעובדה חדשה שמחליפה את העובדה הזו. השדות נטענו מהעובדה הקיימת - יש לשנות רק את מה שצריך
+              לתקן.
             </Callout>
           }
           onClose={() => setCorrecting(false)}
@@ -259,7 +240,7 @@ export const FactManagementDetail = ({
           open={correcting}
           reason="canonical correction created from the candidate facts page"
           replaces={fact.fact_id}
-          submitLabel="יצירת עובדת תיקון ממתינה"
+          submitLabel="יצירת עובדת תיקון"
           title="יצירת תיקון לעובדה"
         />
       ) : null}

@@ -27,7 +27,6 @@ from cv_engine.application.errors import (
 )
 from cv_engine.domain.contracts.knowledge import FactStatus
 from cv_engine.domain.facts import FactStore
-from cv_engine.infrastructure.knowledge import FactStoreError
 from cv_engine.infrastructure.persistence.knowledge_lifecycle import (
     SqlAlchemyKnowledgeLifecycleRepository,
 )
@@ -59,26 +58,32 @@ def _fact_store_version(database_engine) -> int:
         return connection.execute(select(candidate_contexts.c.fact_store_version)).scalar_one()
 
 
-def test_new_fact_is_pending_cannot_reach_a_cv_and_contextual_identity_is_generated(
+def test_new_fact_is_confirmed_on_creation_and_contextual_identity_is_generated(
     services: Services,
 ) -> None:
+    """A new fact is usable at once; the trail still records both steps."""
     result = services.knowledge_lifecycle.add_fact(
         actor_of(services), "situational_skills.json", dict(NEW_FACT)
     )
 
-    assert result.fact.status is FactStatus.PENDING
-    stored = _reload(services).get("situational.postgres")
-    assert stored.status is FactStatus.PENDING
+    assert result.fact.status is FactStatus.CANONICAL
+    assert result.fact.confirmed_at
+    stored = _reload(services).get("situational.postgres", canonical_only=True)
     assert stored.source_file == "base/situational_skills.json"
-    with pytest.raises(FactStoreError, match="not canonical"):
-        _reload(services).get("situational.postgres", canonical_only=True)
+    events = services.knowledge_queries.fact_history(
+        actor_of(services), "situational.postgres"
+    ).events
+    assert [(event.event_type, event.from_status, event.to_status) for event in events] == [
+        ("fact_created", None, "pending"),
+        ("fact_confirmed", "pending", "canonical"),
+    ]
 
     payload = {key: value for key, value in NEW_FACT.items() if key != "fact_id"}
     contextual = services.knowledge_lifecycle.create_pending_fact(
         actor_of(services), "situational_skills.json", payload
     )
     assert uuid.UUID(contextual.fact.fact_id).version == 4
-    assert contextual.fact.status is FactStatus.PENDING
+    assert contextual.fact.status is FactStatus.CANONICAL
     with pytest.raises(KnowledgeRejected, match="not user-editable"):
         services.knowledge_lifecycle.create_pending_fact(
             actor_of(services), "situational_skills.json", dict(NEW_FACT)
@@ -138,7 +143,7 @@ def test_create_fact_from_claim_preserves_exact_claim_text(drafted_application) 
 
     assert uuid.UUID(created.fact.fact_id).version == 4
     assert created.fact.renderings["en"] == exact_text
-    assert created.fact.status is FactStatus.PENDING
+    assert created.fact.status is FactStatus.CANONICAL
 
 
 def _refuse_events(services: Services, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -182,6 +187,8 @@ def test_confirm_and_use_is_one_fact_and_profile_command(
             "tags": ["sales", "leadership", "pipeline"],
         },
         application_id=application_id,
+        # A fact written before facts were confirmed on creation.
+        confirm=False,
     )
 
     before = stored_document(services, application_id)
@@ -253,6 +260,7 @@ def test_confirm_and_use_audit_failure_leaves_the_fact_and_the_binding_as_they_w
             "tags": ["sales", "leadership", "pipeline"],
         },
         application_id=application_id,
+        confirm=False,
     )
     profile_before = services.knowledge.load(actor_of(services).user_id).profiles.get(
         "account-manager"
@@ -279,22 +287,15 @@ def test_confirm_and_use_audit_failure_leaves_the_fact_and_the_binding_as_they_w
 def test_an_unrelated_fact_change_leaves_a_document_approvable(drafted_application) -> None:
     """Only the facts a document depends on are its concern (state-and-use-cases §6).
 
-    A fact created and confirmed for nothing this document cites moves the canonical
-    surface (`facts.version`) but not the document's basis, and the document still
-    passes its check and approves: there is no store-wide version check to fail.
+    A fact created for nothing this document cites moves the canonical surface
+    (`facts.version`) but not the document's basis, and the document still passes its
+    check and approves: there is no store-wide version check to fail.
     """
     setup = drafted_application("Unrelated Fact Co")
     services, application_id = setup
     before = _reload(services)
     services.knowledge_lifecycle.add_fact(
         actor_of(services), "situational_skills.json", dict(NEW_FACT)
-    )
-    after = _reload(services)
-    assert after.version == before.version
-    assert after.lifecycle_version != before.lifecycle_version
-
-    services.knowledge_lifecycle.confirm_fact(
-        actor_of(services), "situational.postgres", explicitly_confirmed=True
     )
     assert _reload(services).version != before.version
 
@@ -309,7 +310,7 @@ def test_lifecycle_refuses_unconfirmed_illegal_duplicate_and_repeated_deletion(
     unique across every source; and deletion is confirmed, one-way, excluded from
     the default listing and targets, and keeps the lifecycle trail."""
     services.knowledge_lifecycle.add_fact(
-        actor_of(services), "situational_skills.json", dict(NEW_FACT)
+        actor_of(services), "situational_skills.json", dict(NEW_FACT), confirm=False
     )
 
     with pytest.raises(KnowledgeRejected, match="explicit confirmation"):
@@ -398,21 +399,14 @@ def test_lifecycle_survives_process_boundaries_over_http(
     )
     assert created.status == 201, created.body
     fact_id = created.json["fact"]["fact_id"]
-    assert created.json["fact"]["status"] == "pending"
+    # Confirmed on creation: usable at once.
+    assert created.json["fact"]["status"] == "canonical"
     assert created.json["fact"]["meaning"] == NEW_FACT["meaning"]
     assert created.json["event_id"]
     # Identity is generated, never supplied: the caller could not have chosen it.
     assert fact_id and fact_id != "situational.postgres"
 
-    # Confirmation is explicit: an unconfirmed transition is refused rather
-    # than assumed, and the refusal must not advance the fact.
-    unconfirmed = live_api_server.post(f"/facts/{fact_id}/confirm", {"confirm": False})
-    assert unconfirmed.status == 412, unconfirmed.body
-
-    confirmed = live_api_server.post(f"/facts/{fact_id}/confirm", {"confirm": True})
-    assert confirmed.status == 200, confirmed.body
-    assert confirmed.json["fact"]["status"] == "canonical"
-    # Confirmation is the one step: a canonical fact has nothing left to confirm.
+    # A canonical fact has nothing left to confirm.
     again = live_api_server.post(f"/facts/{fact_id}/confirm", {"confirm": True})
     assert again.status == 412, again.body
 
@@ -491,14 +485,10 @@ def test_captured_claim_becomes_a_usable_fact_end_to_end(drafted_application) ->
         meaning="Introduced a weekly pipeline review with the Sales team.",
         tags=["sales", "leadership", "pipeline"],
     )
-    assert captured.fact.status is FactStatus.PENDING
+    assert captured.fact.status is FactStatus.CANONICAL
     assert captured.fact.renderings["en"] == text
     assert captured.fact.resume_style == claim.style
     fact_id = captured.fact.fact_id
-
-    services.knowledge_lifecycle.confirm_fact(
-        actor_of(services), fact_id, explicitly_confirmed=True
-    )
 
     edit_document_claim(services, app_id, claim.claim_id, [fact_id], text=text)
     checked = validate_active_draft(services, app_id)
@@ -540,3 +530,62 @@ def test_captured_claim_becomes_a_usable_fact_end_to_end(drafted_application) ->
     ]
     assert events[0].application_id == app_id
     assert events[0].claim_id == claim.claim_id
+
+
+def test_confirm_and_use_of_a_canonical_fact_only_attaches_it(drafted_application) -> None:
+    """A fact is confirmed when it is created, so using it is the attachment alone."""
+    setup = drafted_application("Canonical Use Co")
+    services, application_id = setup
+    created = services.knowledge_lifecycle.add_fact(
+        actor_of(services),
+        "sales.json",
+        {**NEW_FACT, "fact_id": "sales.contextual.used", "tags": ["sales", "pipeline"]},
+        application_id=application_id,
+    )
+
+    result = services.knowledge_lifecycle.confirm_and_use_fact(
+        actor_of(services),
+        created.fact.fact_id,
+        application_id=application_id,
+        job_analysis_id=setup.analysis_id,
+        profile="account-manager",
+        section="Work Experience",
+    )
+
+    assert result.fact.status is FactStatus.CANONICAL
+    assert len(result.event_ids) == 1
+    events = services.knowledge_queries.fact_history(
+        actor_of(services), created.fact.fact_id
+    ).events
+    assert [event.event_type for event in events] == [
+        "fact_created",
+        "fact_confirmed",
+        "fact_attached_to_profile",
+    ]
+
+
+def test_pending_facts_from_before_are_confirmed_once_with_an_event_each(
+    services: Services,
+) -> None:
+    """The retired staging step's leftovers are confirmed by appending, not rewriting."""
+    for fact_id in ("situational.legacy.one", "situational.legacy.two"):
+        services.knowledge_lifecycle.add_fact(
+            actor_of(services),
+            "situational_skills.json",
+            {**NEW_FACT, "fact_id": fact_id},
+            confirm=False,
+        )
+
+    assert services.knowledge_lifecycle.confirm_pending_facts(actor_of(services)) == 2
+    # Nothing is left, so a second pass writes nothing.
+    assert services.knowledge_lifecycle.confirm_pending_facts(actor_of(services)) == 0
+
+    store = _reload(services)
+    for fact_id in ("situational.legacy.one", "situational.legacy.two"):
+        assert store.get(fact_id).status is FactStatus.CANONICAL
+        events = services.knowledge_queries.fact_history(actor_of(services), fact_id).events
+        assert [(event.from_status, event.to_status) for event in events] == [
+            (None, "pending"),
+            ("pending", "canonical"),
+        ]
+    assert services.maintenance.reconcile().passed

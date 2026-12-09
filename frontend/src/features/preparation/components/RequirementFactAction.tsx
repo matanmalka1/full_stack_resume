@@ -49,21 +49,19 @@ export const RequirementFactAction = ({
                 <span className="font-semibold text-cv-text">הדרישה: </span>
                 <bdi>{requirement.text}</bdi>
               </p>
-              <p>
-                יש לתאר ניסיון אמיתי שעונה על הדרישה, במילים שלך. העובדה נוצרת במעמד ממתין, ואישורה הוא פעולה נפרדת.
-              </p>
+              <p>יש לתאר ניסיון אמיתי שעונה על הדרישה, במילים שלך.</p>
             </div>
           }
           onClose={() => setOpen(false)}
           onCreated={() =>
             showToast({
-              body: "כדי שתיחשב לדרישה יש לאשר אותה במאגר העובדות ולהריץ את הניתוח מחדש.",
-              title: "העובדה נשמרה כממתינה",
+              body: "כדי שהכיסוי של הדרישה יתעדכן יש להריץ את הניתוח מחדש.",
+              title: "העובדה נשמרה",
             })
           }
           open={open}
           reason={`created for job requirement ${requirement.requirementId}`}
-          submitLabel="יצירת עובדה ממתינה"
+          submitLabel="שמירת העובדה"
           title="הוספת עובדה לדרישה"
         />
       ) : null}

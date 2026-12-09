@@ -5,13 +5,11 @@ import type { FactPoolEntry } from "./factPool";
    file from the chip row, and the pending banner's "only what waits for me". Status and
    tag selects are gone with the filter panel that held them. */
 export interface FactFilters {
-  pendingOnly: boolean;
   query: string;
   source: string;
 }
 
 export const emptyFactFilters: FactFilters = {
-  pendingOnly: false,
   query: "",
   source: "all",
 };
@@ -26,7 +24,6 @@ export const filterFactEntries = (entries: FactPoolEntry[], filters: FactFilters
   return entries.filter(
     ({ fact }) =>
       (query === "" || factSearchText(fact).includes(query)) &&
-      (filters.source === "all" || fact.source === filters.source) &&
-      (!filters.pendingOnly || fact.status === "pending"),
+      (filters.source === "all" || fact.source === filters.source),
   );
 };
