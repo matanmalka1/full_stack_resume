@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { cx } from "@/ui/cx";
+import { Stepper } from "@/ui/Stepper";
 import { useIsPhone } from "@/ui/useIsPhone";
 
 type WorkflowStepState = "complete" | "current" | "upcoming";
@@ -52,13 +53,10 @@ const StepBody = ({ index, step }: { index: number; step: WorkflowStep }) => (
   </span>
 );
 
-/* The workflow's route-level axis, drawn the two ways the design draws it.
-
-   From the large breakpoint it is one row of marks in a card under the step's heading,
-   joined by connectors that are solid as far as the work has come. On a phone it is a
-   bar of one cell per stage under the header - a segment filled as far as the work has
-   come over the stage's short name - and every stage that has somewhere to go is a link,
-   so a phone moves between steps as directly as a wide screen does. */
+/* The workflow's route-level axis. From the large breakpoint it is one row of marks in a
+   card under the step's heading, joined by connectors that are solid as far as the work
+   has come. On a phone it is the shared `Stepper` - the one way a phone draws steps - with
+   each stage's one-word name. */
 export const WorkflowStepsRail = ({ label, steps }: WorkflowStepsRailProps) => {
   /* One list per width, not both with one hidden: each step's link would be in the
      document twice. */
@@ -87,59 +85,20 @@ export const WorkflowStepsRail = ({ label, steps }: WorkflowStepsRailProps) => {
 
   const content = (
     <>
-      {/* The phone's bar: one cell per stage sharing the width, each a segment filled as
-          far as the work has come over the stage's one-word name. A stage with somewhere
-          to go is a 44px target, so a thumb moves between steps without going back to the
-          Application first. The open page is the cell drawn on a card of its own. */}
+      {/* A phone draws the steps the way every phone screen does - the New Job screen's
+          row of numbered marks and one word each - and every stage with somewhere to go is
+          a 44px link, so a thumb moves between steps without going back to the
+          Application first. */}
       {isPhone ? (
-        <ol className="grid auto-cols-fr grid-flow-col gap-1.5">
-          {steps.map((step, index) => {
-            const cell = (
-              <span className="flex flex-col gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className={cx("h-1 rounded-pill", step.state === "upcoming" ? "bg-cv-border" : "bg-cv-accent")}
-                />
-                <span
-                  className={cx(
-                    "flex items-center justify-center gap-1 truncate text-caption",
-                    step.state === "current" ? "font-extrabold text-cv-text" : "font-medium text-cv-text-muted",
-                    step.href !== undefined && step.state !== "current" && "text-cv-text",
-                  )}
-                >
-                  {step.state === "complete" ? (
-                    <Check aria-hidden="true" className="size-3.5 shrink-0 [stroke-width:var(--stroke-icon-strong)]" />
-                  ) : null}
-                  <span className="truncate">{step.short ?? step.label}</span>
-                </span>
-              </span>
-            );
-            const shape = cx(
-              "flex min-h-11 flex-col justify-center rounded-item px-1 py-1",
-              step.here === true && "bg-cv-surface ring-1 ring-cv-hairline",
-            );
-            return (
-              <li aria-current={step.state === "current" ? "step" : undefined} key={step.label}>
-                {step.href === undefined ? (
-                  <span
-                    aria-label={`${step.label}${step.state === "upcoming" ? ", עדיין לא זמין" : ""}`}
-                    className={shape}
-                  >
-                    {cell}
-                  </span>
-                ) : (
-                  <Link
-                    aria-label={`${hereIndex !== -1 && index < hereIndex ? "חזרה" : "מעבר"} לשלב ${step.label}`}
-                    className={cx(shape, "transition-colors active:bg-cv-surface-muted")}
-                    to={step.href}
-                  >
-                    {cell}
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        <Stepper
+          steps={steps.map((step, index) => ({
+            href: step.href,
+            label: step.label,
+            linkLabel: `${hereIndex !== -1 && index < hereIndex ? "חזרה" : "מעבר"} לשלב ${step.label}`,
+            short: step.short,
+            state: step.state,
+          }))}
+        />
       ) : (
         <ol className="flex items-center gap-2.5">
           {steps.map((step, index) => {
