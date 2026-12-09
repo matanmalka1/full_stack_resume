@@ -68,7 +68,7 @@ projections, optimistic commit checks, and turning validated Proposals into doma
 state. Services are synchronous and grouped by kind of work (intake and queries,
 analysis, gap questions, AI authoring, editing, check and approval, history export,
 rendering, knowledge, Operations, maintenance, settings).
-A gap answer's pending fact is written by the fact lifecycle's in-scope write
+A gap answer's fact is written by the fact lifecycle's in-scope write
 (`FactLifecycleService.add_fact_in`) inside the Operation's activation, so the fact
 and the record that the question was answered commit together. They return
 Pydantic DTOs, never rows or paths.

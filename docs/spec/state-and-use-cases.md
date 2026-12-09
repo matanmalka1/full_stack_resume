@@ -615,7 +615,7 @@ Facts are per user in PostgreSQL; each mutation is one transaction (architecture
 
 ### `create_pending_fact`
 
-Creates a pending fact with a generated ID (client IDs refused). Input: source file,
+Creates a fact, canonical at once, with a generated ID (client IDs refused). Input: source file,
 meaning, renderings (`en` required, `he` optional), tags, `resume_style`,
 optional dates, optional `replaces`, reason. With `replaces` it is a pending correction.
 
@@ -659,7 +659,7 @@ document; the next `create_draft` can use the fact.
 
 ### `create_fact_from_claim(application_id, claim_id, ...)`
 
-Creates a pending fact from a claim's exact text. Meaning and tags are
+Creates a fact, canonical at once, from a claim's exact text. Meaning and tags are
 supplied; a Hebrew document also needs the English rendering. The headline cannot
 become a fact.
 
