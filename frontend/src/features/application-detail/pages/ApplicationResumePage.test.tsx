@@ -35,7 +35,6 @@ const renderResume = (
           <Route element={<h1>מועמדות</h1>} path="/applications/:applicationId" />
           <Route element={<h1>ניתוח</h1>} path="/applications/:applicationId/analysis" />
           <Route element={<h1>הגדרות התאמה</h1>} path="/applications/:applicationId/analysis/matching" />
-          <Route element={<h1>אימות</h1>} path="/applications/:applicationId/verification" />
           <Route element={<h1>טיוטה</h1>} path="/applications/:applicationId/draft" />
           <Route element={<h1>מוכן</h1>} path="/applications/:applicationId/ready" />
         </Routes>
@@ -131,7 +130,7 @@ describe("ApplicationResumePage", () => {
 
   it.each([
     ["analyze_job", "ניתוח"],
-    ["create_draft", "אימות"],
+    ["create_draft", "ניתוח"],
     ["regenerate_section", "טיוטה"],
     ["regenerate_claim", "טיוטה"],
     ["render_document", "טיוטה"],

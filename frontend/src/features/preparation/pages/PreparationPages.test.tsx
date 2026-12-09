@@ -5,7 +5,6 @@ import type { ApplicationDetail, Operation } from "@/api/contracts";
 import { detail as baseDetail, json, renderRoute, settings } from "@/test/fixtures";
 import { AnalysisPage } from "./AnalysisPage";
 import { MatchingPage } from "./MatchingPage";
-import { VerificationPage } from "./VerificationPage";
 
 const APPLY_PATH = "/api/v1/analyses/analysis-1/apply-decisions";
 const JOB_TEXT_HASH = "c".repeat(64);
@@ -100,10 +99,9 @@ describe("AnalysisPage", () => {
       "href",
       "/applications/app-1/analysis/matching",
     );
-    expect(screen.getByRole("link", { name: "המשך לטיוטה" })).toHaveAttribute(
-      "href",
-      "/applications/app-1/verification",
-    );
+    /* Before there is a draft the step's way on is the command that creates it. */
+    expect(screen.getByRole("button", { name: "יצירת טיוטה" })).toBeEnabled();
+    expect(screen.queryByRole("link", { name: "המשך לטיוטה" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "חזרה לפרטי המועמדות" })).toHaveAttribute("href", "/applications/app-1");
   });
 
@@ -282,14 +280,65 @@ describe("MatchingPage", () => {
   });
 });
 
-describe("VerificationPage", () => {
-  it("leads with the recommended action and lists the others beside the alerts", async () => {
+describe("AnalysisPage's way on to the draft", () => {
+  it("creates the draft from the analysis step itself", async () => {
+    const fetchMock = stub({
+      "/api/v1/applications/app-1": () => json(analyzed()),
+      "/api/v1/applications/app-1/document/draft": () =>
+        json(
+          {
+            id: "op-draft",
+            application_id: "app-1",
+            operation_type: "create_draft",
+            status: "queued",
+            phase: "queued",
+            is_terminal: false,
+            available_actions: ["cancel"],
+            outputs: [],
+            message: "",
+            created_at: "2026-08-24T00:00:00Z",
+          },
+          202,
+        ),
+    });
+    renderRoute("/applications/app-1/analysis", "/applications/:applicationId/analysis", <AnalysisPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "יצירת טיוטה" }));
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) => String(input) === "/api/v1/applications/app-1/document/draft" && init?.method === "POST",
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("opens the editor once the draft has content", async () => {
+    stub({
+      "/api/v1/applications/app-1": () =>
+        json(analyzed({ preparation_state: "draft_in_progress", available_actions: ["edit", "analyze"] })),
+    });
+    renderRoute("/applications/app-1/analysis", "/applications/:applicationId/analysis", <AnalysisPage />);
+
+    expect(await screen.findByRole("link", { name: "המשך לטיוטה" })).toHaveAttribute(
+      "href",
+      "/applications/app-1/draft",
+    );
+    expect(screen.queryByRole("button", { name: "יצירת טיוטה" })).not.toBeInTheDocument();
+  });
+
+  it("rebuilds from a newer analysis before drafting, and reports why beside the analysis", async () => {
     stub({
       "/api/v1/applications/app-1": () =>
         json(
           analyzed({
             available_actions: ["create_draft", "build_from_analysis"],
             latest_analysis_id: "analysis-2",
+            /* The newer analysis is the one in force; the document is still pinned to the
+               first. */
+            latest_analysis: { ...analyzed().latest_analysis!, id: "analysis-2" },
+            document_analysis_id: "analysis-1",
             warnings: [
               {
                 code: "DOCUMENT_ON_OLDER_ANALYSIS",
@@ -300,16 +349,10 @@ describe("VerificationPage", () => {
           }),
         ),
     });
-    renderRoute("/applications/app-1/verification", "/applications/:applicationId/verification", <VerificationPage />);
+    renderRoute("/applications/app-1/analysis", "/applications/:applicationId/analysis", <AnalysisPage />);
 
-    const recommended = await screen.findByRole("heading", { name: "יצירת טיוטה" });
-    expect(recommended.closest("section")).toHaveTextContent("הפעולה המומלצת");
-    expect(await screen.findByRole("button", { name: "יצירת טיוטה" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "בנייה מחדש מהניתוח החדש" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "יצירת טיוטה" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "התראות" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "בנייה מחדש מהניתוח החדש" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "חזרה לניתוח המשרה" })).toHaveAttribute(
-      "href",
-      "/applications/app-1/analysis",
-    );
   });
 });

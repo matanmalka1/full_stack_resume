@@ -11,7 +11,7 @@ describe("workflowDestinations", () => {
     expect(
       workflowDestinations("app-1", detail({ document_id: "doc-1", preparation_state: "ready_to_draft" })),
     ).toEqual({ analysis: "/applications/app-1/analysis", intake: "/applications/app-1" });
-    /* With an analysis to draft from, the draft stage is the step that creates it. */
+    /* Even with an analysis to draft from: creating the draft is the analysis step's command. */
     expect(
       workflowDestinations(
         "app-1",
@@ -19,7 +19,6 @@ describe("workflowDestinations", () => {
       ),
     ).toEqual({
       analysis: "/applications/app-1/analysis",
-      draft: "/applications/app-1/verification",
       intake: "/applications/app-1",
     });
   });

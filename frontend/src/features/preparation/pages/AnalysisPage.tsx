@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, SlidersHorizontal } from "lucide-react";
-import { useLayoutEffect } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { useLayoutEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { classificationFromAnalysis } from "@/api/analyses";
@@ -32,6 +32,8 @@ import { analysisViewState } from "../model/analysisViewState";
 import { matchingValuesFrom } from "../model/matchingConfiguration";
 import { workflowDestinations } from "../model/workflowStages";
 import { AnalysisOverview } from "../stages/analysis/AnalysisOverview";
+import { DraftCommand } from "../stages/analysis/DraftCommand";
+import { PreparationAlerts, hasPreparationAlerts } from "../stages/alerts/PreparationAlerts";
 
 /* The news that an Application was just created, handed over in route state by the intake
    screen. It is about the request that made the record rather than about the record, so
@@ -123,7 +125,7 @@ const AnalyzeFirst = ({
 
 /* The analysis step: the verdict on how well the reader fits the posting, and the
    requirements it was read from, with the way to the matching settings and on to the
-   draft.
+   draft - which, before there is one, is the command that creates it.
 
    While the analysis runs - on the redirect straight from creation, or a re-analysis -
    the run is the screen: it has nothing of its own to show until the result arrives, and
@@ -169,7 +171,11 @@ export const AnalysisPage = () => {
     detail?.application.deleted_at == null &&
     (viewState === "processing" ||
       (viewState === "analysis_failed" && classification === null) ||
-      (continuation !== undefined && watched?.operation_type !== "analyze_job"));
+      (continuation !== undefined && watched?.operation_type !== "analyze_job") ||
+      /* The draft this step started: nothing here is of use while it is written, and the
+         run moves on to the editor by itself when the draft arrives. */
+      (operationLive && watched?.operation_type === "create_draft"));
+  const [commandError, setCommandError] = useState<Error | null>(null);
 
   const overlay = (
     <OperationOverlay
@@ -195,11 +201,14 @@ export const AnalysisPage = () => {
             הגדרות ההתאמה
           </Link>
         ) : null}
-        {draftStep === undefined ? null : (
-          <Link className={buttonClasses("primary", "shadow-action")} to={draftStep}>
-            המשך לטיוטה
-            <ChevronLeft aria-hidden="true" className="size-icon-md shrink-0" />
-          </Link>
+        {detail === undefined ? null : (
+          <DraftCommand
+            detail={detail}
+            draftHref={draftStep}
+            onError={setCommandError}
+            onQueued={watch}
+            operationLive={operationLive}
+          />
         )}
       </>
     );
@@ -248,6 +257,15 @@ export const AnalysisPage = () => {
                     )}
                   </Callout>
                 )}
+
+                {commandError === null ? null : (
+                  <ErrorCallout
+                    error={commandError}
+                    fallbackDetail="מצב המועמדות לא השתנה. אפשר לנסות שוב."
+                    title="הפעולה לא הופעלה"
+                  />
+                )}
+                {hasPreparationAlerts(detail) ? <PreparationAlerts compact detail={detail} /> : null}
 
                 {classification === null ? (
                   <AnalyzeFirst detail={detail} onQueued={watch} operationLive={operationLive} />

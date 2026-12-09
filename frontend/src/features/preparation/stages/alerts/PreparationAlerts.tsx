@@ -125,7 +125,7 @@ export const PreparationAlerts = ({
   screen = "preparation",
   showReviewReasons = true,
 }: {
-  /* The verification step's quiet list: one line per alert, its sentence folded under a
+  /* The analysis step's quiet list: one line per alert, its sentence folded under a
      press, instead of a callout each. */
   compact?: boolean;
   detail: ApplicationDetail;

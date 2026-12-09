@@ -87,13 +87,9 @@ export const workflowDestinations = (
     detail.preparation_state !== "needs_analysis" &&
     detail.preparation_state !== "ready_to_draft";
 
-  /* Before the draft has content its stage is the verification step that creates it,
-     once there is an analysis to create it from. */
-  const draftStep = hasContent
-    ? routePaths.draft(applicationId)
-    : detail?.latest_analysis_id != null && detail.document_id != null
-      ? routePaths.verification(applicationId)
-      : undefined;
+  /* Before the draft has content there is nothing at the stage to open: the command that
+     creates it is the analysis step's. */
+  const draftStep = hasContent ? routePaths.draft(applicationId) : undefined;
 
   /* Intake's own screen creates the Application, so once one exists the stage reopens
      the record it created: the job, its details and where its CV stands. */

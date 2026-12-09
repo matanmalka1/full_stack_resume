@@ -39,9 +39,6 @@ export const routePaths = {
      beneath it, reached from it and returning to it. */
   analysis: (applicationId: string): string => `${application(applicationId)}/analysis`,
   matching: (applicationId: string): string => `${application(applicationId)}/analysis/matching`,
-  /* The step that turns the analysis into a draft: the recommended action, what stands in
-     its way, and the other actions the projection offers. */
-  verification: (applicationId: string): string => `${application(applicationId)}/verification`,
   draft: (applicationId: string): string => `${application(applicationId)}/draft`,
   /* The ready step: the Application's rendered document, and its file.
      Keyed by the Application, like the editor, because there is one document and a Ready

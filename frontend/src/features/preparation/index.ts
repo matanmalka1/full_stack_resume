@@ -21,7 +21,7 @@ export { WorkflowStageRail } from "./components/WorkflowStageRail";
    screen does, so it
    renders this region rather than a thinner copy of it that names a blocker without
    naming a way out. */
-export { PreparationAlerts } from "./stages/verification/PreparationAlerts";
+export { PreparationAlerts } from "./stages/alerts/PreparationAlerts";
 
 /* What the projection is asking the reader to decide, for a caller that counts it into a
    badge. Where those decisions are taken stays inside. */

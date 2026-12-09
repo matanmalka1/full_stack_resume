@@ -101,8 +101,8 @@ export const routes: RouteObject[] = [
           {
             path: "applications/:applicationId/verification",
             lazy: screen(
-              () => import("@/features/preparation/pages/VerificationPage"),
-              (module) => module.VerificationPage,
+              () => import("@/features/preparation/pages/VerificationRedirect"),
+              (module) => module.VerificationRedirect,
             ),
           },
           {
