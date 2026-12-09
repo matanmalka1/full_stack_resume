@@ -10,7 +10,7 @@ describe("workflowDestinations", () => {
     expect(stageForPreparationState.ready_to_draft).toBe("analysis");
     expect(
       workflowDestinations("app-1", detail({ document_id: "doc-1", preparation_state: "ready_to_draft" })),
-    ).toEqual({ analysis: "/applications/app-1/analysis", intake: "/applications/app-1" });
+    ).toEqual({ analysis: "/applications/app-1/analysis" });
     /* Even with an analysis to draft from: creating the draft is the analysis step's command. */
     expect(
       workflowDestinations(
@@ -19,14 +19,12 @@ describe("workflowDestinations", () => {
       ),
     ).toEqual({
       analysis: "/applications/app-1/analysis",
-      intake: "/applications/app-1",
     });
   });
 
   it("offers the editor once the document has content", () => {
     expect(workflowDestinations("app-1", detail({}))).toEqual({
       analysis: "/applications/app-1/analysis",
-      intake: "/applications/app-1",
     });
     expect(
       workflowDestinations("app-1", detail({ document_id: "doc-1", preparation_state: "draft_in_progress" })),
@@ -54,7 +52,6 @@ describe("workflowDestinations", () => {
     expect(workflowDestinations("app-1", detail({ document_id: "doc-1", preparation_state: "ready" }))).toEqual({
       analysis: "/applications/app-1/analysis",
       draft: "/applications/app-1/draft",
-      intake: "/applications/app-1",
       ready: "/applications/app-1/ready",
     });
   });

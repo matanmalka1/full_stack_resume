@@ -31,12 +31,12 @@ export const routePaths = {
      `/applications/:id` is the survivor because it is the address the board rows, the
      search palette, the intake redirect and the duplicate list all build - making the
      other one canonical would have bounced the majority of navigation through a redirect
-     - and because it stays honest if what this screen does changes again. */
+     - and because it stays honest if what this address does changes again. Today it
+     opens no screen of its own: it resolves to the step the Application's CV waits on. */
   application,
   resumeApplication: (applicationId: string): string => `${application(applicationId)}/resume`,
-  /* The analysis step: the verdict and the requirements it was read from. The hub at
-     `application` names the record and links here. Its matching settings are a screen
-     beneath it, reached from it and returning to it. */
+  /* The analysis step: the verdict and the requirements it was read from. Its matching
+     settings are a screen beneath it, reached from it and returning to it. */
   analysis: (applicationId: string): string => `${application(applicationId)}/analysis`,
   matching: (applicationId: string): string => `${application(applicationId)}/analysis/matching`,
   draft: (applicationId: string): string => `${application(applicationId)}/draft`,

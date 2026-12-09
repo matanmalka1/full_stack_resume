@@ -26,21 +26,25 @@ const detail = {
   },
 };
 
-test.describe("the Application hub", () => {
+/* An Application has no screen of its own: its address opens the step its CV waits on,
+   and the record's commands are in that step's ⋮ menu. */
+test.describe("an Application's record menu", () => {
   test.beforeEach(({ api }) => {
     api.stub("GET /api/v1/applications/app-1", json(detail));
   });
 
-  test("has no automatically detectable accessibility violations", async ({ page }) => {
+  test("opens the job on the step it waits on, with no accessibility violations", async ({ page }) => {
     await page.goto("/applications/app-1");
+    await expect(page).toHaveURL(/\/applications\/app-1\/analysis$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
 
     expect(results.violations).toEqual([]);
   });
 
-  test("edits the posting from the record's menu in an accessible dialog", async ({ page }) => {
-    await page.goto("/applications/app-1");
+  test("edits the posting from the step's menu in an accessible dialog", async ({ page }) => {
+    await page.goto("/applications/app-1/analysis");
 
     await page.locator('button[aria-label="פעולות נוספות"]:visible').click();
     await page.getByRole("menuitem", { name: "עריכת נוסח המשרה" }).click();

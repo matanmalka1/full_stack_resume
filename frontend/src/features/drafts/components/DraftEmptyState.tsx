@@ -10,7 +10,7 @@ import { Callout } from "@/ui/Callout";
 export const DraftEmptyState = ({ applicationId }: { applicationId: string }) => (
   <Callout
     action={
-      <Link className={buttonClasses("primary")} to={routePaths.application(applicationId)}>
+      <Link className={buttonClasses("primary")} to={routePaths.analysis(applicationId)}>
         חזרה לניתוח והתאמה
       </Link>
     }

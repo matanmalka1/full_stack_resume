@@ -370,8 +370,8 @@ Calls no AI. Deleted Applications are excluded from duplicate detection.
 
 Input: new text, optional URL, `expected_job_text_hash`. Replaces the job text in place
 and appends an audit record with both hashes. A hash mismatch is 409. Unchanged input
-writes nothing. The Application hub offers it as "עריכת נוסח המשרה" in the record's ⋯
-menu, opening a dialog (a sheet on a phone) with the current text and URL.
+writes nothing. Every step (analysis, draft, ready) offers it as "עריכת נוסח המשרה" in the
+record's ⋮ menu on the heading row, opening a dialog (a sheet on a phone) with the current text and URL.
 
 ### `update_application_notes`
 

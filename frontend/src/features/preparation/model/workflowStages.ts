@@ -5,10 +5,9 @@ import { routePaths } from "@/navigation/routePaths";
 
    Intake leads. Pasting the posting and creating the Application is the wizard's first
    step, not merely how a reader arrives: the screen is one guided flow from a job ad to a
-   ready CV, so the spine names where that flow begins. It once sat outside these stages
-   because the Application screen was a record hub a saved job was reopened from long after
-   preparation was done - counting intake then made that hub read as step 1 of a workflow
-   it no longer took part in. The hub is a wizard step now, so its first stage is honest.
+   ready CV, so the spine names where that flow begins. There is no screen for a
+   saved Application to reopen intake on: its posting and details are edited from the ⋮
+   menu of every step.
 
    Intake is a display position only, and never the target of a `PreparationState`: once an
    Application exists it is already past intake, so `stageForPreparationState` maps every
@@ -91,10 +90,9 @@ export const workflowDestinations = (
      creates it is the analysis step's. */
   const draftStep = hasContent ? routePaths.draft(applicationId) : undefined;
 
-  /* Intake's own screen creates the Application, so once one exists the stage reopens
-     the record it created: the job, its details and where its CV stands. */
+  /* Intake's own screen creates the Application and is not reopened: the job's posting
+     and details are edited from the ⋮ menu on every step. */
   return {
-    intake: routePaths.application(applicationId),
     analysis: routePaths.analysis(applicationId),
     ...(draftStep === undefined ? {} : { draft: draftStep }),
     ...(detail?.preparation_state === "ready" ? { ready: routePaths.ready(applicationId) } : {}),

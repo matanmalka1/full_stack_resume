@@ -324,7 +324,7 @@ describe("DraftEditorPage", () => {
     expect(screen.getByText("Account Manager", { selector: "p" })).toBeInTheDocument();
     /* One way out, at the heading: back to the Application. No trail, no stage bar. */
     expect(screen.queryByRole("navigation", { name: "פירורי לחם" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "חזרה לפרטי המועמדות" })).toHaveAttribute("href", "/applications/app-1");
+    expect(screen.getByRole("link", { name: "חזרה לקורות החיים" })).toHaveAttribute("href", "/?application=app-1");
   });
 
   it("marks the job's requirements against the lines on screen, beside the fit", async () => {
@@ -529,9 +529,7 @@ describe("DraftEditorPage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "השארה" }));
 
-    expect(
-      await screen.findByRole("link", { name: "פתיחת העובדה במאגר העובדות" }, { timeout: 5_000 }),
-    ).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "פתיחת העובדה במאגר העובדות" }, { timeout: 5_000 })).toHaveAttribute(
       "href",
       "/facts?fact=f-captured",
     );
@@ -827,7 +825,7 @@ describe("DraftEditorPage", () => {
     fireEvent.change(await screen.findByDisplayValue("Owned the CRM migration."), {
       target: { value: "Keep my text." },
     });
-    fireEvent.click(screen.getByRole("link", { name: "חזרה לפרטי המועמדות" }));
+    fireEvent.click(screen.getByRole("link", { name: "חזרה לקורות החיים" }));
     expect(await screen.findByText("לא ניתן להמשיך לפני שמירת העריכות")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "הכנת קורות החיים" })).toBeNull();
     expect(screen.getByDisplayValue("Keep my text.")).toBeInTheDocument();

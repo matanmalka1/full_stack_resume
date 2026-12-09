@@ -222,7 +222,7 @@ export const AnalysisPage = () => {
         <StepFrame
           actions={actions}
           applicationId={applicationId}
-          back={{ label: "חזרה לפרטי המועמדות", to: routePaths.application(applicationId) }}
+          back={{ label: "חזרה לקורות החיים", to: routePaths.home(applicationId) }}
           detail={detail}
           stage="analysis"
           title="ניתוח המשרה"

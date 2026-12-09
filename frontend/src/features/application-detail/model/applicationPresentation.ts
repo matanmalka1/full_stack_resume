@@ -21,18 +21,3 @@ export interface NamedApplication {
    a confirmation opens on what it is about to change. */
 export const applicationSubject = ({ company, target_role: targetRole }: NamedApplication): string =>
   `${company} · ${targetRole}`;
-
-/* The posting's origin as the host alone, without `www.`. A URL the browser cannot
-   parse is not guessed at; each presentation can provide the fallback appropriate to
-   its available source data. */
-export const sourceHostname = (url: string | null | undefined): string | null => {
-  if (url == null || url === "") {
-    return null;
-  }
-
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
-};

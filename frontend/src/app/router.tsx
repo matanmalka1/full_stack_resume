@@ -7,8 +7,8 @@ import { AppLayout } from "./layout/AppLayout";
 import { NotFoundPage } from "./layout/NotFoundPage";
 import { RootRouteErrorBoundary, RouteErrorBoundary } from "./layout/RouteErrorBoundary";
 
-/* The preparation workflow is carried by the CV library, intake, the Application hub, its
-   preparation tab, the draft editor, and the ready document. Candidate facts and
+/* The preparation workflow is carried by the CV library, intake, the analysis step, the
+   draft editor, and the ready document. An Application has no screen of its own. Candidate facts and
    settings are durable product areas outside that per-Application workflow.
 
    Validation, approval, and render are not among them. Each was a screen holding a single
@@ -72,18 +72,18 @@ export const routes: RouteObject[] = [
             ),
           },
 
-          /* The Application hub: where it stands with the employer and with its CV, and
-         the way on to the step that is waiting. */
+          /* An Application has no screen of its own: its address opens the step its CV
+             is waiting on. The record's commands sit in every step's ⋮ menu. */
           {
             path: "applications/:applicationId",
             lazy: screen(
-              () => import("@/features/application-detail/pages/ApplicationPage"),
-              (module) => module.ApplicationPage,
+              () => import("@/features/application-detail/pages/ApplicationResumePage"),
+              (module) => module.ApplicationResumePage,
             ),
           },
           /* The preparation steps between the job and its draft: the analysis, its
              matching settings, and the step that creates the draft. Each is a screen of
-             its own, as the design draws them, rather than panels of the Application hub. */
+             its own, as the design draws them. */
           {
             path: "applications/:applicationId/analysis",
             lazy: screen(

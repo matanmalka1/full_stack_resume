@@ -76,7 +76,7 @@ export const DraftRenderPanel = ({
 
       <CommitBar
         back={
-          <Link className={buttonClasses("ghost")} to={routePaths.application(applicationId)}>
+          <Link className={buttonClasses("ghost")} to={routePaths.analysis(applicationId)}>
             <ArrowRight aria-hidden="true" className="size-icon-md" />
             חזרה לניתוח והתאמה
           </Link>

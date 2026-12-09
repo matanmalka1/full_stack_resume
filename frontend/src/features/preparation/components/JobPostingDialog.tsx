@@ -16,7 +16,7 @@ import {
   normalizedSourceUrl,
   SOURCE_URL_MAX_CHARACTERS,
   validateSourceUrl,
-} from "../model/applicationInput";
+} from "@/features/application-detail";
 
 interface PostingFields {
   job_text: string;

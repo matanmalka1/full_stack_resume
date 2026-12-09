@@ -95,8 +95,9 @@ without a provider.
 - Facts screen ("מאגר העובדות"): list, inspect, create, correct, delete, attach to
   Profile sections; create a fact from a claim; `Confirm and use` (attach in one step).
   *Not built:* editing a canonical fact in place (§17).
-- CV library (in preparation and Ready, with preview and search); Application Detail with
-  preparation state, blockers, notes, and soft delete.
+- CV library (in preparation and Ready, with preview and search). An Application has no
+  screen of its own: it opens on the step its CV waits on, and every step's ⋮ menu holds
+  its details, the posting edit, and soft delete.
 - Recruiter PDF download and a provenance Markdown export.
 - Cancellable, retryable Operations for AI work and rendering.
 - Settings (§15), a health endpoint, and operator maintenance commands (§16).
@@ -172,8 +173,8 @@ project root (architecture.md §4).
 
 ## 8. Job intake and job text
 
-The intake form requires company, role, and job text; the URL is optional. Notes belong
-to Application Detail.
+The intake form requires company, role, and job text; the URL is optional. Notes are shown
+in the record's details, from every step's ⋮ menu.
 
 The form keeps a browser-local recovery copy that survives reloads; errors never
 discard entered values. A successful creation clears the copy.
@@ -488,7 +489,7 @@ reasons, warnings, Operations, document ID/hash/analysis pin, available and bloc
 actions with reasons, and a recommended action (state-and-use-cases.md §9). The backend
 owns action policy; React does not duplicate it.
 
-## 14. CV Library and Application Detail
+## 14. CV Library and the record menu
 
 The CV library (`/`) is the home screen. It lists every Application in two groups, in
 preparation and Ready, newest first, and a search field narrows them by employer or role.
@@ -499,8 +500,11 @@ every way back from an Application lands on it there. The preview is composed fr
 stored content on request (`/document/preview`), so it needs no stored file. The list
 endpoint itself still takes presets, search and stage filters, and paging.
 
-Application Detail shows preparation progress and the document's PDF, with notes and the
-record's delete one command away. Blockers are shown on the preparation step they block.
+An Application has no screen of its own. Its address (`/applications/:id`) resolves to
+the step its CV waits on - the analysis, the editor or the ready document - and a deleted
+one says it was deleted. Every step's heading row carries the record's ⋮ menu: its
+details (preparation state, fit, notes), editing the posting, and delete. The PDF
+download is on the ready step. Blockers are shown on the preparation step they block.
 
 Applications can be soft-deleted; there is no hard delete.
 

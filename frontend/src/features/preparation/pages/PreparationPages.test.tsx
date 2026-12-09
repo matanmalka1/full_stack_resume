@@ -102,7 +102,7 @@ describe("AnalysisPage", () => {
     /* Before there is a draft the step's way on is the command that creates it. */
     expect(screen.getByRole("button", { name: "יצירת טיוטה" })).toBeEnabled();
     expect(screen.queryByRole("link", { name: "המשך לטיוטה" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "חזרה לפרטי המועמדות" })).toHaveAttribute("href", "/applications/app-1");
+    expect(screen.getByRole("link", { name: "חזרה לקורות החיים" })).toHaveAttribute("href", "/?application=app-1");
   });
 
   it("offers a fact for a requirement nothing supports, with the requirement as a hint only", async () => {
@@ -244,7 +244,7 @@ describe("AnalysisPage", () => {
     /* With no provider a retry would fail the same way, so Settings is the way on. */
     expect(screen.getByRole("link", { name: "להגדרות" })).toHaveAttribute("href", "/settings");
     expect(screen.queryByRole("button", { name: "הרצה מחדש" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "חזרה למועמדות" })).toHaveAttribute("href", "/applications/app-1");
+    expect(screen.getByRole("link", { name: "חזרה לקורות החיים" })).toHaveAttribute("href", "/?application=app-1");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

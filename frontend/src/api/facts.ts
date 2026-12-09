@@ -78,16 +78,6 @@ export const createPendingFact = async (body: CreateFactRequest): Promise<FactMu
 export const captureClaimFact = async (body: CaptureClaimFactRequest): Promise<FactMutation> =>
   (await apiRequest<FactMutation>(`${factsPath}/from-claim` as ApiPath, { method: "POST", body })).data;
 
-/* The one lifecycle step: pending -> canonical. `confirm: false` is refused rather than
-   interpreted. */
-export const confirmFact = async (factId: string, body: FactTransitionRequest): Promise<FactMutation> =>
-  (
-    await apiRequest<FactMutation>(`${factPath(factId)}/confirm` as ApiPath, {
-      method: "POST",
-      body,
-    })
-  ).data;
-
 /* §17 `edit_pending_fact`: a pending fact's meaning, renderings, tags, and dates,
    changed in place before it is confirmed. Only the fields sent change. */
 export const editPendingFact = async (factId: string, body: EditPendingFactRequest): Promise<FactMutation> =>
