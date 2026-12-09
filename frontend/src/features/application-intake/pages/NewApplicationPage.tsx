@@ -1,5 +1,5 @@
 import { Sparkle, X } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import type { ImportedJobPosting } from "@/api/contracts";
@@ -8,12 +8,12 @@ import { useAiAvailability } from "@/features/settings";
 import { TemplateSwitcher } from "@/features/templates";
 import { routePaths } from "@/navigation/routePaths";
 import { isJobTextWithinBudget } from "@/features/application-detail";
-import { workflowStageLabels, workflowStages } from "@/features/preparation";
+import { workflowStageLabels, workflowStageShortLabels, workflowStages } from "@/features/preparation";
 import { useAppForm } from "@/hooks/useAppForm";
 import { Button, buttonClasses } from "@/ui/Button";
 import { LiveRegion } from "@/ui/LiveRegion";
 import { PhoneActionBar } from "@/ui/PhoneActionBar";
-import { cx } from "@/ui/cx";
+import { Stepper } from "@/ui/Stepper";
 import { ApplicationIntakeForm } from "../components/ApplicationIntakeForm";
 import { IntakeDraftStatus } from "../components/IntakeDraftStatus";
 import { useApplicationIntakeSubmission } from "../hooks/useApplicationIntakeSubmission";
@@ -25,45 +25,18 @@ import { SharedPostingNotice } from "../components/SharedPostingNotice";
 
 const INTAKE_FORM_ID = "application-intake-form";
 
-/* A phone's stepper names the first three stages in a word each; the fourth does not fit
-   beside them and is left to the wide screen. */
-const phoneStageNames = ["מודעה", "ניתוח", "טיוטה"];
-
 /* Where the new job sits in the flow, before there is a record to read a position from:
    the first of the stages, numbered, the rest ahead of it. Decorative - the heading
    right above it says which step this is. */
 const IntakeStepper = () => (
-  <ol aria-hidden="true" className="flex items-center gap-2.5 text-label max-lg:gap-2 max-lg:text-support">
-    {workflowStages.map((stage, index) => {
-      const current = index === 0;
-      const phoneName = phoneStageNames[index];
-      return (
-        <Fragment key={stage}>
-          {index === 0 ? null : (
-            <li className={cx("h-px min-w-3 flex-1 bg-cv-border-soft", phoneName === undefined && "max-lg:hidden")} />
-          )}
-          <li
-            className={cx(
-              "flex shrink-0 items-center gap-2 max-lg:gap-1.5",
-              current ? "font-bold text-cv-text" : "text-cv-text-muted",
-              phoneName === undefined && "max-lg:hidden",
-            )}
-          >
-            <span
-              className={cx(
-                "flex size-6 items-center justify-center rounded-pill text-caption max-lg:size-5.5",
-                current ? "bg-cv-accent text-cv-on-accent" : "border-[1.5px] border-cv-border-strong",
-              )}
-            >
-              {index + 1}
-            </span>
-            <span className="max-lg:hidden">{workflowStageLabels[stage]}</span>
-            <span className="lg:hidden">{phoneName}</span>
-          </li>
-        </Fragment>
-      );
-    })}
-  </ol>
+  <Stepper
+    aria-hidden
+    steps={workflowStages.map((stage, index) => ({
+      label: workflowStageLabels[stage],
+      short: workflowStageShortLabels[stage],
+      state: index === 0 ? "current" : "upcoming",
+    }))}
+  />
 );
 
 /* Two addresses of one page: a trailing slash, as the canonical LinkedIn link has and a

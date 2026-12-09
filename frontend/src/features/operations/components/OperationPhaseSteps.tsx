@@ -1,17 +1,21 @@
 import { Check, X } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import type { OperationPhase } from "@/api/contracts";
 import { cx } from "@/ui/cx";
-import { PENDING_STEP, operationPhaseStep, operationPhaseSteps } from "../model/operationPhases";
+import { Stepper, type StepperState } from "@/ui/Stepper";
+import {
+  PENDING_STEP,
+  operationPhaseShortSteps,
+  operationPhaseStep,
+  operationPhaseSteps,
+} from "../model/operationPhases";
 
 /* How the steps are laid out for their host:
-   - "row": marks and words on one line joined by rules - the corner panel and the
-     failure report, where the steps are one line among others;
-   - "stacked": one step per line down a card, joined by a vertical rule - a phone's run
-     screen, where the steps are the run's body;
+   - "row": the shared `Stepper`, marks and words on one line joined by hairlines - a
+     phone, the corner panel and the failure report;
    - "columns": four equal columns, each mark over its word - a wide run screen. */
-type StepsLayout = "row" | "stacked" | "columns";
+type StepsLayout = "row" | "columns";
 
 type StepState = "done" | "active" | "failed" | "upcoming";
 
@@ -20,6 +24,13 @@ const markClasses: Record<StepState, string> = {
   failed: "bg-cv-accent text-cv-on-accent",
   active: "border-2 border-cv-accent bg-cv-surface",
   upcoming: "border-[1.5px] border-cv-border-strong bg-cv-surface",
+};
+
+const stepperStates: Record<StepState, StepperState> = {
+  done: "complete",
+  active: "current",
+  failed: "failed",
+  upcoming: "upcoming",
 };
 
 const Mark = ({ size, state }: { size: "sm" | "md"; state: StepState }) => (
@@ -106,55 +117,18 @@ export const OperationPhaseSteps = ({
     );
   }
 
-  if (layout === "stacked") {
-    return (
-      <ol aria-label="שלבי ההרצה" className="flex flex-col text-body">
-        {steps.map(({ label, state }, position) => (
-          <li
-            aria-current={state === "active" || state === "failed" ? "step" : undefined}
-            className={cx("relative flex items-start gap-3", weight(state))}
-            key={label}
-          >
-            <span className="flex flex-col items-center self-stretch">
-              <Mark size="sm" state={state} />
-              {position === steps.length - 1 ? null : (
-                <span
-                  aria-hidden="true"
-                  className={cx("min-h-3 w-0.5 flex-1", state === "upcoming" ? "bg-cv-border" : "bg-cv-accent")}
-                />
-              )}
-            </span>
-            <span className={cx("flex min-w-0 flex-col", position === steps.length - 1 ? "pb-0" : "pb-4")}>
-              <span className="leading-6">{word(label, state)}</span>
-              {state === "active" && activeNote !== undefined ? (
-                <span className="text-support font-normal text-cv-text-muted">{activeNote}</span>
-              ) : null}
-            </span>
-          </li>
-        ))}
-      </ol>
-    );
-  }
-
+  /* Below the large breakpoint, and on one line among others at any width: the shared
+     stepper every phone screen draws its steps with. */
   return (
-    <ol aria-label="שלבי ההרצה" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-label">
-      {steps.map(({ label, state }, position) => (
-        <Fragment key={label}>
-          {position === 0 ? null : <li aria-hidden="true" className="h-px min-w-3 flex-1 bg-cv-border-soft" />}
-          <li
-            aria-current={state === "active" || state === "failed" ? "step" : undefined}
-            className={cx("flex items-center gap-1.5", weight(state))}
-          >
-            <Mark size="sm" state={state} />
-            <span className="flex min-w-0 flex-col">
-              <span>{word(label, state)}</span>
-              {state === "active" && activeNote !== undefined ? (
-                <span className="text-support font-normal text-cv-text-muted">{activeNote}</span>
-              ) : null}
-            </span>
-          </li>
-        </Fragment>
-      ))}
-    </ol>
+    <Stepper
+      aria-label="שלבי ההרצה"
+      steps={steps.map(({ index, label, state }) => ({
+        label: state === "failed" ? `${label} · נכשל` : label,
+        note: state === "active" ? activeNote : undefined,
+        number: index + 1 - from,
+        short: state === "failed" ? `${operationPhaseShortSteps[index]} · נכשל` : operationPhaseShortSteps[index],
+        state: stepperStates[state],
+      }))}
+    />
   );
 };

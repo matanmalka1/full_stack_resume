@@ -19,6 +19,7 @@ import { LiveRegion } from "@/ui/LiveRegion";
 import { QueryState } from "@/ui/QueryState";
 import { Skeleton } from "@/ui/Skeleton";
 import { showToast } from "@/ui/toast";
+import { useIsPhone } from "@/ui/useIsPhone";
 import { formatDateTime } from "@/utils/formatDateTime";
 import { useApplicationRecordMutations } from "../api/mutations";
 import { ApplicationActionsMenu } from "../components/ApplicationActionsMenu";
@@ -85,6 +86,7 @@ export const ApplicationPage = () => {
   const applicationId = useRequiredParam("applicationId");
   const location = useLocation();
   const navigate = useNavigate();
+  const isPhone = useIsPhone();
   const query = useQuery(watchedApplicationDetailQueryOptions(applicationId));
   const detail = query.data;
   const [dialog, setDialog] = useState<HubDialog | null>(null);
@@ -118,23 +120,6 @@ export const ApplicationPage = () => {
       aria-labelledby="route-heading"
       className="page-frame max-lg:flex max-lg:min-h-[calc(100dvh-2.5rem)] max-lg:flex-col"
     >
-      {/* A phone's header row: the way back to the board, and the record's menu. */}
-      <div className="-mx-2 -mt-2 mb-1 flex items-center justify-between lg:hidden">
-        <Link
-          aria-label="חזרה לקורות החיים"
-          className="flex size-11 items-center justify-center rounded-control text-cv-text transition-colors hover:bg-cv-surface-muted"
-          to={routePaths.home(applicationId)}
-        >
-          <ChevronRight aria-hidden="true" className="size-icon-lg" />
-        </Link>
-        {application === undefined || deleted ? null : (
-          <div className="flex items-center gap-1">
-            <TemplateSwitcher applicationId={applicationId} detail={detail} />
-            <ApplicationActionsMenu {...actions} company={application.company} placement="phone" />
-          </div>
-        )}
-      </div>
-
       <nav aria-label="מיקום" className="mb-5.5 flex gap-1.5 text-support text-cv-text-muted max-lg:hidden">
         <Link className="underline underline-offset-4 hover:text-cv-text" to={routePaths.home(applicationId)}>
           קורות החיים
@@ -145,10 +130,19 @@ export const ApplicationPage = () => {
         </span>
       </nav>
 
-      <div className="flex flex-wrap items-center gap-3.5 lg:gap-4">
+      {/* On a phone the way back to the board and the record's menu sit on the heading's
+          own row, at its two ends, rather than on a bar of their own above it. */}
+      <div className="flex items-center gap-3 lg:flex-wrap lg:gap-4">
+        <Link
+          aria-label="חזרה לקורות החיים"
+          className="-ms-3 -me-1 flex size-11 shrink-0 items-center justify-center rounded-control text-cv-text transition-colors hover:bg-cv-surface-muted lg:hidden"
+          to={routePaths.home(applicationId)}
+        >
+          <ChevronRight aria-hidden="true" className="size-icon-lg" />
+        </Link>
         <span
           aria-hidden="true"
-          className="flex size-14 shrink-0 items-center justify-center rounded-surface border border-cv-hairline bg-cv-surface text-heading-md font-extrabold text-cv-text lg:size-16 lg:rounded-fab lg:text-title"
+          className="flex size-12 shrink-0 items-center justify-center rounded-surface border border-cv-hairline bg-cv-surface text-heading-md font-extrabold text-cv-text lg:size-16 lg:rounded-fab lg:text-title"
         >
           {application === undefined ? null : initialOf(application.company)}
         </span>
@@ -169,11 +163,21 @@ export const ApplicationPage = () => {
             )}
           </h1>
           {application === undefined ? null : (
-            <p className="mt-0.5 text-label text-cv-text-muted lg:mt-1 lg:text-body" dir="auto">
-              {application.company} · נקלטה ב־{formatDateTime(application.created_at, "date")}
+            <p className="mt-0.5 text-label text-cv-text-muted max-lg:truncate lg:mt-1 lg:text-body" dir="auto">
+              {/* A phone's row also holds the way back and the menu, so it names the
+                  company alone; the date is on the record's details. */}
+              {isPhone
+                ? application.company
+                : `${application.company} · נקלטה ב־${formatDateTime(application.created_at, "date")}`}
             </p>
           )}
         </div>
+        {application === undefined || deleted ? null : (
+          <div className="-me-2 flex shrink-0 items-center lg:hidden">
+            <TemplateSwitcher applicationId={applicationId} detail={detail} />
+            <ApplicationActionsMenu {...actions} company={application.company} placement="phone" />
+          </div>
+        )}
         {application === undefined || deleted || next === null ? null : (
           <div className="flex items-center gap-2 max-lg:hidden">
             <TemplateSwitcher applicationId={applicationId} detail={detail} />

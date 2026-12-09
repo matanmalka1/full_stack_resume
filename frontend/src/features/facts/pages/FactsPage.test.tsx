@@ -157,9 +157,10 @@ describe("FactsPage", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "בניית שירותי Backend" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "חזרה למאגר העובדות" })).toHaveAttribute("href", "/facts");
     expect(screen.getByRole("heading", { name: "ניסוח באנגלית" })).toBeInTheDocument();
+    /* The app is the user's own: a fact's page does not say where its knowledge came from. */
     expect(
-      within(screen.getByRole("complementary", { name: "פרטי העובדה" })).getByText("ניסיון בפיתוח"),
-    ).toBeInTheDocument();
+      within(screen.getByRole("complementary", { name: "פרטי העובדה" })).queryByText("מקור הידע"),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "רשימת העובדות" })).not.toBeInTheDocument();
     expect(screen.getByText(/נוצרה כממתינה/).closest("li")).toHaveAttribute("aria-current", "location");
   });
