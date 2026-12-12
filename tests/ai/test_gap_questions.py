@@ -32,17 +32,19 @@ from cv_engine.domain.contracts.analysis_proposal import ProposedRequirement
 from cv_engine.domain.contracts.knowledge import FactStatus
 from cv_engine.domain.contracts.providers import (
     FactDraftProposal,
+    GapFollowUpProposal,
     GapQuestionsProposal,
     ProposedGapQuestion,
 )
 from cv_engine.domain.contracts.taxonomy import Emphasis, ProfileName, Track
 from cv_engine.domain.gap_questions import (
+    GAP_INTERVIEW_MAX_ANSWERS,
     GAP_QUESTION_LIMIT,
     fact_draft_problems,
     fact_tags,
     gap_requirements,
 )
-from cv_engine.infrastructure.persistence.tables import ai_calls, gap_answers
+from cv_engine.infrastructure.persistence.tables import ai_calls, gap_answers, gap_interview_turns
 from cv_engine.util import new_id
 
 SALES_CYCLE = "Experience owning the full sales cycle."
@@ -183,11 +185,25 @@ def _echo_questions(payload) -> GapQuestionsProposal:
     )
 
 
-def _answer(services, actor, application_id: str, question_id: str, answer: str):
+def _answer(
+    services,
+    actor,
+    application_id: str,
+    question_id: str,
+    answer: str,
+    *,
+    experience: str | None = "yes",
+    finish: bool = True,
+):
+    """One interview turn; by default the first, asking for the fact straight away."""
     queued = services.operation_submissions.submit_gap_answer(
         actor,
         DraftGapFactCommand(
-            application_id=application_id, gap_question_id=question_id, answer=answer
+            application_id=application_id,
+            gap_question_id=question_id,
+            answer=answer,
+            experience=experience,  # type: ignore[arg-type]
+            finish=finish,
         ),
         idempotency_key=new_id(),
         gap_questions=services.gap_questions,
@@ -283,7 +299,9 @@ def test_an_answer_becomes_a_pending_fact_with_the_answer_as_its_evidence(
     assert output.output_type == "fact"
 
     sent = fake_openai.calls_for("draft_fact_from_answer")[-1].payload
-    assert sent["answer"] == answer and sent["question"] == question.question
+    assert sent["interview"] == [{"question": question.question, "answer": answer}]
+    # Asked for the fact: no follow-up question was asked.
+    assert fake_openai.calls_for("follow_up_gap_answer") == []
 
     fact = ai_services.knowledge_queries.show_fact(actor, output.output_id).fact
     assert fact.status is FactStatus.PENDING
@@ -439,12 +457,20 @@ def test_the_routes_ask_read_answer_skip_and_edit(ai_api_worker, fake_openai: Fa
         ),
     )
     empty_answer = client.post(
-        f"{base}/{questions[0]['id']}/answer", json={"answer": ""}, headers=MUTATION_HEADERS
+        f"{base}/{questions[0]['id']}/answer",
+        json={"answer": "", "experience": "yes"},
+        headers=MUTATION_HEADERS,
     )
-    assert empty_answer.status_code == 422, empty_answer.text
-    answered = client.post(
+    assert empty_answer.status_code == 412, empty_answer.text
+    no_experience = client.post(
         f"{base}/{questions[0]['id']}/answer",
         json={"answer": "I owned the sales cycle."},
+        headers=MUTATION_HEADERS,
+    )
+    assert no_experience.status_code == 412, no_experience.text
+    answered = client.post(
+        f"{base}/{questions[0]['id']}/answer",
+        json={"answer": "I owned the sales cycle.", "experience": "yes", "finish": True},
         headers=MUTATION_HEADERS,
     )
     assert answered.status_code == 202, answered.text
@@ -470,3 +496,180 @@ def test_the_routes_ask_read_answer_skip_and_edit(ai_api_worker, fake_openai: Fa
     assert edited.status_code == 200, edited.text
     assert edited.json()["fact"]["meaning"] == "Owned the whole sales cycle."
     assert edited.json()["fact"]["status"] == "pending"
+
+
+# The interview.
+
+
+def _follow_up(question: str | None, *, enough: bool = False) -> GapFollowUpProposal:
+    return GapFollowUpProposal(enough=enough, question=question)
+
+
+def test_an_answer_gets_a_follow_up_question_and_the_fact_uses_every_answer(
+    ai_services, fake_openai: FakeOpenAI
+) -> None:
+    actor, application_id, detail = _analyzed(ai_services, fake_openai)
+    fake_openai.script("propose_gap_questions", _echo_questions)
+    _ask(ai_services, actor, application_id, detail.latest_analysis_id)
+    question = ai_services.gap_questions.read(actor, application_id).questions[0]
+    assert question.current_question == question.question
+    assert question.turns == [] and question.answers_left == GAP_INTERVIEW_MAX_ANSWERS
+
+    follow_up = "Which accounts were they, and what part of the cycle did you run?"
+    fake_openai.script("follow_up_gap_answer", _follow_up(follow_up), _follow_up(None, enough=True))
+    first = _answer(
+        ai_services,
+        actor,
+        application_id,
+        question.id,
+        "I ran the sales cycle at my last job.",
+        experience="partial",
+        finish=False,
+    )
+    assert first.status.value == "succeeded", (first.safe_failure_detail, first.failure_reason)
+    assert [(o.output_type, o.output_id) for o in first.outputs] == [("gap_question", question.id)]
+    sent = fake_openai.calls_for("follow_up_gap_answer")[-1].payload
+    assert sent["experience"] == "partial"
+    assert sent["answers_left"] == GAP_INTERVIEW_MAX_ANSWERS - 1
+    assert sent["interview"] == [
+        {"question": question.question, "answer": "I ran the sales cycle at my last job."}
+    ]
+
+    asked = ai_services.gap_questions.read(actor, application_id).questions[0]
+    assert asked.state == "open"
+    assert asked.current_question == follow_up
+    assert asked.experience == "partial"
+    assert [(turn.question, turn.answer) for turn in asked.turns] == [
+        (question.question, "I ran the sales cycle at my last job.")
+    ]
+    assert asked.answers_left == GAP_INTERVIEW_MAX_ANSWERS - 1
+    assert fake_openai.calls_for("draft_fact_from_answer") == []
+
+    # The second answer is enough; the number it gives is the user's, so it may stay.
+    fake_openai.script(
+        "draft_fact_from_answer",
+        FactDraftProposal(
+            meaning="Ran the sales cycle for 12 SMB accounts.",
+            english="Ran the full sales cycle for 12 SMB accounts.",
+            hebrew=None,
+            tags=["sales"],
+            resume_style="bullet",
+        ),
+    )
+    second = _answer(
+        ai_services,
+        actor,
+        application_id,
+        question.id,
+        "12 SMB accounts, prospecting to close.",
+        experience=None,
+        finish=False,
+    )
+    assert second.status.value == "succeeded", (second.safe_failure_detail, second.failure_reason)
+    assert [output.output_type for output in second.outputs] == ["fact"]
+    sent = fake_openai.calls_for("draft_fact_from_answer")[-1].payload
+    assert [turn["answer"] for turn in sent["interview"]] == [
+        "I ran the sales cycle at my last job.",
+        "12 SMB accounts, prospecting to close.",
+    ]
+    assert sent["interview"][1]["question"] == follow_up
+
+    answered = ai_services.gap_questions.read(actor, application_id).questions[0]
+    assert answered.state == "answered"
+    assert answered.answer == (
+        "I ran the sales cycle at my last job.\n\n12 SMB accounts, prospecting to close."
+    )
+    assert len(answered.turns) == 2
+    with services_transactions(ai_services).read() as tx:
+        connection = services_transactions(ai_services).connection_for(tx)
+        recorded = connection.execute(
+            select(gap_interview_turns.c.ordinal, gap_interview_turns.c.follow_up)
+            .where(gap_interview_turns.c.gap_question_id == question.id)
+            .order_by(gap_interview_turns.c.ordinal)
+        ).all()
+    assert [tuple(row) for row in recorded] == [(1, follow_up), (2, None)]
+
+
+def test_the_interview_ends_at_its_last_answer_without_another_question(
+    ai_services, fake_openai: FakeOpenAI
+) -> None:
+    actor, application_id, detail = _analyzed(ai_services, fake_openai)
+    fake_openai.script("propose_gap_questions", _echo_questions)
+    _ask(ai_services, actor, application_id, detail.latest_analysis_id)
+    question = ai_services.gap_questions.read(actor, application_id).questions[0]
+
+    fake_openai.script("follow_up_gap_answer", _follow_up("And then?"))
+    for turn in range(1, GAP_INTERVIEW_MAX_ANSWERS):
+        done = _answer(
+            ai_services,
+            actor,
+            application_id,
+            question.id,
+            f"I owned the sales cycle, part {turn}.",
+            experience="yes" if turn == 1 else None,
+            finish=False,
+        )
+        assert done.status.value == "succeeded", done.safe_failure_detail
+    assert len(fake_openai.calls_for("follow_up_gap_answer")) == GAP_INTERVIEW_MAX_ANSWERS - 1
+
+    fake_openai.script(
+        "draft_fact_from_answer",
+        FactDraftProposal(
+            meaning="Owned the sales cycle.",
+            english="Owned the sales cycle.",
+            hebrew=None,
+            tags=["sales"],
+            resume_style="bullet",
+        ),
+    )
+    last = _answer(
+        ai_services,
+        actor,
+        application_id,
+        question.id,
+        "That is all.",
+        experience=None,
+        finish=False,
+    )
+    assert last.status.value == "succeeded", last.safe_failure_detail
+    assert [output.output_type for output in last.outputs] == ["fact"]
+    assert len(fake_openai.calls_for("follow_up_gap_answer")) == GAP_INTERVIEW_MAX_ANSWERS - 1
+
+
+def test_a_turn_is_refused_before_anything_is_queued_when_it_does_not_fit(
+    ai_services, fake_openai: FakeOpenAI
+) -> None:
+    actor, application_id, detail = _analyzed(ai_services, fake_openai)
+    fake_openai.script("propose_gap_questions", _echo_questions)
+    _ask(ai_services, actor, application_id, detail.latest_analysis_id)
+    question = ai_services.gap_questions.read(actor, application_id).questions[0]
+
+    # The first answer follows a yes or a partial, and says something.
+    with pytest.raises(PreconditionFailed):
+        _answer(ai_services, actor, application_id, question.id, "I did.", experience=None)
+    with pytest.raises(PreconditionFailed):
+        _answer(ai_services, actor, application_id, question.id, "  ", finish=True)
+
+    fake_openai.script("follow_up_gap_answer", _follow_up("Where?"))
+    _answer(
+        ai_services, actor, application_id, question.id, "I owned the sales cycle.", finish=False
+    )
+    # A later turn is empty only when it asks for the fact from what was said.
+    with pytest.raises(PreconditionFailed):
+        _answer(ai_services, actor, application_id, question.id, "", experience=None, finish=False)
+
+    fake_openai.script(
+        "draft_fact_from_answer",
+        FactDraftProposal(
+            meaning="Owned the sales cycle.",
+            english="Owned the sales cycle.",
+            hebrew=None,
+            tags=["sales"],
+            resume_style="bullet",
+        ),
+    )
+    finished = _answer(ai_services, actor, application_id, question.id, "", experience=None)
+    assert finished.status.value == "succeeded", finished.safe_failure_detail
+    view = ai_services.gap_questions.read(actor, application_id).questions[0]
+    assert view.state == "answered" and view.answer == "I owned the sales cycle."
+    assert len(view.turns) == 1

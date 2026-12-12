@@ -42,18 +42,18 @@ const isFactDraftReason = (reason: unknown): reason is FactDraftReason =>
 export type GapQuestionView =
   | { kind: "open"; failure: GapDraftFailure | null }
   | { kind: "drafting" }
-  | { kind: "answered"; answer: string; fact: Fact | null }
+  | { kind: "answered"; fact: Fact | null }
   | { kind: "skipped" };
 
-/* One card per question, by its state. An open question whose newest draft ended without
-   a fact is still open - the engine wrote nothing (§13a) - and is answered again, so the
-   card keeps the form and says why the last answer did not become a fact. */
+/* One card per question, by its state. An open question is waiting on the reader's next
+   answer: the newest turn either asked a follow-up (succeeded) or ended without writing
+   anything (§13a), in which case the card keeps the form and says why. */
 export const gapQuestionView = (question: GapQuestion): GapQuestionView => {
   switch (question.state) {
     case "drafting":
       return { kind: "drafting" };
     case "answered":
-      return { kind: "answered", answer: question.answer ?? "", fact: question.fact ?? null };
+      return { kind: "answered", fact: question.fact ?? null };
     case "skipped":
       return { kind: "skipped" };
     case "open": {

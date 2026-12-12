@@ -14,6 +14,9 @@ const question = (id: string, overrides: Partial<GapQuestion> = {}): GapQuestion
   importance: "mandatory",
   coverage: "unsupported",
   question: `Question ${id}?`,
+  current_question: `Question ${id}?`,
+  turns: [],
+  answers_left: 4,
   state: "open",
   answer: null,
   fact: null,
@@ -102,7 +105,13 @@ describe("GapQuestionsSection", () => {
           },
         }),
         question("skipped", { state: "skipped" }),
+        question("followed", {
+          current_question: "Which clients?",
+          turns: [{ question: "Question followed?", answer: "I sold deals" }],
+          answers_left: 3,
+        }),
         question("failed", {
+          turns: [{ question: "Question failed?", answer: "I sold 40 deals" }],
           draft_operation: {
             ...operation(),
             id: "op-failed",
@@ -117,15 +126,27 @@ describe("GapQuestionsSection", () => {
     );
     renderSection();
 
-    const card = async (id: string) => within(await screen.findByRole("article", { name: `Question ${id}?` }));
+    /* A card is named by the requirement it asks about. */
+    const card = async (id: string) => within(await screen.findByRole("article", { name: `Requirement ${id}` }));
 
     const open = await card("open");
-    expect(open.getByText("Requirement open")).toBeInTheDocument();
+    expect(open.getByText("Question open?")).toBeInTheDocument();
+    expect(open.queryByRole("textbox", { name: "התשובה שלך" })).not.toBeInTheDocument();
+    expect(open.getByRole("button", { name: "אין לי" })).toBeEnabled();
+    fireEvent.click(open.getByRole("button", { name: "כן" }));
     expect(open.getByRole("textbox", { name: "התשובה שלך" })).toBeInTheDocument();
     expect(open.getByRole("button", { name: "שליחה" })).toBeDisabled();
-    expect(open.getByRole("button", { name: "דילוג" })).toBeEnabled();
+    expect(open.getByRole("button", { name: "דילוג על הדרישה" })).toBeEnabled();
+    expect(open.queryByRole("button", { name: "נסחו עובדה עכשיו" })).not.toBeInTheDocument();
 
-    expect((await card("drafting")).getByText("מנסחים עובדה מהתשובה שלך…")).toBeInTheDocument();
+    const followed = await card("followed");
+    expect(followed.getByText("I sold deals")).toBeInTheDocument();
+    expect(followed.getByText("Which clients?")).toBeInTheDocument();
+    expect(followed.getByRole("textbox", { name: "התשובה שלך" })).toBeInTheDocument();
+    expect(followed.getByRole("button", { name: "נסחו עובדה עכשיו" })).toBeEnabled();
+    expect(followed.getByText("עד 3 תשובות נוספות")).toBeInTheDocument();
+
+    expect((await card("drafting")).getByText("קוראים את התשובה שלך…")).toBeInTheDocument();
 
     const answered = await card("answered");
     expect(answered.getByText("I sold cloud deals")).toBeInTheDocument();
@@ -135,24 +156,74 @@ describe("GapQuestionsSection", () => {
     expect(answered.getByRole("button", { name: "אישור העובדה" })).toBeDisabled();
     expect(answered.getByText(/יש לאשר אותה ולהריץ את הניתוח מחדש/)).toBeInTheDocument();
 
-    expect((await card("skipped")).getByText("דילגת על השאלה הזו.")).toBeInTheDocument();
+    const skipped = await card("skipped");
+    expect(skipped.getByText("דולג")).toBeInTheDocument();
+    expect(skipped.queryByRole("textbox")).not.toBeInTheDocument();
 
     const failed = await card("failed");
-    expect(failed.getByText("התשובה לא הפכה לעובדה")).toBeInTheDocument();
+    expect(failed.getByText("התשובות לא הפכו לעובדה")).toBeInTheDocument();
     expect(failed.getByText("40%")).toBeInTheDocument();
     expect(failed.getByRole("textbox", { name: "התשובה שלך" })).toBeInTheDocument();
 
-    expect(screen.getByText("3 מתוך 5 שאלות ממתינות לתשובה.")).toBeInTheDocument();
+    expect(screen.getByText("4 מתוך 6 דרישות ממתינות לתשובה.")).toBeInTheDocument();
   });
 
-  it("sends the trimmed answer as a draft command", async () => {
+  it("sends the first answer with the experience the reader chose", async () => {
     const fetchMock = stub(questionSet([question("open")]));
     renderSection();
-    const open = within(await screen.findByRole("article", { name: "Question open?" }));
+    const open = within(await screen.findByRole("article", { name: "Requirement open" }));
+    fireEvent.click(open.getByRole("button", { name: "חלקית" }));
     fireEvent.change(open.getByRole("textbox", { name: "התשובה שלך" }), { target: { value: "  Sold deals  " } });
     fireEvent.click(open.getByRole("button", { name: "שליחה" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/answer"))).toBe(true));
     const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/answer"))!;
-    expect(JSON.parse(String(init?.body))).toEqual({ answer: "Sold deals" });
+    expect(JSON.parse(String(init?.body))).toEqual({ answer: "Sold deals", finish: false, experience: "partial" });
+  });
+
+  it("asks for the fact from the answers given so far", async () => {
+    const fetchMock = stub(
+      questionSet([
+        question("followed", {
+          current_question: "Which clients?",
+          turns: [{ question: "Question followed?", answer: "I sold deals" }],
+          answers_left: 3,
+        }),
+      ]),
+    );
+    renderSection();
+    const followed = within(await screen.findByRole("article", { name: "Requirement followed" }));
+    fireEvent.click(followed.getByRole("button", { name: "נסחו עובדה עכשיו" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/answer"))).toBe(true));
+    const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/answer"))!;
+    expect(JSON.parse(String(init?.body))).toEqual({ answer: "", finish: true });
+  });
+
+  it("keeps only the newest answer in view and folds the earlier ones", async () => {
+    stub(
+      questionSet([
+        question("long", {
+          current_question: "What came of it?",
+          turns: [
+            { question: "Question long?", answer: "First answer" },
+            { question: "Where?", answer: "Second answer" },
+          ],
+          answers_left: 2,
+        }),
+      ]),
+    );
+    renderSection();
+    const long = within(await screen.findByRole("article", { name: "Requirement long" }));
+    expect(long.getByText("Second answer")).toBeVisible();
+    expect(long.getByText("First answer")).not.toBeVisible();
+    fireEvent.click(long.getByText("תשובה קודמת"));
+    expect(long.getByText("First answer")).toBeVisible();
+  });
+
+  it("skips a requirement the reader has no experience of", async () => {
+    const fetchMock = stub(questionSet([question("open")]));
+    renderSection();
+    const open = within(await screen.findByRole("article", { name: "Requirement open" }));
+    fireEvent.click(open.getByRole("button", { name: "אין לי" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/skip"))).toBe(true));
   });
 });

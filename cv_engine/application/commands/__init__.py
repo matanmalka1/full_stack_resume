@@ -11,6 +11,7 @@ from ._base import BoundaryDTO, DuplicateMatchReason, WriteClient
 from .gap_questions import (
     AskGapQuestionsCommand,
     DraftGapFactCommand,
+    GapInterviewTurnView,
     GapQuestionSetView,
     GapQuestionState,
     GapQuestionView,
@@ -128,5 +129,6 @@ __all__ = [
     "DraftGapFactCommand",
     "GapQuestionSetView",
     "GapQuestionState",
+    "GapInterviewTurnView",
     "GapQuestionView",
 ]

@@ -1,13 +1,16 @@
 """Gap questions: which requirements to ask about, and what a drafted fact may say.
 
 An analysis names the requirements the user's facts do not answer. A gap question
-asks the user, in their own words, about real experience that would answer one of
-them; the answer is turned into one pending fact (product-spec §17). Two rules live
-here, both pure:
+opens a short interview about one of them: the user says whether they have such
+experience, answers in their own words, and the AI asks follow-up questions until it
+can word one pending fact from the answers (product-spec §9.1, §17). The rules here
+are pure:
 
 - which requirements are asked about: `unsupported` or `partial`, mandatory first,
   at most `GAP_QUESTION_LIMIT`;
-- what a fact drafted from an answer may not add: a number, or a named tool,
+- how long an interview runs: at most `GAP_INTERVIEW_MAX_ANSWERS` answers, then the
+  fact is drafted from what was said;
+- what a fact drafted from the answers may not add: a number, or a named tool,
   product, or acronym, that the answer itself does not contain. This is the part of
   "nothing the answer does not say" that can be checked without a reader; the rest
   is the prompt's, and the user confirms the fact before it counts.
@@ -35,6 +38,14 @@ GAP_COVERAGES = frozenset({"unsupported", "partial"})
 GAP_FACT_SOURCE = "situational_skills.json"
 #: The tag every fact in that source carries.
 GAP_FACT_SOURCE_TAG = "situational"
+
+#: Answers one interview takes at most. The last one is drafted from without another
+#: question: a long interview is abandoned, a short one is finished.
+GAP_INTERVIEW_MAX_ANSWERS = 4
+
+#: What the user says before the first answer: they have the experience, or part of
+#: it. "None" is a skip and opens no interview.
+GapExperience = Literal["yes", "partial"]
 
 #: Bounds on what the user types. Long enough for a paragraph about one piece of
 #: work; short enough that it is an answer to one question.
@@ -69,6 +80,15 @@ def gap_requirements(analysis: JobAnalysis, limit: int = GAP_QUESTION_LIMIT) -> 
     ]
     candidates.sort(key=lambda item: (_IMPORTANCE_ORDER.get(item[1].importance, 2), item[0]))
     return [requirement for _index, requirement in candidates[:limit]]
+
+
+def interview_answers(answers: Sequence[str]) -> str:
+    """The user's answers as one text: the only evidence a drafted fact may use.
+
+    The questions are not part of it: they may name what the requirement names, and
+    what the user did not say back is not theirs.
+    """
+    return "\n\n".join(answer.strip() for answer in answers if answer.strip())
 
 
 def _named_terms(text: str) -> set[str]:

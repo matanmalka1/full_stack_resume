@@ -140,9 +140,10 @@ analysis is `SOURCE_CHANGED`.
 Holds Applications (with job text), audit history, JobAnalyses, `cv_documents`
 (fields: state-and-use-cases.md §3), `ai_calls` (§11), Operations, fact
 events, users, sessions, facts, CandidateContexts, Profile bindings (§18.2), settings,
-rate-limit buckets, and gap questions with their outcomes (`gap_questions`,
-`gap_answers`: immutable children of an Application; a composite foreign key keeps a
-question's analysis, and an outcome's question, within the same Application).
+rate-limit buckets, and gap questions with their interviews and outcomes
+(`gap_questions`, `gap_interview_turns`, `gap_answers`: immutable children of an
+Application; a composite foreign key keeps a question's analysis, and a turn's or an
+outcome's question, within the same Application).
 
 Addressed by `CV_DATABASE_URL`. One `Engine` (`pool_pre_ping=True`). Transactions run at
 `REPEATABLE READ`.

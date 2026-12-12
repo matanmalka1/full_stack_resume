@@ -1,6 +1,6 @@
 {
   "prompt": {
-    "version": "system-v20",
+    "version": "system-v21",
     "file": "ai/prompts/system.md"
   },
   "tasks": {
@@ -47,9 +47,9 @@
       "output_schema_version": "1.0.0"
     },
     "draft_fact_from_answer": {
-      "version": "1.0.0",
+      "version": "2.0.0",
       "input": "FactFromAnswerContext",
-      "input_schema_version": "1.0.0",
+      "input_schema_version": "2.0.0",
       "output": "FactDraftProposal",
       "output_schema_version": "1.0.0"
     },
@@ -58,6 +58,13 @@
       "input": "WritingReviewContext",
       "input_schema_version": "1.0.0",
       "output": "WritingReviewProposal",
+      "output_schema_version": "1.0.0"
+    },
+    "follow_up_gap_answer": {
+      "version": "1.0.0",
+      "input": "GapFollowUpContext",
+      "input_schema_version": "1.0.0",
+      "output": "GapFollowUpProposal",
       "output_schema_version": "1.0.0"
     }
   }

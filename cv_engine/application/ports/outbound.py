@@ -24,6 +24,7 @@ from ...domain.contracts.providers import (
     ClaimSupportProposal,
     DraftProposal,
     FactDraftProposal,
+    GapFollowUpProposal,
     GapQuestionsProposal,
     SectionProposal,
 )
@@ -228,19 +229,36 @@ class GapQuestionsContext(StrictModel):
     requirements: list[dict[str, Any]]
 
 
-class FactFromAnswerContext(StrictModel):
-    """`draft_fact_from_answer`: one question, the user's answer, and the fact shape.
+class GapFollowUpContext(StrictModel):
+    """`follow_up_gap_answer`: the interview on one requirement so far.
 
-    `answer` is the only source of content. `tag_vocabulary` is every tag the user's
-    facts already use; `examples` show how existing facts in the same source are
-    worded, for shape only.
+    `interview` is `{question, answer}` per turn, in order; `experience` is what the
+    user said before the first answer (`yes` or `partial`). `answers_left` is how many
+    more answers the interview takes; the engine drafts once it reaches zero.
     """
 
     language: str
     track: str
     requirement: str
-    question: str
-    answer: str
+    coverage: str
+    experience: str
+    interview: list[dict[str, str]]
+    answers_left: int
+
+
+class FactFromAnswerContext(StrictModel):
+    """`draft_fact_from_answer`: the interview on one requirement, and the fact shape.
+
+    The answers in `interview` (`{question, answer}` per turn) are the only source of
+    content; the questions only say what each answer is about. `tag_vocabulary` is
+    every tag the user's facts already use; `examples` show how existing facts in the
+    same source are worded, for shape only.
+    """
+
+    language: str
+    track: str
+    requirement: str
+    interview: list[dict[str, str]]
     tag_vocabulary: list[str]
     examples: list[dict[str, Any]] = []
 
@@ -323,6 +341,14 @@ class AIProvider(Protocol):
         model: str | None = None,
         reasoning_effort: str | None = None,
     ) -> AIAttempt[GapQuestionsProposal]: ...
+
+    def follow_up_gap_answer(
+        self,
+        context: GapFollowUpContext,
+        *,
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+    ) -> AIAttempt[GapFollowUpProposal]: ...
 
     def draft_fact_from_answer(
         self,

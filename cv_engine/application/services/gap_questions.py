@@ -1,16 +1,20 @@
-"""Gap questions: ask about unmet requirements, turn each answer into a pending fact.
+"""Gap questions: interview the user on unmet requirements, word each as a pending fact.
 
-product-spec §9 and §17, state-and-use-cases.md §13a. Two Operations and two
+product-spec §9.1 and §17, state-and-use-cases.md §13a. Two Operations and two
 synchronous commands:
 
 - `ask_gap_questions` reads one analysis, picks its unsupported and partial
-  requirements (`domain/gap_questions.py`), and asks the provider for one question
-  each. Activation records the questions; they are immutable.
-- `draft_gap_fact` sends one question and the user's answer to the provider, which
-  words one fact from the answer alone. The engine refuses wording with a number or
-  a named term the answer lacks, then activation creates the fact as `pending` and
-  records the answer beside it, in one transaction. Nothing becomes canonical here:
-  the user edits (`edit_pending_fact`) and confirms it like any other pending fact.
+  requirements (`domain/gap_questions.py`), and asks the provider for one opening
+  question each. Activation records the questions; they are immutable.
+- `draft_gap_fact` is one turn of the interview on one question. The user's answer
+  and the turns before it go to `follow_up_gap_answer`, which asks one more question
+  or says enough was said; the turn is then recorded with that question. Once enough
+  was said, the user asks for the fact, or the interview reaches its last answer,
+  `draft_fact_from_answer` words one fact from the answers alone. The engine refuses
+  wording with a number or a named term the answers lack, then activation creates
+  the fact as `pending` and records the answers beside it, in one transaction.
+  Nothing becomes canonical here: the user edits (`edit_pending_fact`) and confirms
+  it like any other pending fact.
 - `skip_gap_question` records that the user declined to answer.
 - `read` is the newest question set of the newest analysis, with each outcome.
 
@@ -27,10 +31,12 @@ from ...domain.contracts.knowledge import Fact, FactStatus
 from ...domain.facts import source_name_of
 from ...domain.gap_questions import (
     GAP_FACT_SOURCE,
+    GAP_INTERVIEW_MAX_ANSWERS,
     QUESTION_MAX_CHARACTERS,
     fact_draft_problems,
     fact_tags,
     gap_requirements,
+    interview_answers,
 )
 from ...domain.knowledge import Knowledge
 from ...util import new_id, utc_now
@@ -38,6 +44,7 @@ from ..actor import Actor
 from ..commands import (
     AskGapQuestionsCommand,
     DraftGapFactCommand,
+    GapInterviewTurnView,
     GapQuestionSetView,
     GapQuestionView,
 )
@@ -50,13 +57,24 @@ from ..errors import (
     StateConflict,
 )
 from ..operations import FactDraftReason, OperationStatus, as_operation_view
-from ..ports import AIProvider, FactFromAnswerContext, GapQuestionsContext, TransactionManager
+from ..ports import (
+    AIProvider,
+    FactFromAnswerContext,
+    GapFollowUpContext,
+    GapQuestionsContext,
+    TransactionManager,
+)
 from ..ports.analysis_plans import (
     AnalysisContextSource,
     AnalysisContextSourceReader,
     AnalysisKnowledgeSource,
 )
-from ..ports.gap_questions import GapAnswerRecord, GapQuestionRecord, GapQuestionStore
+from ..ports.gap_questions import (
+    GapAnswerRecord,
+    GapInterviewTurnRecord,
+    GapQuestionRecord,
+    GapQuestionStore,
+)
 from ..ports.transactions import ReadTransaction, WriteTransaction
 from ..transactions import assert_external_io_allowed
 from .ai_calls import AICallRunner
@@ -77,12 +95,68 @@ class PreparedGapQuestions:
 
 
 @dataclass(frozen=True)
-class PreparedGapFact:
-    """One fact drafted from one answer and checked, but not written."""
+class PreparedGapTurn:
+    """One interview turn read by the provider and checked, but not written.
+
+    `follow_up` set: the AI asks one more question, and nothing else is written but
+    the turn. Otherwise `payload` is the fact drafted from `answers`, every answer the
+    user gave. `answer` is this turn's answer; empty when the user asked for the fact
+    without adding one.
+    """
 
     question: GapQuestionRecord
     answer: str
-    payload: dict[str, object]
+    follow_up: str | None
+    answers: str | None = None
+    payload: dict[str, object] | None = None
+
+
+def _current_question(question: GapQuestionRecord, turns: list[GapInterviewTurnRecord]) -> str:
+    """What the user is asked now: the newest follow-up, or the opening question."""
+    for turn in reversed(turns):
+        if turn.follow_up is not None:
+            return turn.follow_up
+    return question.question
+
+
+def _interview(
+    question: GapQuestionRecord, turns: list[GapInterviewTurnRecord], answer: str
+) -> list[dict[str, str]]:
+    """Each turn as `{question, answer}`, with this turn's answer last when it has one."""
+    asked = question.question
+    interview: list[dict[str, str]] = []
+    for turn in turns:
+        interview.append({"question": asked, "answer": turn.answer})
+        if turn.follow_up is not None:
+            asked = turn.follow_up
+    if answer:
+        interview.append({"question": asked, "answer": answer})
+    return interview
+
+
+def _admitted_turn(
+    command: DraftGapFactCommand, turns: list[GapInterviewTurnRecord]
+) -> DraftGapFactCommand:
+    """The command as this turn takes it, or `PreconditionFailed`.
+
+    The first answer says something and follows the user's yes or partial; a later
+    one may be empty only when it asks for the fact from the answers already given.
+    """
+    answer = command.answer.strip()
+    if not turns:
+        if command.experience is None:
+            raise PreconditionFailed("the first answer follows whether the experience exists")
+        if not answer:
+            raise PreconditionFailed("the first answer must say something")
+    elif not answer and not command.finish:
+        raise PreconditionFailed("an answer must say something")
+    return command.model_copy(
+        update={
+            "answer": answer,
+            "turn": len(turns) + 1,
+            "experience": command.experience if not turns else None,
+        }
+    )
 
 
 def _analysis_source(
@@ -163,7 +237,8 @@ class GapQuestionActivation:
 
     def verify_answer_sources(
         self, tx: ReadTransaction, owner: Actor, command: DraftGapFactCommand
-    ) -> GapQuestionRecord:
+    ) -> tuple[GapQuestionRecord, list[GapInterviewTurnRecord]]:
+        """The question and its turns, refused once it has an outcome or a newer turn."""
         question = self.store.question(
             tx, command.application_id, owner.user_id, command.gap_question_id
         )
@@ -171,7 +246,12 @@ class GapQuestionActivation:
         answers = self.store.answers(tx, command.application_id, owner.user_id, [question.id])
         if question.id in answers:
             raise StateConflict(f"gap question already has an outcome: {question.id}")
-        return question
+        turns = self.store.turns(tx, command.application_id, owner.user_id, [question.id]).get(
+            question.id, []
+        )
+        if len(turns) != command.turn - 1:
+            raise StateConflict(f"gap question {question.id} moved past turn {command.turn}")
+        return question, turns
 
     def activate_questions(
         self,
@@ -202,22 +282,40 @@ class GapQuestionActivation:
         self.store.insert_questions(tx, command.application_id, owner.user_id, records)
         return [record.id for record in records]
 
-    def activate_fact(
+    def activate_turn(
         self,
         tx: WriteTransaction,
         owner: Actor,
         command: DraftGapFactCommand,
-        prepared: PreparedGapFact,
+        prepared: PreparedGapTurn,
         operation_id: str,
-    ) -> str:
-        question = self.verify_answer_sources(tx, owner, command)
+    ) -> str | None:
+        """Record the turn, and the fact when one was drafted; its id, or None."""
+        question, _turns = self.verify_answer_sources(tx, owner, command)
+        if prepared.answer:
+            self.store.record_turn(
+                tx,
+                command.application_id,
+                owner.user_id,
+                GapInterviewTurnRecord(
+                    gap_question_id=question.id,
+                    ordinal=command.turn,
+                    experience=command.experience if command.turn == 1 else None,
+                    answer=prepared.answer,
+                    follow_up=prepared.follow_up,
+                    operation_id=operation_id,
+                    created_at=utc_now(),
+                ),
+            )
+        if prepared.payload is None or prepared.answers is None:
+            return None
         fact_id = new_id()
         self.facts.add_fact_in(
             tx,
             owner,
             GAP_FACT_SOURCE,
             {**prepared.payload, "fact_id": fact_id},
-            reason=f"drafted from the answer to gap question {question.id}",
+            reason=f"drafted from the answers to gap question {question.id}",
             application_id=command.application_id,
         )
         self.store.record_answer(
@@ -227,7 +325,7 @@ class GapQuestionActivation:
             GapAnswerRecord(
                 gap_question_id=question.id,
                 outcome="answered",
-                answer=prepared.answer,
+                answer=prepared.answers,
                 fact_id=fact_id,
                 operation_id=operation_id,
                 created_at=utc_now(),
@@ -288,16 +386,25 @@ class GapQuestionService:
             )
         return targets
 
-    def question_source(
-        self, actor: Actor, application_id: str, gap_question_id: str
-    ) -> GapQuestionRecord:
-        """The question an answer is for, refused once it has an outcome."""
+    def turn_source(
+        self, actor: Actor, command: DraftGapFactCommand
+    ) -> tuple[GapQuestionRecord, DraftGapFactCommand]:
+        """The question an answer is for, and the command as its next turn.
+
+        Refused once the question has an outcome, and unless the answer fits the turn
+        it would take (`_admitted_turn`).
+        """
         with self.transactions.read() as tx:
-            question = self.store.question(tx, application_id, actor.user_id, gap_question_id)
-            answers = self.store.answers(tx, application_id, actor.user_id, [question.id])
+            question = self.store.question(
+                tx, command.application_id, actor.user_id, command.gap_question_id
+            )
+            answers = self.store.answers(tx, command.application_id, actor.user_id, [question.id])
+            turns = self.store.turns(tx, command.application_id, actor.user_id, [question.id]).get(
+                question.id, []
+            )
         if question.id in answers:
             raise StateConflict(f"gap question already has an outcome: {question.id}")
-        return question
+        return question, _admitted_turn(command, turns)
 
     # Preparation, outside every scope.
 
@@ -368,32 +475,70 @@ class GapQuestionService:
             questions=questions,
         )
 
-    def prepare_fact(
+    def prepare_turn(
         self,
         actor: Actor,
         command: DraftGapFactCommand,
         *,
         operation_id: str,
         still_owned: Callable[[], bool] = lambda: True,
-    ) -> PreparedGapFact:
-        assert_external_io_allowed("gap fact preparation")
-        answer = command.answer.strip()
-        if not answer:
-            raise PreconditionFailed("an answer must say something")
+    ) -> PreparedGapTurn:
+        """Ask one follow-up question, or draft the fact from every answer.
+
+        A follow-up is asked unless the user asked for the fact, this is the
+        interview's last answer, or the provider says enough was said; a follow-up
+        the provider leaves empty or overlong counts as enough.
+        """
+        assert_external_io_allowed("gap interview preparation")
         with self.transactions.read() as tx:
-            question = self.activation.verify_answer_sources(tx, actor, command)
+            question, turns = self.activation.verify_answer_sources(tx, actor, command)
             source = _analysis_source(
                 tx, self.analyses, actor, command.application_id, question.job_analysis_id
             )
+        command = _admitted_turn(command, turns)
+        answer = command.answer
+        interview = _interview(question, turns, answer)
+        experience = turns[0].experience if turns else command.experience
+        if experience is None:
+            raise PreconditionFailed("the interview has no answer to whether the experience exists")
         track = source.analysis.track.value
         knowledge = load_knowledge(self._knowledge, actor)
+
+        if not command.finish and len(interview) < GAP_INTERVIEW_MAX_ANSWERS:
+            follow_up_context = GapFollowUpContext(
+                language=question.language,
+                track=track,
+                requirement=question.requirement_text,
+                coverage=question.coverage,
+                experience=experience,
+                interview=interview,
+                answers_left=GAP_INTERVIEW_MAX_ANSWERS - len(interview),
+            )
+            followed = self.ai_calls.run(
+                operation_id,
+                lambda: self.provider.follow_up_gap_answer(
+                    follow_up_context,
+                    model=command.model,
+                    reasoning_effort=command.reasoning_effort,
+                ),
+                knowledge_context_hash=knowledge.context_hash(),
+                still_owned=still_owned,
+            )
+            follow_up = (followed.proposal.question or "").strip()
+            if (
+                not followed.proposal.enough
+                and follow_up
+                and len(follow_up) <= QUESTION_MAX_CHARACTERS
+            ):
+                return PreparedGapTurn(question=question, answer=answer, follow_up=follow_up)
+
+        evidence = interview_answers([item["answer"] for item in interview])
         vocabulary = _canonical_tags(knowledge)
         context = FactFromAnswerContext(
             language=question.language,
             track=track,
             requirement=question.requirement_text,
-            question=question.question,
-            answer=answer,
+            interview=interview,
             tag_vocabulary=vocabulary,
             examples=_examples(knowledge),
         )
@@ -410,18 +555,20 @@ class GapQuestionService:
         english = proposal.english.strip()
         hebrew = (proposal.hebrew or "").strip() or None
         wording = [meaning, english, *([hebrew] if hebrew else [])]
-        problems, unsupported = fact_draft_problems(answer, wording)
+        problems, unsupported = fact_draft_problems(evidence, wording)
         if question.language == "he" and hebrew is None:
             problems.append("missing-rendering")
         if problems:
             raise FactDraftRejected(
-                "the drafted fact says something the answer does not",
+                "the drafted fact says something the answers do not",
                 reason=FactDraftReason(problems=problems, unsupported=unsupported),
             )
         renderings = {"en": english, **({"he": hebrew} if hebrew else {})}
-        return PreparedGapFact(
+        return PreparedGapTurn(
             question=question,
             answer=answer,
+            follow_up=None,
+            answers=evidence,
             payload={
                 "meaning": meaning,
                 "renderings": renderings,
@@ -445,6 +592,7 @@ class GapQuestionService:
             )
             ids = [question.id for question in questions]
             answers = self.store.answers(tx, application_id, actor.user_id, ids)
+            turns = self.store.turns(tx, application_id, actor.user_id, ids)
             drafts = self.store.draft_operations(tx, application_id, actor.user_id, ids)
             knowledge = load_knowledge(self._knowledge, actor, tx) if answers else None
         facts: dict[str, Fact] = knowledge.facts.facts if knowledge is not None else {}
@@ -462,6 +610,7 @@ class GapQuestionService:
                 state = "drafting"
             else:
                 state = "open"
+            interview = turns.get(question.id, [])
             views.append(
                 GapQuestionView(
                     id=question.id,
@@ -471,6 +620,13 @@ class GapQuestionService:
                     importance=question.importance,
                     coverage=question.coverage,
                     question=question.question,
+                    current_question=_current_question(question, interview),
+                    experience=interview[0].experience if interview else None,  # type: ignore[arg-type]
+                    turns=[
+                        GapInterviewTurnView(question=item["question"], answer=item["answer"])
+                        for item in _interview(question, interview, "")
+                    ],
+                    answers_left=max(GAP_INTERVIEW_MAX_ANSWERS - len(interview), 0),
                     state=state,
                     answer=outcome.answer if outcome is not None else None,
                     fact=(
@@ -515,6 +671,6 @@ class GapQuestionService:
 __all__ = [
     "GapQuestionActivation",
     "GapQuestionService",
-    "PreparedGapFact",
+    "PreparedGapTurn",
     "PreparedGapQuestions",
 ]

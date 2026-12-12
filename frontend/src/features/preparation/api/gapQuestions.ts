@@ -6,6 +6,7 @@ import type { ConfirmAndUseFactRequest, EditPendingFactRequest } from "@/api/con
 import { invalidateDocumentViews } from "@/api/documents";
 import { confirmAndUseFact, confirmFact, editPendingFact, invalidateFactViews } from "@/api/facts";
 import {
+  type GapAnswerTurn,
   answerGapQuestion,
   askGapQuestions,
   gapQuestionsQueryKey,
@@ -61,10 +62,11 @@ export const useAskGapQuestions = (applicationId: string, analysisId: string | n
 export const useAnswerGapQuestion = (applicationId: string, questionId: string, lastDraftId: string | null) => {
   const follow = useFollowQueued(applicationId);
   return useMutation({
-    /* One key per attempt: an answer resent after a refused draft is a new command, and
-       the refused draft's id is what separates it from the one before. */
-    mutationFn: (answer: string) =>
-      answerGapQuestion(applicationId, questionId, answer, `gap-answer:${questionId}:${lastDraftId ?? "first"}`),
+    /* One key per turn: each turn of the interview, and an answer resent after a refused
+       draft, follows a different newest Operation, whose id separates it from the one
+       before. */
+    mutationFn: (turn: GapAnswerTurn) =>
+      answerGapQuestion(applicationId, questionId, turn, `gap-answer:${questionId}:${lastDraftId ?? "first"}`),
     onSuccess: follow,
   });
 };
