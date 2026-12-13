@@ -25,10 +25,16 @@ const Brand = () => (
    heading is the one assistive tech reads, and saying it twice helps no one. */
 const PhoneTitle = () => {
   const { pathname } = useLocation();
+  const title = areaTitle(pathname) ?? "סביבת קורות החיים";
 
+  /* Keyed by the title, so a new area's name fades in rather than being swapped. */
   return (
-    <p aria-hidden="true" className="min-h-6 truncate text-body font-bold tracking-tight text-cv-text lg:hidden">
-      {areaTitle(pathname) ?? "סביבת קורות החיים"}
+    <p
+      aria-hidden="true"
+      className="cv-title-in min-h-6 truncate text-body font-bold tracking-tight text-cv-text lg:hidden"
+      key={title}
+    >
+      {title}
     </p>
   );
 };

@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 import type { ApplicationListItem, ApplicationListResponse } from "../src/api/contracts";
 import { HASH, cvDocument, detail, documentCheck } from "../src/test/records";
-import { expect, json, test } from "./fixtures";
+import { expect, json, settleAnimations, test } from "./fixtures";
 
 /* Axe scans of the screens whose own specs are Vitest-only: the board, the Resume
    resolver, the draft editor, the Ready screen, Settings, and Not Found. New Application,
@@ -13,6 +13,7 @@ import { expect, json, test } from "./fixtures";
 const scan = async (page: Page, exclude: string[] = []) => {
   const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
   for (const selector of exclude) builder.exclude(selector);
+  await settleAnimations(page);
   const results = await builder.analyze();
   expect(results.violations).toEqual([]);
 };

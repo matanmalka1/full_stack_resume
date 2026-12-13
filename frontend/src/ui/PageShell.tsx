@@ -68,7 +68,7 @@ export const PageShell = ({
     <section
       aria-labelledby="route-heading"
       className={cx(
-        "page-frame",
+        "page-frame cv-page-enter",
         measure === "form" ? "[--page-measure:55rem]" : undefined,
         measure === "wizard" ? "[--page-measure:51.25rem]" : undefined,
       )}

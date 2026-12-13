@@ -23,7 +23,8 @@ const areas = () => [
 /* Below the large breakpoint each link is one cell of the floating glass bar: the icon
    over a short label, sharing the bar's width equally, the active one in a glass capsule
    of its own (`cv-glass-pill`). From the breakpoint it is a row of the sidebar, icon then
-   label, with the indicator on its inline-start edge. */
+   label, with the indicator on its inline-start edge. On a phone the icon of the tab
+   that becomes current gives one small spring (`cv-tab-icon`). */
 const linkClasses = (isActive: boolean): string =>
   cx(
     "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-pill text-caption transition-[color,background-color,box-shadow,scale] duration-200",
@@ -66,7 +67,7 @@ export const AppNavigation = () => {
             key={key}
             to={to}
           >
-            <span className={cx("flex h-6 shrink-0 items-center justify-center lg:size-auto")}>
+            <span className="cv-tab-icon flex h-6 shrink-0 items-center justify-center lg:size-auto">
               <Icon aria-hidden="true" className="size-5 lg:size-4.5" />
             </span>
             <span className="max-w-full truncate lg:hidden">{short}</span>

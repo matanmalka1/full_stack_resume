@@ -20,6 +20,7 @@ import { documentPdfHref, documentPreviewSrc } from "@/api/documents";
 import { DeleteApplicationDialog } from "@/features/application-detail";
 import { routePaths } from "@/navigation/routePaths";
 import { buttonClasses } from "@/ui/Button";
+import { cx } from "@/ui/cx";
 import { DocumentFrame } from "@/ui/DocumentFrame";
 import { EmptyState } from "@/ui/EmptyState";
 import { SearchInput } from "@/ui/Input";
@@ -170,7 +171,13 @@ export const ResumesPage = () => {
      document is what this screen is for. */
   const selected = ready.find((item) => item.id === requestedId) ?? (isPhone ? undefined : ready[0]);
 
+  /* Which way the reader last moved on a phone, list to record or back, so the screen
+     that arrives slides in from that side. Unset until they move: the first screen only
+     takes the page's own entrance. */
+  const [movement, setMovement] = useState<"forward" | "back" | null>(null);
+
   const select = (applicationId: string | null) => {
+    setMovement(applicationId === null ? "back" : "forward");
     const next = new URLSearchParams(searchParams);
     if (applicationId === null) next.delete("application");
     else next.set("application", applicationId);
@@ -215,7 +222,13 @@ export const ResumesPage = () => {
     );
 
   const listColumn = (
-    <div className={isPhone ? "flex w-full flex-col gap-4" : "flex w-80 shrink-0 flex-col gap-4 self-start"}>
+    <div
+      className={
+        isPhone
+          ? cx("flex w-full flex-col gap-4", movement === "back" && "cv-push-back")
+          : "flex w-80 shrink-0 flex-col gap-4 self-start"
+      }
+    >
       <label className="sr-only" htmlFor="resume-search">
         חיפוש קורות חיים
       </label>
@@ -261,7 +274,14 @@ export const ResumesPage = () => {
 
   const detail =
     selected?.document_hash == null ? null : (
-      <section aria-label={resumeLabel(selected)} className="flex min-w-0 flex-1 flex-col gap-4">
+      <section
+        aria-label={resumeLabel(selected)}
+        className={cx(
+          "flex min-w-0 flex-1 flex-col gap-4",
+          isPhone ? movement === "forward" && "cv-push-forward" : "cv-settle-in",
+        )}
+        key={selected.id}
+      >
         {isPhone ? (
           <div className="-mx-2 -mt-1 flex items-center justify-between">
             <button className={buttonClasses("ghost", undefined, "compact")} onClick={() => select(null)} type="button">
