@@ -20,6 +20,9 @@ const question = (overrides: Partial<GapQuestion> = {}): GapQuestion => ({
   importance: "mandatory",
   coverage: "unsupported",
   question: "Have you sold cloud solutions?",
+  current_question: "Have you sold cloud solutions?",
+  turns: [],
+  answers_left: 4,
   state: "open",
   answer: null,
   fact: null,
@@ -109,7 +112,6 @@ describe("gapQuestionView", () => {
     expect(gapQuestionView(question({ state: "skipped" }))).toEqual({ kind: "skipped" });
     expect(gapQuestionView(question({ state: "answered", answer: "Yes", fact: fact() }))).toEqual({
       kind: "answered",
-      answer: "Yes",
       fact: fact(),
     });
   });

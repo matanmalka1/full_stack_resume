@@ -9,17 +9,34 @@ from sqlalchemy import insert, select
 
 from ...application.errors import StateConflict, UnknownRecord
 from ...application.operations import OperationType, PersistedOperation
-from ...application.ports.gap_questions import GapAnswerRecord, GapQuestionRecord
+from ...application.ports.gap_questions import (
+    GapAnswerRecord,
+    GapInterviewTurnRecord,
+    GapQuestionRecord,
+)
 from ...application.ports.transactions import ReadTransaction, WriteTransaction
 from ...util import new_id
 from .connection import SqlAlchemyTransactionManager
 from .operation_sql import _operation_record
 from .ownership import owned
-from .tables import applications, gap_answers, gap_questions, job_analyses, operations
+from .tables import (
+    applications,
+    gap_answers,
+    gap_interview_turns,
+    gap_questions,
+    job_analyses,
+    operations,
+)
 
 
 def _question(row: Any) -> GapQuestionRecord:
     return GapQuestionRecord(**{name: row[name] for name in GapQuestionRecord.__dataclass_fields__})
+
+
+def _turn(row: Any) -> GapInterviewTurnRecord:
+    return GapInterviewTurnRecord(
+        **{name: row[name] for name in GapInterviewTurnRecord.__dataclass_fields__}
+    )
 
 
 def _answer(row: Any) -> GapAnswerRecord:
@@ -122,6 +139,34 @@ class SqlAlchemyGapQuestionStore:
         )
         return {row["gap_question_id"]: _answer(row) for row in rows}
 
+    def turns(
+        self,
+        tx: ReadTransaction,
+        application_id: str,
+        user_id: str,
+        gap_question_ids: Sequence[str],
+    ) -> dict[str, list[GapInterviewTurnRecord]]:
+        if not gap_question_ids:
+            return {}
+        rows = (
+            self._transactions.connection_for(tx)
+            .execute(
+                select(gap_interview_turns)
+                .join(applications, applications.c.id == gap_interview_turns.c.application_id)
+                .where(
+                    gap_interview_turns.c.application_id == application_id,
+                    applications.c.user_id == user_id,
+                    gap_interview_turns.c.gap_question_id.in_(list(gap_question_ids)),
+                )
+                .order_by(gap_interview_turns.c.gap_question_id, gap_interview_turns.c.ordinal)
+            )
+            .mappings()
+        )
+        grouped: dict[str, list[GapInterviewTurnRecord]] = {}
+        for row in rows:
+            grouped.setdefault(row["gap_question_id"], []).append(_turn(row))
+        return grouped
+
     def draft_operations(
         self,
         tx: ReadTransaction,
@@ -170,6 +215,36 @@ class SqlAlchemyGapQuestionStore:
                     for record in records
                 ],
             )
+
+    def record_turn(
+        self,
+        tx: WriteTransaction,
+        application_id: str,
+        user_id: str,
+        record: GapInterviewTurnRecord,
+    ) -> None:
+        connection = self._transactions.connection_for(tx, access="write")
+        # The Application lock serializes two turns for one question.
+        self._require_owned(connection, application_id, user_id, lock=True)
+        recorded = connection.execute(
+            select(gap_interview_turns.c.ordinal).where(
+                gap_interview_turns.c.gap_question_id == record.gap_question_id
+            )
+        ).scalars()
+        if record.ordinal != len(list(recorded)) + 1:
+            raise StateConflict(
+                f"gap question {record.gap_question_id} is not at turn {record.ordinal}"
+            )
+        connection.execute(
+            insert(gap_interview_turns).values(
+                id=new_id(),
+                application_id=application_id,
+                **{
+                    name: getattr(record, name)
+                    for name in GapInterviewTurnRecord.__dataclass_fields__
+                },
+            )
+        )
 
     def record_answer(
         self,

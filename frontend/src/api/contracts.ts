@@ -110,4 +110,6 @@ export type EditPendingFactRequest = ApiSchemas["EditPendingFactRequest"];
    question with its outcome. */
 export type GapQuestionSet = ApiSchemas["GapQuestionSetResponse"];
 export type GapQuestion = ApiSchemas["GapQuestionResponse"];
+export type GapInterviewTurn = ApiSchemas["GapInterviewTurnResponse"];
+export type AnswerGapQuestionRequest = ApiSchemas["AnswerGapQuestionRequest"];
 export type FactDraftReason = ApiSchemas["FactDraftReason"];

@@ -19,7 +19,7 @@ export interface GapFactUseTarget {
   profile: ProfileName;
 }
 
-/* The fact drafted from one answer: its wording, and the reader's way on from it - use it
+/* The fact drafted from the interview's answers: its wording, and the reader's way on from it - use it
    in the document. A fact is saved ready to use, as every fact is; coverage moves only
    when the analysis runs again, and the copy says so. A fact written before facts were
    saved ready to use can still be corrected in place, and using it confirms it. */
@@ -41,9 +41,9 @@ export const GapFactPanel = ({
   if (fact.status === "deleted") return null;
 
   return (
-    /* A region of the question's card, set off by a hairline rather than a second card. */
-    <div className="flex flex-col gap-3 border-t border-cv-hairline pt-3">
-      <p className="text-support font-bold text-cv-text-muted">העובדה שנוסחה מהתשובה</p>
+    /* A region of the question's card: the card's own zone sets it off, not a second card. */
+    <div className="flex flex-col gap-3">
+      <p className="text-caption font-bold text-cv-text-muted">העובדה שנוסחה מהתשובות שלך</p>
       <p className="text-body leading-relaxed font-bold text-cv-text" dir="auto">
         {gapFactRendering(fact, language)}
       </p>

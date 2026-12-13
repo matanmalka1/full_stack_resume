@@ -1,11 +1,11 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { type ApiPath, apiRequest } from "./client";
-import type { GapQuestionSet, Operation } from "./contracts";
+import type { AnswerGapQuestionRequest, GapQuestionSet, Operation } from "./contracts";
 import { OPERATION_POLL_INTERVAL_MS, type QueuedOperation, queuedOperation } from "./operations";
 
 /* §13a: the questions asked about an Application's unmet requirements, and the commands
-   that answer or skip them. Every route is under the Application, so a question is only
+   that answer them in an interview or skip them. Every route is under the Application, so a question is only
    ever reached through the record that owns it. */
 
 const gapQuestionsPath = (applicationId: string): ApiPath =>
@@ -44,16 +44,20 @@ export const askGapQuestions = async (
     }),
   );
 
+/* One turn of the interview on a question: the next answer, the yes-or-partial that the
+   first answer follows, and whether to word the fact now instead of being asked more. */
+export type GapAnswerTurn = Pick<AnswerGapQuestionRequest, "answer" | "experience" | "finish">;
+
 export const answerGapQuestion = async (
   applicationId: string,
   questionId: string,
-  answer: string,
+  turn: GapAnswerTurn,
   idempotencyKey: string,
 ): Promise<QueuedOperation> =>
   queuedOperation(
     await apiRequest<Operation>(`${gapQuestionPath(applicationId, questionId)}/answer` as ApiPath, {
       method: "POST",
-      body: { answer },
+      body: turn,
       idempotencyKey,
     }),
   );

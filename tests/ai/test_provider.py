@@ -33,6 +33,7 @@ from cv_engine.application.ports import (
     AssessClaimSupportContext,
     DraftResumeContext,
     FactFromAnswerContext,
+    GapFollowUpContext,
     GapQuestionsContext,
     RegenerateClaimContext,
     RegenerateSectionContext,
@@ -45,6 +46,7 @@ from cv_engine.domain.contracts.providers import (
     ClaimSupportProposal,
     DraftProposal,
     FactDraftProposal,
+    GapFollowUpProposal,
     GapQuestionsProposal,
     ProposedClaim,
     ProposedGapQuestion,
@@ -99,9 +101,17 @@ FACT_FROM_ANSWER_CONTEXT = FactFromAnswerContext(
     language="en",
     track="sales",
     requirement="SaaS sales",
-    question="Have you sold SaaS?",
-    answer="I sold SaaS subscriptions.",
+    interview=[{"question": "Have you sold SaaS?", "answer": "I sold SaaS subscriptions."}],
     tag_vocabulary=["sales"],
+)
+GAP_FOLLOW_UP_CONTEXT = GapFollowUpContext(
+    language="en",
+    track="sales",
+    requirement="SaaS sales",
+    coverage="unsupported",
+    experience="yes",
+    interview=[{"question": "Have you sold SaaS?", "answer": "I sold SaaS subscriptions."}],
+    answers_left=3,
 )
 
 ANALYSIS = AnalysisProposal(
@@ -139,6 +149,7 @@ FACT_DRAFT = FactDraftProposal(
     tags=["sales"],
     resume_style="bullet",
 )
+GAP_FOLLOW_UP = GapFollowUpProposal(enough=False, question="To which customers?")
 WRITING_REVIEW_CONTEXT = WritingReviewContext(
     language="he",
     track="sales",
@@ -162,6 +173,7 @@ TASKS = [
     ("regenerate_claim", CLAIM_CONTEXT, CLAIM),
     ("propose_gap_questions", GAP_QUESTIONS_CONTEXT, GAP_QUESTIONS),
     ("draft_fact_from_answer", FACT_FROM_ANSWER_CONTEXT, FACT_DRAFT),
+    ("follow_up_gap_answer", GAP_FOLLOW_UP_CONTEXT, GAP_FOLLOW_UP),
     ("review_writing", WRITING_REVIEW_CONTEXT, WRITING_REVIEW),
 ]
 
