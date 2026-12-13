@@ -50,14 +50,19 @@ export const GapQuestionsSection = ({
       : null;
 
   return (
-    <section aria-labelledby="gap-questions-heading" className="flex flex-col gap-3.5">
+    <section aria-labelledby="gap-questions-heading" className="flex flex-col gap-3.5 max-lg:gap-2.5">
       <div className="flex flex-col gap-1">
-        <h2 className="text-heading-card font-extrabold text-cv-text" id="gap-questions-heading">
+        <h2 className="text-heading-card font-extrabold text-cv-text max-lg:text-label" id="gap-questions-heading">
           השלמת פערים בעובדות
         </h2>
-        <p className="text-label leading-relaxed text-cv-text-muted">
-          שאלה אחת לכל דרישה שלא כוסתה. מכל תשובה תנוסח עובדה מתוך מה שכתבת בלבד, והכיסוי של הדרישות יתעדכן אחרי הרצת
-          הניתוח מחדש.
+        {/* A phone keeps the one thing the reader must know before answering; the rest is
+            said again by the notice each answer leaves. */}
+        <p className="text-label leading-relaxed text-cv-text-muted max-lg:text-support">
+          <span className="max-lg:hidden">
+            שאלה אחת לכל דרישה שלא כוסתה. מכל תשובה תנוסח עובדה מתוך מה שכתבת בלבד, והכיסוי של הדרישות יתעדכן אחרי הרצת
+            הניתוח מחדש.
+          </span>
+          <span className="lg:hidden">כל תשובה הופכת לעובדה, והכיסוי מתעדכן בניתוח הבא.</span>
         </p>
       </div>
 
@@ -69,7 +74,11 @@ export const GapQuestionsSection = ({
         onRetry={() => void query.refetch()}
       >
         {set === undefined ? null : set.questions.length === 0 ? (
-          <div className={cardClasses("flex flex-col items-start gap-3 p-4 max-lg:p-3.5")}>
+          <div
+            className={cardClasses(
+              "flex flex-col items-start gap-3 p-4 max-lg:border-0 max-lg:bg-transparent max-lg:p-0 max-lg:shadow-none",
+            )}
+          >
             <Button
               className="max-lg:w-full"
               disabled={!gapQuestionsAskable(detail) || asking}

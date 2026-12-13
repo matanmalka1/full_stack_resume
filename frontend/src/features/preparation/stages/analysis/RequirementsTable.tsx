@@ -1,9 +1,7 @@
-import { Check, ChevronDown, CircleAlert, CircleHelp, Contrast, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { Check, CircleAlert, CircleHelp, Contrast, type LucideIcon } from "lucide-react";
 
 import type { Requirement, RequirementCoverage, RequirementImportance, ShortfallSeverity } from "@/api/analyses";
 import { FilterChip } from "@/ui/FilterChip";
-import { cardClasses } from "@/ui/surface";
 import { cx } from "@/ui/cx";
 import { RequirementFactAction } from "../../components/RequirementFactAction";
 import { coverageLabels } from "../../model/analysisLabels";
@@ -43,7 +41,7 @@ const coverageIcons: Record<RequirementCoverage, LucideIcon> = {
   unknown: CircleHelp,
 };
 
-const CoverageBadge = ({ coverage, icon = false }: { coverage: RequirementCoverage; icon?: boolean }) => {
+export const CoverageBadge = ({ coverage, icon = false }: { coverage: RequirementCoverage; icon?: boolean }) => {
   const Icon = coverageIcons[coverage];
   return (
     <span
@@ -68,7 +66,7 @@ const gapText = (requirement: Requirement): string =>
 /* What the cited facts amount to. A fact cited on an uncovered requirement did not
    establish it, so it is described as checked against the requirement rather than as
    evidence for it. Null when nothing is cited. */
-const evidenceText = (requirement: Requirement): string | null => {
+export const evidenceText = (requirement: Requirement): string | null => {
   const count = requirement.supportingFactIds.length;
   if (count === 0) return null;
   if (requirement.coverage === "matched") {
@@ -89,70 +87,26 @@ export const limitText = (requirement: Requirement, gapReason: string | undefine
 
 /* A requirement no fact supports offers to record one, in the row that names it: the
    ordinary fact form, writing a pending fact (§17). The Profile picks its default file. */
-const factActionFor = (requirement: Requirement, profile: string | null) =>
+export const factActionFor = (requirement: Requirement, profile: string | null) =>
   requirement.supportingFactIds.length === 0 ? (
     <RequirementFactAction profile={profile} requirement={requirement} />
   ) : null;
 
-const PhoneRow = ({
-  gapReason,
-  profile,
-  requirement,
-}: {
-  gapReason: string | undefined;
-  profile: string | null;
-  requirement: Requirement;
-}) => {
-  const [open, setOpen] = useState(false);
-  const evidence = evidenceText(requirement);
-  const limit = limitText(requirement, gapReason);
-  const material = requirement.coverage !== "matched" && requirement.shortfallSeverity === "material";
-
-  return (
-    <li className="flex flex-col gap-2 p-3.5 not-first:border-t not-first:border-cv-canvas">
-      <div className="flex items-start justify-between gap-2.5">
-        <bdi className="min-w-0 text-body leading-snug font-bold text-cv-text">{requirement.text}</bdi>
-        <CoverageBadge coverage={requirement.coverage} icon />
-      </div>
-      <p className="text-support text-cv-text-muted">
-        <span className={cx(material && "font-bold text-cv-text")}>{gapText(requirement)}</span>
-        {evidence === null ? null : ` · ${evidence}`}
-      </p>
-      {limit === null ? null : (
-        <details className="text-support" onToggle={(event) => setOpen(event.currentTarget.open)}>
-          <summary className="flex min-h-8 w-fit cursor-pointer list-none items-center gap-1 font-bold text-cv-text [&::-webkit-details-marker]:hidden">
-            מה מגביל את הכיסוי
-            <ChevronDown aria-hidden="true" className={cx("size-icon-sm transition-transform", open && "rotate-180")} />
-          </summary>
-          <p className="mt-1 leading-relaxed text-cv-text-muted">
-            <bdi>{limit}</bdi>
-          </p>
-        </details>
-      )}
-      {factActionFor(requirement, profile)}
-    </li>
-  );
-};
-
 /* The requirements the analysis read from the posting, one importance at a time - the
    group the reader picks from the chips above - and how far the facts cover each.
 
-   A phone lists them as rows, the explanation of a shortfall folded under each; a wide
-   screen draws one table and leaves the explanations to the column beside it. The group
-   is the caller's, so that column explains the same rows the table shows. */
+   A wide screen's table: the explanations are left to the column beside it, and the
+   group is the caller's, so that column explains the same rows the table shows. A phone
+   lists the requirements by what they ask of the reader instead (PhoneRequirements). */
 export const RequirementsTable = ({
   active,
-  gapReasons,
   groups,
   onChoose,
-  phone,
   profile,
 }: {
   active: RequirementGroup;
-  gapReasons: ReadonlyMap<string, string>;
   groups: readonly RequirementGroup[];
   onChoose: (importance: RequirementImportance) => void;
-  phone: boolean;
   profile: string | null;
 }) => {
   // oxlint-disable-next-line unicorn/no-array-sort
@@ -163,10 +117,7 @@ export const RequirementsTable = ({
   return (
     <div className="flex min-w-0 flex-col gap-3.5">
       {groups.length < 2 ? null : (
-        <fieldset
-          aria-label="סינון הדרישות"
-          className="flex min-w-0 gap-2 max-lg:-mx-4 max-lg:overflow-x-auto max-lg:px-4 max-lg:py-0.5 lg:flex-wrap"
-        >
+        <fieldset aria-label="סינון הדרישות" className="flex min-w-0 flex-wrap gap-2">
           {groups.map((group) => (
             <FilterChip key={group.importance} onClick={() => onChoose(group.importance)} pressed={group === active}>
               {importanceLabels[group.importance]}
@@ -175,61 +126,48 @@ export const RequirementsTable = ({
         </fieldset>
       )}
 
-      {phone ? (
-        <ul aria-label={importanceLabels[active.importance]} className={cardClasses("overflow-hidden")}>
-          {rows.map((requirement) => (
-            <PhoneRow
-              gapReason={gapReasons.get(requirement.requirementId)}
-              key={requirement.requirementId}
-              profile={profile}
-              requirement={requirement}
-            />
-          ))}
-        </ul>
-      ) : (
-        <div className="overflow-x-auto rounded-surface border border-cv-hairline bg-cv-surface">
-          <table className="w-full min-w-140 border-collapse text-label">
-            <caption className="sr-only">{importanceLabels[active.importance]}</caption>
-            <thead>
-              <tr className="bg-cv-canvas text-start text-caption text-cv-text-muted">
-                <th className="px-4.5 py-3 text-start font-bold" scope="col">
-                  דרישה
-                </th>
-                <th className="px-4.5 py-3 text-start font-bold" scope="col">
-                  כיסוי
-                </th>
-                <th className="px-4.5 py-3 text-start font-bold" scope="col">
-                  פער
-                </th>
-                <th className="px-4.5 py-3 text-start font-bold" scope="col">
-                  ראיות תומכות
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((requirement) => {
-                const material = requirement.coverage !== "matched" && requirement.shortfallSeverity === "material";
-                return (
-                  <tr className="border-t border-cv-canvas" key={requirement.requirementId}>
-                    <th className="px-4.5 py-3.5 text-start font-bold text-cv-text" scope="row">
-                      <bdi>{requirement.text}</bdi>
-                    </th>
-                    <td className="px-4.5 py-3.5">
-                      <CoverageBadge coverage={requirement.coverage} />
-                    </td>
-                    <td className={cx("px-4.5 py-3.5", material ? "font-bold text-cv-text" : "text-cv-text-muted")}>
-                      {gapText(requirement)}
-                    </td>
-                    <td className="px-4.5 py-3.5 text-cv-text-muted">
-                      {evidenceText(requirement) ?? factActionFor(requirement, profile)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className="overflow-x-auto rounded-surface border border-cv-hairline bg-cv-surface">
+        <table className="w-full min-w-140 border-collapse text-label">
+          <caption className="sr-only">{importanceLabels[active.importance]}</caption>
+          <thead>
+            <tr className="bg-cv-canvas text-start text-caption text-cv-text-muted">
+              <th className="px-4.5 py-3 text-start font-bold" scope="col">
+                דרישה
+              </th>
+              <th className="px-4.5 py-3 text-start font-bold" scope="col">
+                כיסוי
+              </th>
+              <th className="px-4.5 py-3 text-start font-bold" scope="col">
+                פער
+              </th>
+              <th className="px-4.5 py-3 text-start font-bold" scope="col">
+                ראיות תומכות
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((requirement) => {
+              const material = requirement.coverage !== "matched" && requirement.shortfallSeverity === "material";
+              return (
+                <tr className="border-t border-cv-canvas" key={requirement.requirementId}>
+                  <th className="px-4.5 py-3.5 text-start font-bold text-cv-text" scope="row">
+                    <bdi>{requirement.text}</bdi>
+                  </th>
+                  <td className="px-4.5 py-3.5">
+                    <CoverageBadge coverage={requirement.coverage} />
+                  </td>
+                  <td className={cx("px-4.5 py-3.5", material ? "font-bold text-cv-text" : "text-cv-text-muted")}>
+                    {gapText(requirement)}
+                  </td>
+                  <td className="px-4.5 py-3.5 text-cv-text-muted">
+                    {evidenceText(requirement) ?? factActionFor(requirement, profile)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };
