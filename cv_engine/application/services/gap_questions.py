@@ -1,4 +1,4 @@
-"""Gap questions: interview the user on unmet requirements, word each as a pending fact.
+"""Gap questions: interview the user on unmet requirements, word each as a fact.
 
 product-spec §9.1 and §17, state-and-use-cases.md §13a. Two Operations and two
 synchronous commands:
@@ -12,9 +12,8 @@ synchronous commands:
   was said, the user asks for the fact, or the interview reaches its last answer,
   `draft_fact_from_answer` words one fact from the answers alone. The engine refuses
   wording with a number or a named term the answers lack, then activation creates
-  the fact as `pending` and records the answers beside it, in one transaction.
-  Nothing becomes canonical here: the user edits (`edit_pending_fact`) and confirms
-  it like any other pending fact.
+  the fact, usable at once like every new fact, and records the answers beside it, in
+  one transaction. A correction is a new fact that replaces it.
 - `skip_gap_question` records that the user declined to answer.
 - `read` is the newest question set of the newest analysis, with each outcome.
 

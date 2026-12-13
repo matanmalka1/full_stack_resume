@@ -118,7 +118,7 @@ export const LiveRunScreen = ({
           </p>
           <OperationPhaseSteps
             activeNote={activeNote}
-            layout={isPhone ? "stacked" : "columns"}
+            layout={isPhone ? "row" : "columns"}
             pending={record === undefined}
             phase={record?.phase ?? "queued"}
           />
@@ -182,7 +182,7 @@ export const FailedRunScreen = ({
 }) => {
   const isPhone = useIsPhone();
   const { error, retry } = useOperationCommands(record, onQueued);
-  const applicationPath = routePaths.application(record.application_id);
+  const applicationPath = routePaths.home(record.application_id);
   const canRetry = !summary.missingProvider && record.available_actions.includes("retry");
 
   const settingsLink = summary.missingProvider ? (
@@ -195,7 +195,7 @@ export const FailedRunScreen = ({
   ) : null;
   const backLink = (
     <Link className={buttonClasses("secondary", "max-lg:flex-1")} to={applicationPath}>
-      חזרה למועמדות
+      חזרה לקורות החיים
     </Link>
   );
   const retryButton = canRetry ? (

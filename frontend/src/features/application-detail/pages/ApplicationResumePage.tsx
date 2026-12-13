@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
 import { ApiProblem } from "@/api/client";
 import { Button } from "@/ui/Button";
+import { Callout } from "@/ui/Callout";
 import { applicationDetailQueryOptions } from "@/api/applications";
 import { useRequiredParam } from "@/navigation/useRequiredParam";
 import { preparationResumeDestinationFromDetail } from "@/features/preparation";
+import { routePaths } from "@/navigation/routePaths";
 import { LiveRegion } from "@/ui/LiveRegion";
 import { PageShell } from "@/ui/PageShell";
 import { QueryState } from "@/ui/QueryState";
@@ -41,15 +43,40 @@ const resumeLoading = (
   </div>
 );
 
-/* Resolve a duplicate match through the current Application projection before entering
-   the wizard. Duplicate evidence has no workflow fields of its own, and must not acquire
-   them merely so one link can guess where current work lives. */
+/* An Application's own address. There is no screen for the record: it is resolved
+   through the current projection and the reader lands on the step its CV is waiting on -
+   the analysis, the editor or the ready document. The record's commands are in every
+   step's ⋮ menu.
+
+   A deleted Application stays reachable by ID (product-spec.md invariant #20) so its
+   history is never orphaned, but it opens no step: it says it was deleted, and offers the
+   way back to the library. */
 export const ApplicationResumePage = () => {
   const applicationId = useRequiredParam("applicationId");
+  const location = useLocation();
   const query = useQuery(applicationDetailQueryOptions(applicationId));
 
-  if (query.data !== undefined && !query.isFetching && query.error === null) {
+  /* The intake screen hands a new Application over in route state, with the analysis it
+     queued: that wait is the analysis step's to report, so the news goes on there. */
+  const routeState = location.state as { createdApplication?: unknown } | null;
+  if (routeState?.createdApplication !== undefined) {
+    return <Navigate replace state={location.state} to={routePaths.analysis(applicationId)} />;
+  }
+
+  const deleted = query.data?.application.deleted_at != null;
+  if (query.data !== undefined && !query.isFetching && query.error === null && !deleted) {
     return <Navigate replace to={preparationResumeDestinationFromDetail(applicationId, query.data)} />;
+  }
+
+  if (deleted && query.data !== undefined) {
+    return (
+      <PageShell measure="wizard" title={query.data.application.target_role}>
+        <Callout role="alert" title="המועמדות הזו נמחקה" tone="warning">
+          המועמדות הוסרה מרשימת קורות החיים ואין לבצע עליה פעולות נוספות. נוסח המשרה, הניתוח ומסמך קורות החיים נשארים
+          בדיוק כפי שהם.
+        </Callout>
+      </PageShell>
+    );
   }
 
   return (

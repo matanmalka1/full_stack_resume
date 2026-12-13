@@ -3,7 +3,7 @@
 An analysis names the requirements the user's facts do not answer. A gap question
 opens a short interview about one of them: the user says whether they have such
 experience, answers in their own words, and the AI asks follow-up questions until it
-can word one pending fact from the answers (product-spec §9.1, §17). The rules here
+can word one fact from the answers (product-spec §9.1, §17). The rules here
 are pure:
 
 - which requirements are asked about: `unsupported` or `partial`, mandatory first,

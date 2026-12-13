@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,7 @@ from ..api.app import API_VERSION
 from ..application.actor import Actor
 from ..application.ai_configuration import AIProviderName
 from ..application.commands import RegenerateClaimCommand, RegenerateSectionCommand
+from ..application.errors import InfrastructureFailure, KnowledgeRejected
 from ..application.operation_runner import OperationRunner
 from ..application.operations import OperationType
 from ..application.ports import (
@@ -95,6 +97,8 @@ from ..util import new_id
 from .config import API_MAX_BODY_BYTES_DEFAULT, RuntimeConfig, resolve_config
 from .execution import OperationWorker
 from .paths import AppPaths
+
+logger = logging.getLogger(__name__)
 
 
 def _config_for(root: Path) -> RuntimeConfig:
@@ -212,9 +216,10 @@ def build_services(
     knowledge_queries = KnowledgeQueryService(
         transactions=transactions, store=knowledge_lifecycle_store, knowledge=resolved_knowledge
     )
+    maintenance_inspection = SqlAlchemyMaintenanceInspection(transactions)
     maintenance_service = MaintenanceService(
         transactions=transactions,
-        inspection=SqlAlchemyMaintenanceInspection(transactions),
+        inspection=maintenance_inspection,
         knowledge=knowledge_queries,
     )
     documents = SqlAlchemyDocumentStore(transactions)
@@ -359,12 +364,30 @@ def build_services(
             owner = operation_execution.operation(tx, operation_id).owner_user_id
         return operation_lifecycle.cancel(Actor(user_id=owner), operation_id)
 
+    def worker_maintenance() -> None:
+        """The worker's periodic upkeep, run at startup and on an interval.
+
+        Besides the rate-limit cleanup it confirms facts left `pending` from before new
+        facts were confirmed on creation - per user, as that user, and a no-op once
+        none are left."""
+        account_service.cleanup_rate_limits()
+        with transactions.read() as tx:
+            user_ids = maintenance_inspection.user_ids(tx)
+        for user_id in user_ids:
+            try:
+                confirmed = knowledge_service.confirm_pending_facts(Actor(user_id=user_id))
+            except (KnowledgeRejected, InfrastructureFailure):
+                logger.exception("confirming pending facts failed user_id=%s", user_id)
+                continue
+            if confirmed:
+                logger.info("confirmed pending facts user_id=%s count=%s", user_id, confirmed)
+
     worker = OperationWorker(
         runner,
         request_cancellation=cancel_for_its_owner,
         exclusive=lambda: worker_exclusivity(engine),
         concurrency=int(resolved_config.get("worker_concurrency")),
-        maintenance=account_service.cleanup_rate_limits,
+        maintenance=worker_maintenance,
     )
     settings_service = SettingsService(
         transactions,

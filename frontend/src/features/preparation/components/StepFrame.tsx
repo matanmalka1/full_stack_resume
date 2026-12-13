@@ -10,6 +10,7 @@ import { Skeleton } from "@/ui/Skeleton";
 import { cx } from "@/ui/cx";
 import type { WorkflowStage } from "../model/workflowStages";
 import { useWorkflowSteps } from "./PreparationWorkflowSteps";
+import { ApplicationRecordMenu } from "./ApplicationRecordMenu";
 import { WorkflowStepsRail } from "./WorkflowStepsRail";
 
 interface StepFrameProps {
@@ -121,8 +122,9 @@ export const StepFrame = ({
         {/* The template can change at any step, so every step's header carries it: the
             phone's at the row's end beside whose CV it is, a wide screen's before the
             step's commands. */}
-        <div className="order-2 flex shrink-0 items-center lg:order-3">
+        <div className="order-2 flex shrink-0 items-center gap-2 max-lg:-me-2 max-lg:gap-0 lg:order-3">
           <TemplateSwitcher applicationId={applicationId} detail={detail} />
+          <ApplicationRecordMenu detail={detail} />
         </div>
 
         {actions === undefined || isPhone ? null : (

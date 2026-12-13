@@ -7,7 +7,7 @@ import { watchedApplicationDetailQueryOptions } from "@/api/applications";
 import { decisionExportQueryOptions, documentPdfHref, documentPreviewSrc, documentQueryOptions } from "@/api/documents";
 import { routePaths } from "@/navigation/routePaths";
 import { useRequiredParam } from "@/navigation/useRequiredParam";
-import { PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
+import { ApplicationRecordMenu, PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
 import { TemplateSwitcher } from "@/features/templates";
 import { buttonClasses } from "@/ui/Button";
 import { Callout } from "@/ui/Callout";
@@ -148,27 +148,48 @@ export const ReadyPage = () => {
     ? "קורות החיים יחזרו להיות מוכנים לאחר בדיקה, אישור ויצירת הקבצים מחדש בעורך."
     : "הורידו את הקובץ ומסרו אותו למגייס.";
 
+  const heading = detail !== undefined && !ready ? "קורות החיים אינם מוכנים כרגע" : "קורות החיים מוכנים";
+
   return (
     <section
       aria-labelledby="route-heading"
       className="page-frame max-lg:flex max-lg:min-h-[calc(100dvh-2.5rem)] max-lg:flex-col"
     >
-      {/* Where the screen sits: on a phone the top bar's way back to the Application with
-          who the CV is for beside it, on a wide screen the trail from the board. */}
-      <header className="-mx-2 -mt-1.5 mb-1 flex items-center gap-1 lg:hidden">
+      {/* Where the screen sits: on a phone the heading's own row - the way back to the
+          Application, the heading with who the CV is for under it, and the template - on a
+          wide screen the trail from the board. */}
+      <header className="-mx-2 -mt-1.5 mb-3 flex items-center gap-1 lg:hidden">
         <Link
-          aria-label="חזרה לפרטי המועמדות"
-          className="flex size-11 shrink-0 items-center justify-center rounded-control text-cv-text"
-          to={routePaths.application(applicationId)}
+          aria-label="חזרה לקורות החיים"
+          className="-ms-1 flex size-11 shrink-0 items-center justify-center rounded-control text-cv-text"
+          to={routePaths.home(applicationId)}
         >
           <ChevronRight aria-hidden="true" className="size-icon-lg" />
         </Link>
-        {detail === undefined ? null : (
-          <p className="min-w-0 flex-1 truncate text-caption text-cv-text-muted" dir="auto">
-            {`${detail.application.target_role} · ${detail.application.company}`}
-          </p>
-        )}
-        {isPhone ? <span className="ms-auto">{templateSwitcher}</span> : null}
+        <div className="min-w-0 flex-1">
+          {isPhone ? (
+            <h1
+              className="truncate text-heading-sm leading-6 font-extrabold tracking-tight text-cv-text"
+              data-route-heading
+              dir="auto"
+              id="route-heading"
+              tabIndex={-1}
+            >
+              {heading}
+            </h1>
+          ) : null}
+          {detail === undefined ? null : (
+            <p className="truncate text-caption text-cv-text-muted" dir="auto">
+              {`${detail.application.target_role} · ${detail.application.company}`}
+            </p>
+          )}
+        </div>
+        {isPhone ? (
+          <span className="flex shrink-0 items-center">
+            {templateSwitcher}
+            <ApplicationRecordMenu detail={detail} />
+          </span>
+        ) : null}
       </header>
       <nav aria-label="מיקום" className="mb-5.5 text-support text-cv-text-muted max-lg:hidden">
         <ol className="flex flex-wrap items-center gap-1.5">
@@ -182,9 +203,7 @@ export const ReadyPage = () => {
             {role === undefined ? (
               <Skeleton className="inline-block w-32 align-middle" />
             ) : (
-              <Link className="underline hover:text-cv-text" dir="auto" to={routePaths.application(applicationId)}>
-                {role}
-              </Link>
+              <span dir="auto">{role}</span>
             )}
           </li>
           <li aria-hidden="true">/</li>
@@ -199,6 +218,7 @@ export const ReadyPage = () => {
           <WorkflowStageRail applicationId={applicationId} detail={detail} stage="ready" />
         </div>
         {isPhone ? null : templateSwitcher}
+        {isPhone ? null : <ApplicationRecordMenu detail={detail} />}
       </div>
 
       <div className="flex items-start gap-8">
@@ -212,9 +232,15 @@ export const ReadyPage = () => {
                 מוכן
               </p>
             ) : null}
-            <PageHeading description={detail === undefined ? undefined : statement} id="route-heading">
-              {detail !== undefined && !ready ? "קורות החיים אינם מוכנים כרגע" : "קורות החיים מוכנים"}
-            </PageHeading>
+            {isPhone ? (
+              detail === undefined ? null : (
+                <p className="text-label text-cv-text-muted">{statement}</p>
+              )
+            ) : (
+              <PageHeading description={detail === undefined ? undefined : statement} id="route-heading">
+                {heading}
+              </PageHeading>
+            )}
           </div>
 
           <QueryState loading={detail === undefined} loadingState={readyLoading} />

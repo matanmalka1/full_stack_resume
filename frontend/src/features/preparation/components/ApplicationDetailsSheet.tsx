@@ -1,28 +1,29 @@
-import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 
 import type { PreparationState } from "@/api/contracts";
-import { actionLabel, preparationStateLabels } from "@/features/preparation";
-import { buttonClasses } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { InitialTile } from "@/ui/InitialTile";
-import { fitText } from "./ApplicationFacts";
+import { formatDateTime } from "@/utils/formatDateTime";
+import { fitLevelLabel } from "../model/analysisLabels";
+import { preparationStateLabels } from "../model/preparationLabels";
 
-/* What the sheet reads off the hub's projection. */
+/* The fit the analysis found, in words; an application not analysed yet says so rather
+   than showing an empty value. */
+const fitText = (fitLevel: string | null | undefined): string =>
+  fitLevel == null ? "טרם נותחה" : fitLevelLabel(fitLevel);
+
+/* What the sheet reads off the Application's projection. */
 interface ApplicationDetailsSummary {
   company: string;
+  created_at: string;
   fit_level?: string | null;
   notes: string;
   preparation_state: PreparationState;
-  recommended_action?: string | null;
   target_role: string;
 }
 
 interface ApplicationDetailsSheetProps {
   application: ApplicationDetailsSummary | null;
-  /* The one way onward: the hub continues the CV work. */
-  continueTo: { label: string; to: string } | null;
   onClose: () => void;
 }
 
@@ -40,25 +41,14 @@ const Block = ({ label, children }: { label: string; children: ReactNode }) => (
   </section>
 );
 
-/* One Application at a glance: who, its states as tiles, the one thing to do next, the
-   reader's notes, and the way onward. It is a summary - every fact here is a fact the
-   record's own screens show and change - so it carries one command, not the record's
-   menu. The next thing to do is the step the preparation recommends. */
-export const ApplicationDetailsSheet = ({ application, continueTo, onClose }: ApplicationDetailsSheetProps) => {
+/* One Application at a glance: who, its states as tiles, when it was saved and the
+   reader's notes. Opened from the record's menu on the step the reader is on, so it
+   carries no command of its own: closing it returns to that step. */
+export const ApplicationDetailsSheet = ({ application, onClose }: ApplicationDetailsSheetProps) => {
   if (application === null) return null;
-
-  const nextStep = application.recommended_action == null ? null : actionLabel(application.recommended_action);
 
   return (
     <Dialog
-      footer={
-        continueTo === null ? undefined : (
-          <Link className={buttonClasses("primary", "w-full", "large")} onClick={onClose} to={continueTo.to}>
-            {continueTo.label}
-            <ChevronLeft aria-hidden="true" className="size-icon-md" />
-          </Link>
-        )
-      }
       headingId="application-details-heading"
       onClose={onClose}
       open
@@ -83,19 +73,8 @@ export const ApplicationDetailsSheet = ({ application, continueTo, onClose }: Ap
         <dl className="m-0 grid grid-cols-2 gap-2.5">
           <Fact label="הכנת קו״ח">{preparationStateLabels[application.preparation_state]}</Fact>
           <Fact label="ציון התאמה">{fitText(application.fit_level)}</Fact>
+          <Fact label="נקלטה">{formatDateTime(application.created_at, "date")}</Fact>
         </dl>
-
-        {/* Said rather than left out when nothing is recommended: the reader
-            then knows the record is waiting on them, not missing a block. */}
-        <Block label="פעולה מומלצת הבאה">
-          {nextStep === null ? (
-            <p className="text-body text-cv-text-muted">אין פעולה מומלצת כעת</p>
-          ) : (
-            <p className="text-heading-card font-bold text-cv-text" dir="auto">
-              {nextStep}
-            </p>
-          )}
-        </Block>
 
         {application.notes.trim() === "" ? null : (
           <Block label="הערות">

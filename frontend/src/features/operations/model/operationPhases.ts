@@ -8,6 +8,9 @@ import type { OperationPhase } from "@/api/contracts";
    generated union, so a new backend phase fails the build until it is placed. */
 export const operationPhaseSteps = ["נשלחה לביצוע", "בתור", "ביצוע", "הסתיימה"] as const;
 
+/* The same steps in one word each, for a phone's stepper. */
+export const operationPhaseShortSteps: Record<number, string> = ["נשלחה", "בתור", "ביצוע", "הסתיימה"];
+
 /* The step a run is on before its record exists. */
 export const PENDING_STEP = 0;
 

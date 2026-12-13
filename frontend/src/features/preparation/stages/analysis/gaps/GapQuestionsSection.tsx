@@ -17,8 +17,8 @@ import { GapQuestionCard } from "./GapQuestionCard";
 
 /* §9.1 gap questions on the analysis step: a short interview per requirement the
    analysis found unmet, answered in the reader's own words or skipped. The answers
-   become a pending fact, never a canonical one, and the analysis does not read it until it runs
-   again - so the step says both before the reader starts.
+   become a fact, usable at once, but the analysis does not read it until it runs again -
+   so the step says so before the reader starts.
 
    Rendered only while the projection offers the action: the questions are about the
    newest analysis, and an analysis with nothing unmet has nothing to ask. It stands under
@@ -56,7 +56,8 @@ export const GapQuestionsSection = ({
           השלמת פערים בעובדות
         </h2>
         <p className="text-label leading-relaxed text-cv-text-muted">
-          כמה שאלות קצרות על כל דרישה שלא כוסתה. מהתשובות שלך תנוסח עובדה, והיא תיחשב רק אחרי שתאושר.
+          כמה שאלות קצרות על כל דרישה שלא כוסתה. מהתשובות שלך תנוסח עובדה מתוך מה שכתבת בלבד, והכיסוי של הדרישות יתעדכן
+          אחרי הרצת הניתוח מחדש.
         </p>
       </div>
 

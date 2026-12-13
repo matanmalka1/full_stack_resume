@@ -68,9 +68,7 @@ test("analysis, AI draft, approval and real PDF compose through the browser", as
     job_posting: { job_text: jobText, job_text_hash: jobTextHash },
   });
 
-  // The draft is created on the verification step the analysis leads on to.
-  await page.getByRole("link", { name: "המשך לטיוטה" }).click();
-  await expect(page).toHaveURL(new RegExp(`/applications/${id}/verification$`));
+  // The draft is created from the analysis step itself.
   const draftedResponse = postResponse(page, `${documentPath}/draft`);
   await page.getByRole("button", { name: "יצירת טיוטה", exact: true }).click();
   const drafted = await draftedResponse;

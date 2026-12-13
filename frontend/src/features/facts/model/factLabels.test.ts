@@ -49,7 +49,7 @@ describe("how a fact is named on screen", () => {
 describe("the fact vocabulary", () => {
   it("translates the statuses and sources the contract declares", () => {
     expect(factStatusLabel("pending")).toBe("ממתינה לאישור");
-    expect(factStatusLabel("canonical")).toBe("מקור אמת");
+    expect(factStatusLabel("canonical")).toBe("פעילה");
     expect(factSourceLabel("development.json")).toBe("ניסיון בפיתוח");
   });
 

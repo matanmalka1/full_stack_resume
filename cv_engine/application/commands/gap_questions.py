@@ -1,4 +1,4 @@
-"""Gap questions: asking about unmet requirements and turning answers into pending facts.
+"""Gap questions: asking about unmet requirements and turning answers into facts.
 
 Commands name their sources (state-and-use-cases.md §1): a question set is asked
 about one named analysis, and an answer is given to one named question.
@@ -32,7 +32,7 @@ class DraftGapFactCommand(BoundaryDTO):
     """`draft_gap_fact`: one turn of the interview on one question.
 
     `answer` is the user's next answer, in their words. The Operation either asks one
-    follow-up question or drafts a pending fact from every answer so far. `finish`
+    follow-up question or drafts a fact from every answer so far. `finish`
     asks for the fact now; with it `answer` may be empty when an earlier turn has one.
     `experience` is what the user said before the first answer, required there and
     ignored after. `turn` is the ordinal this answer takes, set at submission from the

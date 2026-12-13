@@ -89,8 +89,8 @@ export const FactAttachmentControl = ({ fact, targets }: FactAttachmentControlPr
         </Field>
       </div>
       {crossTrack ? (
-        <Callout title="מקור העובדה שייך למסלול קריירה אחר" tone="warning">
-          <p>מקור העובדה: {factSourceLabel(fact.source)}.</p>
+        <Callout title="העובדה שייכת למסלול קריירה אחר" tone="warning">
+          <p>תחום העובדה: {factSourceLabel(fact.source)}.</p>
           <Checkbox
             checked={crossTrackAccepted}
             className="mt-2"

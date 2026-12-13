@@ -83,7 +83,9 @@ export const DraftWritingReviewPanel = ({
                 <span className="truncate text-caption text-cv-text-muted" dir="auto" title={finding.text}>
                   {finding.text}
                 </span>
-                <span className="text-support leading-6 text-cv-text">{finding.note}</span>
+                <span className="text-support leading-6 text-cv-text" dir="auto">
+                  {finding.note}
+                </span>
               </button>
             </li>
           ))}
