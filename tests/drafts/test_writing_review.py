@@ -161,6 +161,8 @@ def test_review_writing_records_findings_for_exactly_the_document_it_read(
     sent = fake_openai.calls_for("review_writing")[0].payload
     assert {line["claim_id"] for line in sent["lines"]} >= {bullet.claim_id}
     assert all(line["style"] in {"paragraph", "bullet", "item"} for line in sent["lines"])
+    # Notes are for the reader, whose interface is Hebrew, whatever the document's language.
+    assert sent["note_language"] == "he"
 
     # The document is untouched, and its view carries the review of exactly it.
     after = _document(ai_api_worker, application_id)
