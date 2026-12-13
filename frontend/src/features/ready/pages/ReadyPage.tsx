@@ -7,7 +7,7 @@ import { watchedApplicationDetailQueryOptions } from "@/api/applications";
 import { decisionExportQueryOptions, documentPdfHref, documentPreviewSrc, documentQueryOptions } from "@/api/documents";
 import { routePaths } from "@/navigation/routePaths";
 import { useRequiredParam } from "@/navigation/useRequiredParam";
-import { PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
+import { ApplicationRecordMenu, PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
 import { TemplateSwitcher } from "@/features/templates";
 import { buttonClasses } from "@/ui/Button";
 import { Callout } from "@/ui/Callout";
@@ -160,9 +160,9 @@ export const ReadyPage = () => {
           wide screen the trail from the board. */}
       <header className="-mx-2 -mt-1.5 mb-3 flex items-center gap-1 lg:hidden">
         <Link
-          aria-label="חזרה לפרטי המועמדות"
+          aria-label="חזרה לקורות החיים"
           className="-ms-1 flex size-11 shrink-0 items-center justify-center rounded-control text-cv-text"
-          to={routePaths.application(applicationId)}
+          to={routePaths.home(applicationId)}
         >
           <ChevronRight aria-hidden="true" className="size-icon-lg" />
         </Link>
@@ -184,7 +184,12 @@ export const ReadyPage = () => {
             </p>
           )}
         </div>
-        {isPhone ? <span className="shrink-0">{templateSwitcher}</span> : null}
+        {isPhone ? (
+          <span className="flex shrink-0 items-center">
+            {templateSwitcher}
+            <ApplicationRecordMenu detail={detail} />
+          </span>
+        ) : null}
       </header>
       <nav aria-label="מיקום" className="mb-5.5 text-support text-cv-text-muted max-lg:hidden">
         <ol className="flex flex-wrap items-center gap-1.5">
@@ -198,9 +203,7 @@ export const ReadyPage = () => {
             {role === undefined ? (
               <Skeleton className="inline-block w-32 align-middle" />
             ) : (
-              <Link className="underline hover:text-cv-text" dir="auto" to={routePaths.application(applicationId)}>
-                {role}
-              </Link>
+              <span dir="auto">{role}</span>
             )}
           </li>
           <li aria-hidden="true">/</li>
@@ -215,6 +218,7 @@ export const ReadyPage = () => {
           <WorkflowStageRail applicationId={applicationId} detail={detail} stage="ready" />
         </div>
         {isPhone ? null : templateSwitcher}
+        {isPhone ? null : <ApplicationRecordMenu detail={detail} />}
       </div>
 
       <div className="flex items-start gap-8">

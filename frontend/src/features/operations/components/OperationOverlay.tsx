@@ -336,7 +336,7 @@ export const OperationOverlay = ({
       ) : (
         <LiveRunScreen
           activeNote={activeNote}
-          closeTo={routePaths.application(operation?.application_id ?? applicationIdFromLocation(location.pathname))}
+          closeTo={routePaths.home(operation?.application_id ?? applicationIdFromLocation(location.pathname))}
           eyebrow={eyebrow}
           heading={heading}
           note={

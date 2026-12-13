@@ -7,14 +7,7 @@ import type {
   FactAttachment,
   FactMutation,
 } from "@/api/contracts";
-import {
-  attachFact,
-  captureClaimFact,
-  createPendingFact,
-  deleteFact,
-  confirmFact,
-  invalidateFactViews,
-} from "@/api/facts";
+import { attachFact, captureClaimFact, createPendingFact, deleteFact, invalidateFactViews } from "@/api/facts";
 
 /* Every write below moves the permanent knowledge store (`invalidateFactViews`). */
 const useFactCacheRefresh = () => {
@@ -46,24 +39,7 @@ export const useCaptureClaimFact = (): UseMutationResult<FactMutation, Error, Ca
   });
 };
 
-export const useConfirmFact = (
-  factId: string,
-  onSettled?: () => void,
-): UseMutationResult<FactMutation, Error, void> => {
-  const refresh = useFactCacheRefresh();
-
-  return useMutation({
-    mutationFn: () => confirmFact(factId, { confirm: true, reason: "explicit Web confirmation" }),
-    onSuccess: () => {
-      refresh(factId);
-      onSettled?.();
-    },
-  });
-};
-
-/* One-way: nothing settles it back. Kept as its own hook rather than folded into
-   `useConfirmFact` because deletion is terminal and needs its own confirmation
-   step in the UI, not another value on the same toggle. */
+/* One-way: nothing settles it back, so the UI asks before it runs. */
 export const useDeleteFact = (factId: string, onSettled?: () => void): UseMutationResult<FactMutation, Error, void> => {
   const refresh = useFactCacheRefresh();
 

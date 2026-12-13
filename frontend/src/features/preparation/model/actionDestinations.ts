@@ -21,9 +21,9 @@ const destinations: Record<string, (applicationId: string) => string> = {
      they are about. */
   ask_gap_questions: routePaths.analysis,
   /* Creating the draft, and re-pinning the document to a newer analysis before it, are the
-     verification step's commands. */
-  build_from_analysis: routePaths.verification,
-  create_draft: routePaths.verification,
+     analysis step's commands: its way on to the draft. */
+  build_from_analysis: routePaths.analysis,
+  create_draft: routePaths.analysis,
   /* The Draft Editor is where the patch is issued, so the commands it carries all lead
      to it. The regeneration commands and the fact resolution are controls on that screen
      rather than screens of their own: they act on the claim the user is looking at, and a
@@ -119,10 +119,10 @@ export const preparationResumeDestinationFromDetail = (applicationId: string, de
    screen can answer, so it says which one it is rather than each caller re-deriving it. */
 export type PreparationScreen = "preparation" | "draft" | "ready";
 
-/* "preparation" is the verification step: the one preparation screen that reports alerts. */
+/* "preparation" is the analysis step: the one preparation screen that reports alerts. */
 export const screenPath = (screen: PreparationScreen, applicationId: string): string =>
   screen === "draft"
     ? routePaths.draft(applicationId)
     : screen === "ready"
       ? routePaths.ready(applicationId)
-      : routePaths.verification(applicationId);
+      : routePaths.analysis(applicationId);

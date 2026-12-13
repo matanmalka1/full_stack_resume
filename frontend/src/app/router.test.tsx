@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { NewApplicationPage } from "@/features/application-intake/pages/NewApplicationPage";
 import { AnalysisPage } from "@/features/preparation/pages/AnalysisPage";
-import { ApplicationPage } from "@/features/application-detail/pages/ApplicationPage";
 import { ApplicationResumePage } from "@/features/application-detail/pages/ApplicationResumePage";
 import { DraftEditorPage } from "@/features/drafts/pages/DraftEditorPage";
 import { ResumesPage } from "@/features/resumes/pages/ResumesPage";
@@ -58,7 +57,8 @@ describe("the route table", () => {
      the two components that locate the reader by comparing against `pathname` disagreed
      depending on which one had been used to arrive. */
   it("answers only the canonical Application addresses", async () => {
-    expect(await elementType("applications/:applicationId")).toBe(ApplicationPage);
+    /* An Application has no screen of its own: its address resolves to the step it waits on. */
+    expect(await elementType("applications/:applicationId")).toBe(ApplicationResumePage);
     expect(await elementType("applications/:applicationId/analysis")).toBe(AnalysisPage);
     expect(await elementType("applications/:applicationId/resume")).toBe(ApplicationResumePage);
     expect(route("applications/:applicationId/preparation")).toBeUndefined();

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { ApplicationDetail } from "@/api/contracts";
+import { ApplicationRecordMenu } from "@/features/preparation";
 import { routePaths } from "@/navigation/routePaths";
 import { Skeleton } from "@/ui/Skeleton";
 
@@ -15,7 +16,7 @@ interface DraftHeaderProps {
 }
 
 /* The editor's top, as the design draws it at both widths: the way back to the
-   Application, the document as the title with who it is for under it, and the commands at
+   CV library, the document as the title with who it is for under it, and the commands at
    the row's far end.
 
    It is the route's heading itself, not a compact header above a hidden one: the title
@@ -26,9 +27,9 @@ interface DraftHeaderProps {
 export const DraftHeader = ({ actions, applicationId, detail }: DraftHeaderProps) => (
   <header className="flex flex-wrap items-center gap-3.5 max-lg:-mx-2 max-lg:-mt-1.5 max-lg:flex-nowrap max-lg:gap-1">
     <Link
-      aria-label="חזרה לפרטי המועמדות"
+      aria-label="חזרה לקורות החיים"
       className="flex size-10 shrink-0 items-center justify-center rounded-control-sm border border-cv-border bg-cv-surface text-cv-text transition-colors hover:bg-cv-surface-muted max-lg:size-11 max-lg:rounded-control max-lg:border-0 max-lg:bg-transparent"
-      to={routePaths.application(applicationId)}
+      to={routePaths.home(applicationId)}
     >
       <ChevronRight aria-hidden="true" className="size-icon-lg" />
     </Link>
@@ -49,6 +50,9 @@ export const DraftHeader = ({ actions, applicationId, detail }: DraftHeaderProps
         </p>
       )}
     </div>
-    {actions === undefined ? null : <div className="flex shrink-0 items-center gap-2.5">{actions}</div>}
+    <div className="flex shrink-0 items-center gap-2.5 max-lg:gap-0">
+      {actions}
+      <ApplicationRecordMenu detail={detail} />
+    </div>
   </header>
 );

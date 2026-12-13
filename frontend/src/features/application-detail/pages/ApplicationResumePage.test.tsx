@@ -35,7 +35,6 @@ const renderResume = (
           <Route element={<h1>מועמדות</h1>} path="/applications/:applicationId" />
           <Route element={<h1>ניתוח</h1>} path="/applications/:applicationId/analysis" />
           <Route element={<h1>הגדרות התאמה</h1>} path="/applications/:applicationId/analysis/matching" />
-          <Route element={<h1>אימות</h1>} path="/applications/:applicationId/verification" />
           <Route element={<h1>טיוטה</h1>} path="/applications/:applicationId/draft" />
           <Route element={<h1>מוכן</h1>} path="/applications/:applicationId/ready" />
         </Routes>
@@ -46,6 +45,31 @@ const renderResume = (
 };
 
 describe("ApplicationResumePage", () => {
+  it("says a deleted Application was deleted rather than opening a step", async () => {
+    const projection = detail();
+    renderResume({ ...projection, application: { ...projection.application, deleted_at: "2026-08-25T00:00:00Z" } });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("המועמדות הזו נמחקה");
+    expect(screen.queryByRole("heading", { name: "ניתוח" })).toBeNull();
+  });
+
+  it("hands a just-created Application to its analysis step without waiting for a read", async () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[{ pathname: "/applications/app-1", state: { createdApplication: {} } }]}>
+          <Routes>
+            <Route element={<ApplicationResumePage />} path="/applications/:applicationId" />
+            <Route element={<h1>ניתוח</h1>} path="/applications/:applicationId/analysis" />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "ניתוח" })).toBeInTheDocument();
+  });
+
   it("opens the draft screen selected by the current server projection", async () => {
     renderResume(detail({ preparation_state: "draft_in_progress", recommended_action: "approve" }));
 
@@ -131,7 +155,7 @@ describe("ApplicationResumePage", () => {
 
   it.each([
     ["analyze_job", "ניתוח"],
-    ["create_draft", "אימות"],
+    ["create_draft", "ניתוח"],
     ["regenerate_section", "טיוטה"],
     ["regenerate_claim", "טיוטה"],
     ["render_document", "טיוטה"],

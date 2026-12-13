@@ -80,7 +80,7 @@ describe("GapQuestionsSection", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(isPost)).toBe(true));
     const [, sent] = fetchMock.mock.calls.find(isPost)!;
     expect(JSON.parse(String(sent?.body))).toEqual({ job_analysis_id: "analysis-1" });
-    expect(screen.getByText(/תיחשב רק אחרי שתאושר/)).toBeInTheDocument();
+    expect(screen.getByText(/יתעדכן אחרי הרצת/)).toBeInTheDocument();
   });
 
   it("shows every question state", async () => {
@@ -97,7 +97,7 @@ describe("GapQuestionsSection", () => {
             renderings: { en: "Sold cloud deals to enterprise buyers" },
             resume_style: "bullet",
             source: "situational_skills.json",
-            status: "pending",
+            status: "canonical",
             tags: ["sales"],
           },
         }),
@@ -130,10 +130,10 @@ describe("GapQuestionsSection", () => {
     const answered = await card("answered");
     expect(answered.getByText("I sold cloud deals")).toBeInTheDocument();
     expect(answered.getByText("Sold cloud deals to enterprise buyers")).toBeInTheDocument();
-    expect(answered.getByText("ממתינה לאישור")).toBeInTheDocument();
-    expect(answered.getByRole("button", { name: "עריכה" })).toBeInTheDocument();
-    expect(answered.getByRole("button", { name: "אישור העובדה" })).toBeDisabled();
-    expect(answered.getByText(/יש לאשר אותה ולהריץ את הניתוח מחדש/)).toBeInTheDocument();
+    // The fact is saved ready to use: no status to read, no confirmation to give.
+    expect(answered.getByText(/העובדה נשמרה/)).toBeInTheDocument();
+    expect(answered.queryByText("ממתינה לאישור")).toBeNull();
+    expect(answered.queryByRole("button", { name: "עריכה" })).toBeNull();
 
     expect((await card("skipped")).getByText("דילגת על השאלה הזו.")).toBeInTheDocument();
 

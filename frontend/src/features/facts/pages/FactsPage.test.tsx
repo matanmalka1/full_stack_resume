@@ -126,27 +126,13 @@ describe("FactsPage", () => {
     expect(within(table).queryByRole("link", { name: "בניית שירותי Backend" })).not.toBeInTheDocument();
   });
 
-  it("leads from the pending banner to the one fact that waits", async () => {
-    stubFacts([fact(), sales]);
+  it("offers no promotion: a fact is in use from the moment it is saved", async () => {
+    stubFacts([fact(), { ...sales, status: "canonical" }]);
 
     renderRoute("/facts", "/facts", <FactsPage />);
-    expect(await screen.findByRole("link", { name: /עובדה אחת ממתינה לאישורך/ })).toHaveAttribute(
-      "href",
-      "/facts?fact=fact.sales",
-    );
-  });
-
-  it("narrows the pool to the facts that wait when several do", async () => {
-    stubFacts([fact(), sales, fact({ fact_id: "fact.other", renderings: { en: "Other" }, status: "pending" })]);
-
-    renderRoute("/facts", "/facts", <FactsPage />);
-    const banner = await screen.findByRole("button", { name: /2 עובדות ממתינות לאישורך/ });
-    const table = screen.getByRole("region", { name: "רשימת העובדות" });
-    fireEvent.click(banner);
-    expect(banner).toHaveAttribute("aria-pressed", "true");
-    expect(within(table).queryByRole("link", { name: "בניית שירותי Backend" })).not.toBeInTheDocument();
-    fireEvent.click(banner);
-    expect(within(table).getByRole("link", { name: "בניית שירותי Backend" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "רשימת העובדות" })).toBeInTheDocument();
+    expect(screen.queryByText(/ממתינ/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/מקור אמת/)).not.toBeInTheDocument();
   });
 
   it("opens a fact as its own page and marks the exact history event from a deep link", async () => {
@@ -224,44 +210,13 @@ describe("FactsPage", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "יצירת תיקון לעובדה" }));
-    fireEvent.click(screen.getByRole("button", { name: "יצירת עובדת תיקון ממתינה" }));
+    fireEvent.click(screen.getByRole("button", { name: "יצירת עובדת תיקון" }));
     await waitFor(() => expect(requests.some((request) => request.url === "/api/v1/facts")).toBe(true));
     const correction = requests.find((request) => request.url === "/api/v1/facts");
     expect(correction?.body).toMatchObject({
       replaces: "fact.backend",
       reason: "canonical correction created from the candidate facts page",
     });
-  });
-
-  it("asks before promoting a pending fact to the source of truth", async () => {
-    const item = fact({ status: "pending" });
-    const requests: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((input: string | URL | Request, init?: RequestInit) => {
-        const url = String(input);
-        if (init?.method === "POST") {
-          requests.push(url);
-          const next = fact({ status: "canonical" });
-          return Promise.resolve(
-            json({ fact: next, event_id: "event-next", facts_version: "facts-2", lifecycle_version: "lifecycle-2" }),
-          );
-        }
-        if (url === "/api/v1/facts")
-          return Promise.resolve(json({ items: [{ fact: item, recorded_status: "pending" }] }));
-        if (url.endsWith("/fact.backend")) return Promise.resolve(json({ fact: item, events: [event(item)] }));
-        if (url.includes("/attachment-targets")) return Promise.resolve(json(targets()));
-        return Promise.resolve(json({}, 404));
-      }),
-    );
-
-    renderRoute("/facts?fact=fact.backend", "/facts", <FactsPage />);
-    expect(await screen.findByText("שיוך לפרופיל יתאפשר לאחר הקידום למקור אמת")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "קידום למקור אמת" }));
-    expect(requests).toEqual([]);
-    const question = screen.getByRole("dialog", { name: "לקדם את העובדה למקור אמת?" });
-    fireEvent.click(within(question).getByRole("button", { name: "קידום למקור אמת" }));
-    await waitFor(() => expect(requests).toContain("/api/v1/facts/fact.backend/confirm"));
   });
 
   it("deletes a fact from its menu only after a second question, then returns to the pool", async () => {
