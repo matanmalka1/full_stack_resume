@@ -119,7 +119,8 @@ describe("DraftClaimRow", () => {
       />,
     );
 
-    expect(screen.getByText("עונה על Python ועוד 1")).toBeInTheDocument();
+    // The requirement is its own element, so a phone can cut it alone; the words read as one.
+    expect(screen.getByText("Python").parentElement).toHaveTextContent("עונה על Python ועוד 1");
   });
 
   it("offers no wording review for a pending headline", () => {

@@ -196,9 +196,15 @@ export const AnalysisPage = () => {
     classification === null || detail?.application.deleted_at != null ? undefined : (
       <>
         {matchingOffered ? (
-          <Link className={buttonClasses("secondary", "shrink-0 max-lg:px-4")} to={routePaths.matching(applicationId)}>
+          /* On a phone the settings are a square beside the draft command: the bar's width
+             belongs to the step's one next act. */
+          <Link
+            aria-label={isPhone ? "הגדרות ההתאמה" : undefined}
+            className={buttonClasses("secondary", "shrink-0 max-lg:aspect-square max-lg:px-0")}
+            to={routePaths.matching(applicationId)}
+          >
             <SlidersHorizontal aria-hidden="true" className="size-icon-md shrink-0" />
-            הגדרות ההתאמה
+            {isPhone ? null : "הגדרות ההתאמה"}
           </Link>
         ) : null}
         {detail === undefined ? null : (

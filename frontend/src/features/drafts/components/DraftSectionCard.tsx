@@ -74,10 +74,12 @@ export const DraftSectionCard = ({
 
   return (
     <section aria-labelledby={headingId} className={cardClasses("overflow-hidden")} hidden={hidden}>
-      <header className="flex items-start justify-between gap-2 px-5 py-4 max-lg:px-3.5 max-lg:pt-3.5 max-lg:pb-2.5">
+      {/* On a phone the open tab right above already names the part, so the heading is
+          kept for assistive tech and the row holds the count and the commands. */}
+      <header className="flex items-start justify-between gap-2 px-5 py-4 max-lg:items-center max-lg:px-3.5 max-lg:py-2">
         <div className="min-w-0">
           <h2
-            className="truncate text-heading-card font-extrabold text-cv-text max-lg:text-body"
+            className="truncate text-heading-card font-extrabold text-cv-text max-lg:sr-only"
             dir="auto"
             id={headingId}
           >

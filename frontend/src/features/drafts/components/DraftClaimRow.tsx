@@ -225,6 +225,14 @@ export const DraftClaimRow = ({
     claim.style === "headline" || claim.style === "contact"
       ? claimTypeLabels.headline
       : claimTypeLabels[claim.claim_type];
+  /* A line taken as written from the pool or the profile is what almost every row is, so
+     on a phone saying so on each one was noise: there it waits, with the row's commands,
+     for the row to be tapped. An origin that says something - reworded, combined, nothing
+     behind it - stays in view. */
+  const quietSource =
+    claim.style === "headline" || claim.style === "contact" || claim.claim_type === "canonical"
+      ? "max-lg:sr-only max-lg:group-focus-within/row:not-sr-only"
+      : undefined;
 
   const editingReviewedClaim = claim.claim_type === "reviewed";
   /* A line linked to facts can be checked as written. The headline and the contacts are
@@ -313,7 +321,10 @@ export const DraftClaimRow = ({
               <button
                 aria-controls={sourceId}
                 aria-expanded={sourceOpen}
-                className="inline-flex items-center gap-1 rounded-item font-medium transition-colors hover:text-cv-text"
+                className={cx(
+                  "inline-flex items-center gap-1 rounded-item font-medium transition-colors hover:text-cv-text",
+                  quietSource,
+                )}
                 onClick={() => setSourceOpen(!sourceOpen)}
                 type="button"
               >
@@ -322,17 +333,21 @@ export const DraftClaimRow = ({
                 <DisclosureChevron className="size-icon-sm" open={sourceOpen} />
               </button>
             ) : (
-              <span className="inline-flex items-center gap-1">
+              <span className={cx("inline-flex items-center gap-1", quietSource)}>
                 {pending ? null : <BookOpen aria-hidden="true" className="size-icon-sm" />}
                 {sourceLabel}
               </span>
             )}
             {answers.length === 0 ? null : (
               <>
-                <span aria-hidden="true">·</span>
-                <span dir="auto">
-                  עונה על {answers[0]}
-                  {answers.length > 1 ? ` ועוד ${answers.length - 1}` : ""}
+                <span aria-hidden="true" className={quietSource}>
+                  ·
+                </span>
+                {/* On a phone one line: the requirement alone is cut, at its own end,
+                    so the words around it stay whole whatever its direction. */}
+                <span className="flex min-w-0 gap-1 max-lg:max-w-full">
+                  <span className="shrink-0">עונה על</span> <bdi className="min-w-0 max-lg:truncate">{answers[0]}</bdi>{" "}
+                  {answers.length > 1 ? <span className="shrink-0">ועוד {answers.length - 1}</span> : null}
                 </span>
               </>
             )}
