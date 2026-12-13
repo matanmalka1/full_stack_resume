@@ -1,4 +1,4 @@
-import { test as base, expect, type Route } from "@playwright/test";
+import { test as base, expect, type Page, type Route } from "@playwright/test";
 
 import { settings } from "../src/test/records";
 
@@ -97,5 +97,21 @@ export const test = base.extend<{ api: Api }>({
     { auto: true },
   ],
 });
+
+/* Waits for every animation that ends - a page's entrance, a list's rows filling in, a
+   dialog settling - to finish. Axe reads colours as they are painted, so a row still
+   fading in is measured at part of its opacity and reported as low contrast. Endless
+   animations (a skeleton's sweep, a spinner) are what the screen looks like at rest and
+   are left running. */
+export const settleAnimations = async (page: Page): Promise<void> => {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
+};
 
 export { expect };

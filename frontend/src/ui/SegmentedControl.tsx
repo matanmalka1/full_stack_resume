@@ -56,7 +56,7 @@ export const SegmentedControl = <TValue extends string>({
           return (
             <label
               className={cx(
-                "inline-flex min-h-9.5 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-control-sm px-3 text-support transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cv-focus has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60",
+                "inline-flex min-h-9.5 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-control-sm px-3 text-support transition-[color,background-color,box-shadow] duration-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cv-focus has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60",
                 active
                   ? "bg-cv-surface font-bold text-cv-text shadow-segment"
                   : "font-medium text-cv-text-muted hover:text-cv-text",

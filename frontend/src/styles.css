@@ -820,6 +820,194 @@ dialog::backdrop {
   }
 }
 
+/* Motion for arriving somewhere. A route's page rises a few pixels into place as it
+   fades in, so a navigation reads as the next screen arriving rather than the old one
+   being repainted. On a phone the rise is a little longer and a list's rows follow the
+   page one after another, the way an iPhone fills a table. A list that only changes
+   (a search, a page of results) animates only the rows that are new, since React keeps
+   the rest mounted. Every one of these is collapsed by `prefers-reduced-motion` below,
+   delays included, so a reader who asked for less motion never waits on a hidden row. */
+@keyframes cv-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--cv-enter-rise, 6px));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.cv-page-enter {
+  animation: cv-page-enter 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes cv-row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Only the first rows are staggered: past the eighth a reader is scrolling, not
+   watching the list fill, and a long tail would hold the page's end back. */
+.cv-stagger > * {
+  animation: cv-row-enter 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(min(var(--cv-stagger-index, 8), 8) * 35ms + 60ms);
+}
+.cv-stagger > :nth-child(1) {
+  --cv-stagger-index: 0;
+}
+.cv-stagger > :nth-child(2) {
+  --cv-stagger-index: 1;
+}
+.cv-stagger > :nth-child(3) {
+  --cv-stagger-index: 2;
+}
+.cv-stagger > :nth-child(4) {
+  --cv-stagger-index: 3;
+}
+.cv-stagger > :nth-child(5) {
+  --cv-stagger-index: 4;
+}
+.cv-stagger > :nth-child(6) {
+  --cv-stagger-index: 5;
+}
+.cv-stagger > :nth-child(7) {
+  --cv-stagger-index: 6;
+}
+
+/* A record opened from a list on a phone slides in from the reading direction's end -
+   the left, under RTL - as an iPhone pushes a screen; going back slides the list in from
+   the other side. From the large breakpoint list and record stand side by side, so a
+   change there only fades. */
+@keyframes cv-push-forward {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cv-push-back {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.cv-push-forward,
+.cv-push-back {
+  animation: cv-settle-in 200ms ease-out both;
+}
+
+/* The phone's top-bar title, and the icon of the tab the reader just chose. The title
+   cross-fades as the area changes; the icon gives one small spring, so the tap is
+   answered where the thumb is. */
+@keyframes cv-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cv-tab-pop {
+  0% {
+    transform: scale(0.82);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 63.999rem) {
+  .cv-page-enter {
+    --cv-enter-rise: 12px;
+    animation-duration: 300ms;
+  }
+
+  .cv-push-forward {
+    animation: cv-push-forward 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .cv-push-back {
+    animation: cv-push-back 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .cv-title-in {
+    animation: cv-title-in 220ms ease-out both;
+  }
+
+  [aria-current] > .cv-tab-icon {
+    animation: cv-tab-pop 360ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+
+  /* A sheet leaves the way it came: it drops back down past the bottom edge instead of
+     fading in place. The base `dialog` transition carries `display` and `overlay` as
+     discrete properties, so the closed dialog stays painted for the slide. */
+  dialog.cv-sheet:not([open]) {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+}
+
+/* A disclosure opens by growing to its content instead of jumping to it, where the
+   browser can animate to an intrinsic height (`interpolate-size`). Elsewhere it opens at
+   once, as before. */
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    opacity: 0;
+    transition:
+      block-size 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.2s ease,
+      content-visibility 0.24s allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-page-enter,
+  .cv-stagger > *,
+  .cv-push-forward,
+  .cv-push-back,
+  .cv-title-in,
+  .cv-tab-icon {
+    animation: none !important;
+  }
+
+  dialog.cv-sheet:not([open]) {
+    transform: none;
+  }
+}
+
 /* The phone's tab bar as a floating sheet of glass, after the iPhone's: a capsule held
    off the screen's edges that blurs and brightens the page scrolling under it, with a
    bright rim on its top edge and a soft shadow beneath. The active destination sits in a

@@ -20,7 +20,7 @@ export const ListCard = ({
 }) => (
   <ul
     aria-label={label}
-    className={cardClasses(cx("m-0 list-none divide-y divide-cv-hairline overflow-hidden p-0", className))}
+    className={cardClasses(cx("cv-stagger m-0 list-none divide-y divide-cv-hairline overflow-hidden p-0", className))}
   >
     {children}
   </ul>
@@ -56,7 +56,13 @@ export const ListRow = ({ className, icon: Icon, label, onClick, to, trailing }:
       )}
     </>
   );
-  const interactive = cx(rowClasses, "transition-colors hover:bg-cv-surface-muted", className);
+  /* On a phone a tapped row darkens while the finger is down, as an iPhone's table row
+     does: the press is answered before the next screen arrives. */
+  const interactive = cx(
+    rowClasses,
+    "transition-colors hover:bg-cv-surface-muted max-lg:active:bg-cv-surface-muted max-lg:active:duration-0",
+    className,
+  );
 
   return (
     <li>

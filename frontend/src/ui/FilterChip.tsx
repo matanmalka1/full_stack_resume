@@ -11,7 +11,7 @@ type FilterChipCount = "plain" | "badge";
    accent; a chip that asks for attention keeps a stronger edge at rest. */
 const filterChipClasses = (pressed: boolean, emphasis = false, className?: ClassValue): string =>
   cx(
-    "inline-flex h-9.5 shrink-0 items-center gap-1.5 rounded-pill border text-label whitespace-nowrap transition-colors max-lg:h-8",
+    "inline-flex h-9.5 shrink-0 items-center gap-1.5 rounded-pill border text-label whitespace-nowrap transition-[color,background-color,border-color,scale] max-lg:h-8 max-lg:active:scale-95 motion-reduce:active:scale-100",
     pressed
       ? "border-cv-accent bg-cv-accent px-4 font-bold text-cv-on-accent max-lg:px-3.5"
       : cx(

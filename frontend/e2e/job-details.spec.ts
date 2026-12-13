@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, json, test } from "./fixtures";
+import { expect, json, settleAnimations, test } from "./fixtures";
 
 const detail = {
   preparation_state: "needs_analysis",
@@ -38,6 +38,7 @@ test.describe("an Application's record menu", () => {
     await expect(page).toHaveURL(/\/applications\/app-1\/analysis$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
+    await settleAnimations(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
 
     expect(results.violations).toEqual([]);
@@ -53,6 +54,7 @@ test.describe("an Application's record menu", () => {
     await expect(dialog).toHaveCSS("opacity", "1");
     await expect(dialog.getByRole("textbox", { name: "טקסט המשרה" })).toHaveValue("Senior Backend Engineer");
 
+    await settleAnimations(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(results.violations).toEqual([]);
   });

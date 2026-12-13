@@ -13,9 +13,12 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "quiet" | "destr
    Sizes follow the design: "default" is the 46px command a form or dialog ends on,
    "large" the 52px one a sheet or an empty state leads with, "compact" the 40px one that
    sits inside a card or a row. On a phone every size steps down to the iPhone's own
-   scale - 34, 40 and 44px capsules, 36px round icon buttons. */
+   scale - 34, 40 and 44px capsules, 36px round icon buttons.
+
+   A press sinks the control a pixel; on a phone, where there is no hover to say a
+   control is live, it also shrinks a little under the finger and springs back. */
 const baseButtonClasses =
-  "inline-flex items-center justify-center gap-2 font-bold transition-colors duration-200 active:translate-y-px disabled:pointer-events-none disabled:translate-y-0 disabled:shadow-none disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center gap-2 font-bold transition-[color,background-color,border-color,translate,scale] duration-200 active:translate-y-px max-lg:active:scale-[0.97] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:translate-y-0 disabled:scale-100 disabled:shadow-none disabled:cursor-not-allowed";
 
 const sizeButtonClasses = {
   compact: "min-h-10 rounded-control-sm px-3.5 text-label max-lg:min-h-8.5 max-lg:rounded-pill max-lg:px-3.5",
