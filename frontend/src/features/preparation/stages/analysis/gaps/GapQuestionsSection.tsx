@@ -15,10 +15,10 @@ import {
 import type { GapFactUseTarget } from "./GapFactPanel";
 import { GapQuestionCard } from "./GapQuestionCard";
 
-/* §9.1 gap questions on the analysis step: one question per requirement the analysis
-   found unmet, each answered in the reader's own words or skipped. An answer becomes a
-   pending fact, never a canonical one, and the analysis does not read it until it runs
-   again - so the step says both before the reader starts.
+/* §9.1 gap questions on the analysis step: a short interview per requirement the
+   analysis found unmet, answered in the reader's own words or skipped. The answers
+   become a fact, usable at once, but the analysis does not read it until it runs again -
+   so the step says so before the reader starts.
 
    Rendered only while the projection offers the action: the questions are about the
    newest analysis, and an analysis with nothing unmet has nothing to ask. It stands under
@@ -56,8 +56,8 @@ export const GapQuestionsSection = ({
           השלמת פערים בעובדות
         </h2>
         <p className="text-label leading-relaxed text-cv-text-muted">
-          שאלה אחת לכל דרישה שלא כוסתה. מכל תשובה תנוסח עובדה מתוך מה שכתבת בלבד, והכיסוי של הדרישות יתעדכן אחרי הרצת
-          הניתוח מחדש.
+          כמה שאלות קצרות על כל דרישה שלא כוסתה. מהתשובות שלך תנוסח עובדה מתוך מה שכתבת בלבד, והכיסוי של הדרישות יתעדכן
+          אחרי הרצת הניתוח מחדש.
         </p>
       </div>
 
@@ -93,8 +93,8 @@ export const GapQuestionsSection = ({
           <>
             <p className="text-support font-bold text-cv-text-muted">
               {openQuestionCount(set) === 0
-                ? "כל השאלות נענו או דולגו."
-                : `${openQuestionCount(set)} מתוך ${set.questions.length} שאלות ממתינות לתשובה.`}
+                ? "כל הדרישות נענו או דולגו."
+                : `${openQuestionCount(set)} מתוך ${set.questions.length} דרישות ממתינות לתשובה.`}
             </p>
             <ol className="flex flex-col gap-3.5">
               {set.questions.map((question) => (

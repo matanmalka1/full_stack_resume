@@ -32,6 +32,19 @@ class GapQuestionRecord:
 
 
 @dataclass(frozen=True)
+class GapInterviewTurnRecord:
+    """One answer in the interview on one question, and the question asked after it."""
+
+    gap_question_id: str
+    ordinal: int
+    experience: str | None
+    answer: str
+    follow_up: str | None
+    operation_id: str
+    created_at: str
+
+
+@dataclass(frozen=True)
 class GapAnswerRecord:
     gap_question_id: str
     outcome: Literal["answered", "skipped"]
@@ -68,6 +81,16 @@ class GapQuestionStore(Protocol):
         gap_question_ids: Sequence[str],
     ) -> dict[str, GapAnswerRecord]: ...
 
+    def turns(
+        self,
+        tx: ReadTransaction,
+        application_id: str,
+        user_id: str,
+        gap_question_ids: Sequence[str],
+    ) -> dict[str, list[GapInterviewTurnRecord]]:
+        """Each question's interview turns, in order; a question with none is absent."""
+        ...
+
     def draft_operations(
         self,
         tx: ReadTransaction,
@@ -85,6 +108,16 @@ class GapQuestionStore(Protocol):
         user_id: str,
         records: Sequence[GapQuestionRecord],
     ) -> None: ...
+
+    def record_turn(
+        self,
+        tx: WriteTransaction,
+        application_id: str,
+        user_id: str,
+        record: GapInterviewTurnRecord,
+    ) -> None:
+        """Append one turn; `StateConflict` unless it is the question's next one."""
+        ...
 
     def record_answer(
         self,

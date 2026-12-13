@@ -45,6 +45,7 @@ from ..application.ports import (
     AssessClaimSupportContext,
     DraftResumeContext,
     FactFromAnswerContext,
+    GapFollowUpContext,
     GapQuestionsContext,
     RegenerateClaimContext,
     RegenerateSectionContext,
@@ -62,6 +63,7 @@ from ..domain.contracts.providers import (
     ClaimSupportProposal,
     DraftProposal,
     FactDraftProposal,
+    GapFollowUpProposal,
     GapQuestionsProposal,
     ProviderCost,
     ProviderPricing,
@@ -268,6 +270,7 @@ TASK_OUTPUT_MODELS: dict[str, type[StrictModel]] = {
     "regenerate_claim": ClaimProposal,
     "propose_gap_questions": GapQuestionsProposal,
     "draft_fact_from_answer": FactDraftProposal,
+    "follow_up_gap_answer": GapFollowUpProposal,
     "review_writing": WritingReviewProposal,
 }
 
@@ -487,6 +490,20 @@ class ContractedTasks:
             AIAttempt[GapQuestionsProposal],
             self._run(
                 "propose_gap_questions", context, model=model, reasoning_effort=reasoning_effort
+            ),
+        )
+
+    def follow_up_gap_answer(
+        self,
+        context: GapFollowUpContext,
+        *,
+        model: str | None = None,
+        reasoning_effort: str | None = None,
+    ) -> AIAttempt[GapFollowUpProposal]:
+        return cast(
+            AIAttempt[GapFollowUpProposal],
+            self._run(
+                "follow_up_gap_answer", context, model=model, reasoning_effort=reasoning_effort
             ),
         )
 

@@ -1,7 +1,8 @@
 """Gap questions over HTTP (state-and-use-cases.md §13a).
 
-A question set is asked about one named analysis; an answer is given to one named
-question and comes back as an Operation that drafts a pending fact. The model and
+A question set is asked about one named analysis; each answer is given to one named
+question and comes back as an Operation that asks a follow-up question or drafts a
+pending fact from the answers. The model and
 effort are the user's Settings, frozen when the Operation is queued, as for every
 AI Operation.
 """
@@ -13,7 +14,7 @@ from typing import Literal
 from pydantic import Field
 
 from ...application.commands import GapQuestionSetView
-from ...domain.gap_questions import ANSWER_MAX_CHARACTERS
+from ...domain.gap_questions import ANSWER_MAX_CHARACTERS, GapExperience
 from .facts import FactResponse
 from .health import HttpSchema
 from .operations import OperationResponse
@@ -26,18 +27,36 @@ class AskGapQuestionsRequest(HttpSchema):
 
 
 class AnswerGapQuestionRequest(HttpSchema):
-    """The user's own answer, in their words; it is the only source of the fact."""
+    """The user's next answer, in their words; the answers are the only source of the fact.
 
-    answer: str = Field(min_length=1, max_length=ANSWER_MAX_CHARACTERS)
+    `experience` is required with the first answer: whether the user has the
+    experience (`yes`) or part of it (`partial`); having none is a skip. `finish` asks
+    for the fact now instead of another question; with it `answer` may be empty once
+    an earlier answer is on record.
+    """
+
+    answer: str = Field(default="", max_length=ANSWER_MAX_CHARACTERS)
+    experience: GapExperience | None = None
+    finish: bool = False
+
+
+class GapInterviewTurnResponse(HttpSchema):
+    """One turn of the interview: the question asked, and the user's answer."""
+
+    question: str
+    answer: str
 
 
 class GapQuestionResponse(HttpSchema):
-    """One question and its outcome.
+    """One question, the interview on it, and its outcome.
 
-    `state`: `open` (unanswered), `drafting` (a `draft_gap_fact` is queued or
-    running), `answered` (`fact` holds the drafted fact; `fact.status` is `pending`
-    until confirmed), `skipped`. `draft_operation` is the newest `draft_gap_fact`
-    for this question, live or terminal.
+    `state`: `open` (waiting on the user's next answer to `current_question`),
+    `drafting` (a `draft_gap_fact` turn is queued or running), `answered` (`fact`
+    holds the drafted fact; `fact.status` is `pending` until confirmed), `skipped`.
+    `turns` are the answers so far, each with the question it answered. `answers_left`
+    is how many more the interview takes before the fact is drafted.
+    `draft_operation` is the newest `draft_gap_fact` for this question, live or
+    terminal.
     """
 
     id: str
@@ -47,6 +66,10 @@ class GapQuestionResponse(HttpSchema):
     importance: Literal["mandatory", "preferred", "unknown"]
     coverage: Literal["partial", "unsupported"]
     question: str
+    current_question: str
+    experience: GapExperience | None = None
+    turns: list[GapInterviewTurnResponse]
+    answers_left: int
     state: Literal["open", "drafting", "answered", "skipped"]
     answer: str | None = None
     fact: FactResponse | None = None

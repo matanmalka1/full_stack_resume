@@ -26,7 +26,8 @@ Mutable:
 Immutable or append-only:
 
 - JobAnalysis
-- gap questions and each one's outcome (an answer and its fact, or a skip) (§13a)
+- gap questions, the interview turns on each, and each one's outcome (the answers and
+  their fact, or a skip) (§13a)
 - the AI call log (one row per provider call attempt)
 - audit and fact lifecycle events
 - a terminal Operation
@@ -276,7 +277,7 @@ derived on read (architecture.md §10).
 | `regenerate_claim` | `expected_document_hash` | required |
 | `render_document` | `expected_document_hash` | none (Playwright) |
 | `ask_gap_questions` | `job_analysis_id` | required |
-| `draft_gap_fact` | `job_analysis_id` of its question; the question having no outcome | required |
+| `draft_gap_fact` | `job_analysis_id` of its question; the question having no outcome and no turn past this one | required |
 
 Everything else is synchronous. No provider call happens inside an HTTP request.
 
@@ -313,7 +314,8 @@ safe (architecture.md §11); a browser that fails to start is started once more.
   withheld; otherwise it succeeds with `withheld_claims`.
 
 An Operation's output is what it activated (`job_analysis`, `cv_document`, one
-`gap_question` per question asked, or the `fact` a gap answer became); failed and
+`gap_question` per question asked or per interview turn that asked a follow-up, or
+the `fact` a gap interview became); failed and
 cancelled Operations have none. Every provider attempt is in the AI call log, keyed
 by Operation.
 
@@ -333,10 +335,10 @@ outside the pool, no linked fact, edit-path refusal) has verdict `refused`. This
 recorded at the time and never reconstructed. `withheld_claims` is NULL except on
 succeeded writing Operations.
 
-**Fact draft reason.** A `draft_gap_fact` whose wording adds to the answer fails with
+**Fact draft reason.** A `draft_gap_fact` whose wording adds to the answers fails with
 `INVALID_OUTPUT` and `failure_reason` `code=fact_draft`: `problems` (`unsupported-number`,
 `unsupported-term`, `missing-rendering`, `empty-wording`) and `unsupported`, the numbers
-and named terms the wording carried and the answer did not (§13a).
+and named terms the wording carried and no answer did (§13a).
 
 **Page fit.** A succeeded `create_draft` records `page_fit` (`code=page_fit`): `status`
 (`fits`, `trimmed`, `over`, or `unavailable`), the last page count measured (`pages`,
@@ -449,25 +451,35 @@ model and effort from Settings, frozen when queued.
   text, importance, coverage, and language, and outputs one `gap_question` each.
   `SOURCE_CHANGED` if the Application was deleted meanwhile.
 
-### `draft_gap_fact(application_id, gap_question_id, answer)`
+### `draft_gap_fact(application_id, gap_question_id, answer, experience, finish)`
 
-`POST /gap-questions/{question_id}/answer` with `{answer}` (1-2000 characters, not
-blank); Operation (`202`), requires a provider.
+One turn of the interview on one question. `POST /gap-questions/{question_id}/answer`
+with `{answer, experience, finish}` (`answer` up to 2000 characters); Operation
+(`202`), requires a provider.
 
 - 404 unknown question; 409 if the question already has an outcome (answered or
-  skipped).
-- Sends the question, the requirement text, the answer, the user's canonical tag
-  vocabulary, and up to three canonical `situational_skills` facts as wording examples
-  to `draft_fact_from_answer`.
+  skipped). 412 when the first answer is blank or has no `experience` (`yes` or
+  `partial`), or a later answer is blank without `finish`. The turn ordinal is frozen
+  at submission from the turns on record.
+- Unless `finish` is set or this is the fourth answer, sends the requirement text and
+  coverage, the `experience`, the interview so far (`{question, answer}` per turn,
+  this answer last) and the answers left to `follow_up_gap_answer`. A follow-up that
+  is not `enough` and is non-empty and at most 500 characters ends the turn.
+- Otherwise sends the requirement text, the interview, the user's canonical tag
+  vocabulary, and up to three canonical `situational_skills` facts as wording
+  examples to `draft_fact_from_answer`.
 - Refuses the proposal (`INVALID_OUTPUT`, `failure_reason.code = fact_draft`, §11) when
-  its meaning or renderings carry a number or a named term the answer lacks, are empty,
-  or, for a Hebrew analysis, have no Hebrew rendering. Nothing is written; the question
-  stays `open` and the Operation can be retried.
+  its meaning or renderings carry a number or a named term no answer has, are empty,
+  or, for a Hebrew analysis, have no Hebrew rendering. Nothing is written, not even
+  this turn; the question stays `open` and the Operation can be retried.
 - Activation, in one transaction under the Application lock: the question still has no
-  outcome (else `SOURCE_CHANGED`); creates a `pending` fact in `situational_skills.json`
-  (§17 `create_pending_fact` rules, a `fact_created` event naming the Application) with
-  tags `[track, "situational", ...known proposed tags]`; records the outcome `answered`
-  with the answer and the fact ID; outputs the
+  outcome and no turn past the one before (else `SOURCE_CHANGED`); records the turn
+  (`gap_interview_turns`, immutable: ordinal, the `experience` on the first, the
+  answer, and the follow-up asked after it or NULL). A follow-up turn outputs the
+  `gap_question`. A drafting turn also creates a `pending` fact in
+  `situational_skills.json` (§17 `create_pending_fact` rules, a `fact_created` event
+  naming the Application) with tags `[track, "situational", ...known proposed tags]`;
+  records the outcome `answered` with the answers joined and the fact ID; outputs the
   `fact`.
 
 ### `skip_gap_question(application_id, gap_question_id)`
@@ -479,9 +491,11 @@ blank); Operation (`202`), requires a provider.
 
 `GET /gap-questions`: the newest set asked about the Application's newest analysis -
 `job_analysis_id`, `operation_id`, `language`, `asked_at`, and per question its ID,
-ordinal, requirement ID and text, importance, coverage, question, `state` (`open`,
-`drafting` while a `draft_gap_fact` for it is queued or running, `answered`,
-`skipped`), the answer, the fact as it is now (any status), and `draft_operation`, the
+ordinal, requirement ID and text, importance, coverage, the opening question,
+`current_question` (the newest follow-up, else the opening question), `experience`,
+`turns` (`{question, answer}` each), `answers_left`, `state` (`open`, `drafting`
+while a `draft_gap_fact` for it is queued or running, `answered`, `skipped`), the
+joined answers, the fact as it is now (any status), and `draft_operation`, the
 newest `draft_gap_fact` for it, live or terminal. No set yet: empty `questions` and
 null `operation_id`. Works on deleted Applications, like every read.
 

@@ -92,8 +92,20 @@ class GapQuestionsProposal(StrictModel):
     questions: list[ProposedGapQuestion]
 
 
+class GapFollowUpProposal(StrictModel):
+    """`follow_up_gap_answer`: one more question, or enough to word a fact.
+
+    `enough` true: the answers say what one concrete fact needs, or say there is no
+    such experience; `question` is then null. `enough` false: `question` is the one
+    thing to ask next. Like every gap question it asks and never suggests an answer.
+    """
+
+    enough: bool
+    question: str | None
+
+
 class FactDraftProposal(StrictModel):
-    """`draft_fact_from_answer`: one fact worded from the user's answer and nothing else.
+    """`draft_fact_from_answer`: one fact worded from the user's answers and nothing else.
 
     `english` is required because every fact carries an English rendering; `hebrew`
     is the Hebrew rendering, null when the answer gives no reason to write one for an
