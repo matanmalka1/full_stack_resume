@@ -28,8 +28,8 @@ interface DraftSaveStateProps {
 }
 
 /* A.4: autosave shows its state and announces it, and never moves focus while doing so.
-   The design gives it a quiet block of its own under the fit; a failure is the same block
-   in the strong edge, with the server's sentence under it.
+   The design gives it a quiet block of its own under the fit (on a phone, a line); a
+   failure is the same block in the strong edge, with the server's sentence under it.
 
    The live region speaks only a change: a document opened with nothing to save is
    simply shown as saved, not announced. */
@@ -42,7 +42,11 @@ export const DraftSaveState = ({ dirty, state, trailing }: DraftSaveStateProps) 
     <div
       className={cx(
         "flex flex-col gap-1 rounded-control-lg bg-cv-surface-muted px-3.5 py-3 text-support text-cv-text",
-        failed && "border border-cv-border-strong",
+        /* A phone draws it as a quiet line over the parts, the undo in reach of the lines
+           it undoes; a failure keeps the block, because then it has something to say. */
+        failed
+          ? "border border-cv-border-strong"
+          : "max-lg:bg-transparent max-lg:px-1 max-lg:py-0 max-lg:text-caption max-lg:text-cv-text-muted",
       )}
     >
       <div className="flex items-center gap-2">

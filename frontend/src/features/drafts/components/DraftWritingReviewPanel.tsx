@@ -44,7 +44,7 @@ export const DraftWritingReviewPanel = ({
   return (
     <section
       aria-labelledby="draft-writing-review-heading"
-      className={cardClasses("flex flex-col gap-2.5 p-4 max-lg:p-3.5")}
+      className={cardClasses("flex flex-col gap-2.5 p-4 max-lg:px-3.5 max-lg:py-2.5")}
     >
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-support font-medium text-cv-text-muted" id="draft-writing-review-heading">
@@ -65,7 +65,9 @@ export const DraftWritingReviewPanel = ({
       </div>
 
       {review === null || review === undefined ? (
-        <p className="text-support leading-6 text-cv-text-muted">
+        /* On a phone the title and the button say enough; what the review is not - a
+           change to the draft - is said again by every finding it returns. */
+        <p className="text-support leading-6 text-cv-text-muted max-lg:hidden">
           קריאה של השורות והערות על ניסוח חלש. ההערות הן המלצה בלבד ואינן משנות את הטיוטה.
         </p>
       ) : findings.length === 0 ? (

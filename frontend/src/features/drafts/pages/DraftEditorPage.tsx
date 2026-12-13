@@ -538,16 +538,17 @@ export const DraftEditorPage = () => {
               editor={
                 /* Three columns on a wide screen, as the design draws them: the parts of
                    the CV, the open part, and what is kept beside it - the fit, the save
-                   state, and what the approval is waiting on. On a phone one column, in
-                   the design's order: the fit, the parts as tabs, the open part, then the
-                   rest. The side column dissolves there so its blocks can take their own
-                   places in that order. */
+                   state, and what the approval is waiting on. On a phone one column: the
+                   fit with the requirements behind it as one card, the save state and its
+                   undo as a single line, the parts as tabs, the open part, then the rest.
+                   The side column dissolves there so its blocks can take their own places
+                   in that order. */
                 <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-[minmax(0,10.625rem)_minmax(0,1fr)_minmax(0,16.25rem)] lg:items-start lg:gap-5">
-                  <div className="max-lg:order-2">
+                  <div className="max-lg:order-3">
                     <DraftSectionNav active={activePart} onSelect={setChosenPart} parts={parts} />
                   </div>
 
-                  <div className="flex min-w-0 flex-col gap-3.5 max-lg:order-3">
+                  <div className="flex min-w-0 flex-col gap-3.5 max-lg:order-4">
                     <DraftEditorNotices
                       aiUnavailable={editing.aiUnavailable}
                       dirty={editing.dirty}
@@ -589,19 +590,19 @@ export const DraftEditorPage = () => {
                   </div>
 
                   <div className="flex min-w-0 flex-col gap-3.5 max-lg:contents">
-                    {fit === null ? null : (
-                      <div className="max-lg:order-1">
-                        <DraftFitCard fit={fit} />
-                      </div>
-                    )}
+                    {fit === null || isPhone ? null : <DraftFitCard fit={fit} />}
                     {/* Each requirement against the lines on screen, under the fit it
-                        details; on a phone after the rest, folded until opened. */}
+                        details; on a phone it is the fit card itself, folded until opened. */}
                     {detail === undefined ? null : (
-                      <div className="max-lg:order-7">
-                        <DraftRequirementsPanel detail={detail} outline={(editing.visibleDraft ?? draft).outline} />
+                      <div className="max-lg:order-1">
+                        <DraftRequirementsPanel
+                          detail={detail}
+                          fit={isPhone ? fit : undefined}
+                          outline={(editing.visibleDraft ?? draft).outline}
+                        />
                       </div>
                     )}
-                    <div className="max-lg:order-4">
+                    <div className="max-lg:order-2">
                       <DraftSaveState
                         dirty={editing.dirty}
                         state={editing.saveState}
