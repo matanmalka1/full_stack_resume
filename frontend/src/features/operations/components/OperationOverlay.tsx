@@ -477,11 +477,7 @@ export const OperationOverlay = ({
                     שלבי ההרצה
                   </p>
                 ) : null}
-                <OperationPhaseSteps
-                  activeNote={activeNote}
-                  layout={isPhone && inline ? "list" : "row"}
-                  phase={record.phase}
-                />
+                <OperationPhaseSteps activeNote={activeNote} layout="row" phase={record.phase} />
               </div>
               {/* In place of the page's own content, the card says what fills it. */}
               {inline ? (

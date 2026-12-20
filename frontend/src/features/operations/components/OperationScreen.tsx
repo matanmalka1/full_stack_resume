@@ -118,7 +118,7 @@ export const LiveRunScreen = ({
           </p>
           <OperationPhaseSteps
             activeNote={activeNote}
-            layout={isPhone ? "list" : "columns"}
+            layout={isPhone ? "row" : "columns"}
             pending={record === undefined}
             phase={record?.phase ?? "queued"}
           />
