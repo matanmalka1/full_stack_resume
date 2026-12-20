@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ApplicationDetail } from "@/api/contracts";
@@ -7,6 +7,8 @@ import { ReadyPage } from "./ReadyPage";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "share");
+  Reflect.deleteProperty(navigator, "canShare");
   sessionStorage.clear();
 });
 
@@ -28,6 +30,16 @@ const stubReads = (projection: ApplicationDetail) => {
     }
     if (url.endsWith("/document/page-count")) {
       return Promise.resolve(json({ pages: 2, limit: 2 }));
+    }
+    if (url.includes("/document/pdf?")) {
+      return Promise.resolve(
+        new Response("%PDF-1.7", {
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": `attachment; filename="cv.pdf"; filename*=UTF-8''%D7%A7%D7%95%D7%A8%D7%95%D7%AA.pdf`,
+          },
+        }),
+      );
     }
     if (url.endsWith("/document")) {
       return Promise.resolve(
@@ -80,5 +92,30 @@ describe("ReadyPage", () => {
     );
     expect(screen.queryByRole("link", { name: "הורדת PDF" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "סיום" })).not.toBeInTheDocument();
+  });
+
+  it("on a phone, hands the PDF to the share sheet rather than following a link", async () => {
+    /* A Home Screen app on iOS does nothing with a link to a download. */
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const share = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { share, canShare: () => true });
+    const fetchMock = stubReads(readyDetail());
+    renderReady();
+
+    const download = await screen.findByRole("link", { name: "הורדת PDF" });
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/document/pdf?"), expect.anything()),
+    );
+    /* The tap is taken only once the file is here; until then the link stands. */
+    await waitFor(() => expect(fireEvent.click(download)).toBe(false));
+    expect(share).toHaveBeenCalledTimes(1);
+    const [file] = (share.mock.calls[0] as unknown as [{ files: File[] }])[0].files;
+    expect(file.name).toBe("קורות.pdf");
+    expect(file.type).toBe("application/pdf");
   });
 });

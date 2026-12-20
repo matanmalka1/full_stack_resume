@@ -109,6 +109,42 @@ export const documentPreviewPdfHref = (applicationId: string, documentHash: stri
 export const documentPdfHref = (applicationId: string, documentHash: string): string =>
   `${documentPath(applicationId, "/pdf")}?v=${encodeURIComponent(documentHash)}`;
 
+/* The same PDF as a file this code holds, for a phone. A link to a download is a dead end
+   in an app opened from the Home Screen - iOS neither saves the file nor shows it - so a
+   phone fetches the file ahead and hands it to the share sheet, whose "Save to Files" is
+   the phone's download. Fetched before the tap, because the share sheet opens only within
+   the tap's own moment and a fetch started by the tap outlasts it. Keyed by the hash: one
+   Ready version is one file. */
+const filenameFrom = (disposition: string | null): string => {
+  const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  if (encoded !== undefined) {
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      /* A malformed name falls through to the plain one. */
+    }
+  }
+  return disposition?.match(/filename="([^"]+)"/i)?.[1] ?? "cv.pdf";
+};
+
+export const documentPdfFileQueryOptions = (applicationId: string, documentHash: string) =>
+  queryOptions({
+    queryKey: ["document-pdf-file", applicationId, documentHash] as const,
+    queryFn: async ({ signal }): Promise<File> => {
+      const response = await fetch(documentPdfHref(applicationId, documentHash), {
+        headers: { Accept: "application/pdf" },
+        signal,
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status} for the Ready PDF`);
+      const blob = await response.blob();
+      return new File([blob], filenameFrom(response.headers.get("Content-Disposition")), {
+        type: "application/pdf",
+      });
+    },
+    staleTime: Infinity,
+    retry: false,
+  });
+
 export type DocumentPageCount = ApiSchemas["DocumentPageCountResponse"];
 
 /* How many pages the saved content takes in its own template, and its Profile's limit.

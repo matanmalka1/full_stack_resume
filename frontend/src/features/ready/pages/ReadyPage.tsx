@@ -4,7 +4,13 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { watchedApplicationDetailQueryOptions } from "@/api/applications";
-import { decisionExportQueryOptions, documentPdfHref, documentPreviewSrc, documentQueryOptions } from "@/api/documents";
+import {
+  decisionExportQueryOptions,
+  documentPdfFileQueryOptions,
+  documentPdfHref,
+  documentPreviewSrc,
+  documentQueryOptions,
+} from "@/api/documents";
 import { routePaths } from "@/navigation/routePaths";
 import { useRequiredParam } from "@/navigation/useRequiredParam";
 import { ApplicationRecordMenu, PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
@@ -31,8 +37,8 @@ const readyLoading = (
   </div>
 );
 
-const downloadMarkdown = (markdown: string, filename: string) => {
-  const href = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
+const downloadBlob = (blob: Blob, filename: string) => {
+  const href = URL.createObjectURL(blob);
   const anchor = window.document.createElement("a");
   anchor.href = href;
   anchor.download = filename;
@@ -44,6 +50,12 @@ const downloadMarkdown = (markdown: string, filename: string) => {
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(href), 0);
 };
+
+const downloadMarkdown = (markdown: string, filename: string) =>
+  downloadBlob(new Blob([markdown], { type: "text/markdown;charset=utf-8" }), filename);
+
+/* Whether this browser can hand a file to the system's share sheet at all. */
+const canShareFiles = (): boolean => typeof navigator.share === "function" && typeof navigator.canShare === "function";
 
 /* The ready step: the Application's one document, once the projection says it is Ready.
 
@@ -95,6 +107,15 @@ export const ReadyPage = () => {
   const chosenFacts = (document?.facts ?? []).filter((fact) => fact.text != null && fact.text.trim() !== "");
 
   const canDownload = ready && documentHash !== null;
+  /* On a phone the PDF is fetched ahead and shared as a file (see `documentPdfFileQueryOptions`).
+     Until it arrives, or where sharing a file is not offered, the link below works as it
+     does on a wide screen. */
+  const sharePdf = isPhone && canShareFiles();
+  const pdfFileQuery = useQuery({
+    ...documentPdfFileQueryOptions(applicationId, documentHash ?? ""),
+    enabled: sharePdf && canDownload,
+  });
+  const pdfFile = sharePdf ? pdfFileQuery.data : undefined;
 
   if (applicationQuery.error !== null) {
     /* A failed read owns the whole route surface, including its 404 frame. */
@@ -116,7 +137,16 @@ export const ReadyPage = () => {
         className={buttonClasses("primary", "w-full shadow-action", isPhone ? "large" : "default")}
         href={documentPdfHref(applicationId, documentHash)}
         key="download-pdf"
-        onClick={() => setDownloadStarted(true)}
+        onClick={(event) => {
+          setDownloadStarted(true);
+          if (pdfFile === undefined || !navigator.canShare({ files: [pdfFile] })) return;
+          event.preventDefault();
+          navigator.share({ files: [pdfFile] }).catch((error: unknown) => {
+            /* Closing the sheet is the reader's choice, not a failure. */
+            if (error instanceof DOMException && error.name === "AbortError") return;
+            downloadBlob(pdfFile, pdfFile.name);
+          });
+        }}
       >
         <Download aria-hidden="true" className="size-icon-lg" />
         {downloadStarted ? "הורדת PDF שוב" : "הורדת PDF"}
