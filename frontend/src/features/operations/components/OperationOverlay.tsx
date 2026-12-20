@@ -285,8 +285,10 @@ export const OperationOverlay = ({
   const activeNote =
     record === undefined || elapsed === null || !(screen || (isPhone && inline))
       ? undefined
-      : isPhone
-        ? `${phaseLabels[record.phase]} · זמן שחלף: ${elapsed}`
+      : /* Under the step's own word the time is enough. A phone adds the phase only
+           where the word does not already say it - a run waiting on something. */
+        isPhone && record.phase !== "queued" && record.phase !== "executing"
+        ? `${phaseLabels[record.phase]} · ${elapsed}`
         : elapsed;
   /* On a phone a run that ended without a result is a page of its own (see
      `OperationFailurePage`). A failed review keeps the full report: its own panel lists

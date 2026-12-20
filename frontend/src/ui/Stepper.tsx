@@ -51,7 +51,7 @@ const StepBody = ({ position, step }: { position: number; step: StepperStep }) =
           (step.number ?? position)
         )}
       </span>
-      <span className="flex min-w-0 flex-col">
+      <span className="relative flex min-w-0 flex-col">
         {step.short === undefined || step.short === step.label ? (
           <span>{step.label}</span>
         ) : (
@@ -61,7 +61,11 @@ const StepBody = ({ position, step }: { position: number; step: StepperStep }) =
           </>
         )}
         {step.note === undefined ? null : (
-          <span className="text-caption font-medium text-cv-text-muted">{step.note}</span>
+          /* Hung under the word rather than set beside it in the row: the steps keep the
+             widths of their words, and a phone's four of them stay on one line. */
+          <span className="absolute top-full start-0 mt-0.5 text-caption font-medium text-cv-text-muted">
+            {step.note}
+          </span>
         )}
       </span>
     </span>
@@ -90,11 +94,18 @@ export const Stepper = ({
   <ol
     aria-hidden={ariaHidden}
     aria-label={ariaLabel}
-    className={cx("flex items-center gap-2.5 text-label max-lg:gap-2 max-lg:text-support", className)}
+    className={cx(
+      "flex items-center gap-2.5 text-label max-lg:gap-1.5 max-lg:text-support",
+      /* Room for a note hung under a step's word. */
+      steps.some((step) => step.note !== undefined) && "pb-5",
+      className,
+    )}
   >
     {steps.map((step, index) => (
       <Fragment key={step.label}>
-        {index === 0 ? null : <li aria-hidden="true" className="h-px min-w-3 flex-1 bg-cv-border-soft" />}
+        {index === 0 ? null : (
+          <li aria-hidden="true" className="h-px min-w-3 flex-1 bg-cv-border-soft max-lg:min-w-2" />
+        )}
         <li
           aria-current={step.state === "current" || step.state === "failed" ? "step" : undefined}
           className="flex shrink-0"

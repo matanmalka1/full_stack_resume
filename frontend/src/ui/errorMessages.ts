@@ -244,3 +244,13 @@ const validationIssueMessages: Record<string, string> = {
 
 export const localizedValidationIssue = (code: string, fallback: string): string =>
   validationIssueMessages[code] ?? fallback;
+
+/* The line a finding is about, where the check quotes it: its messages name a line as
+   `claim <id> ('<the line's opening words>')`. The id means nothing to a reader; the
+   words say which line to look at. */
+const quotedLine = /^claim \S+ \((['"])(.*?)\1\)/su;
+
+export const validationIssueLine = (message: string): string | null => {
+  const match = quotedLine.exec(message);
+  return match?.[2] === undefined ? null : match[2].replaceAll("\\'", "'").replaceAll('\\"', '"');
+};

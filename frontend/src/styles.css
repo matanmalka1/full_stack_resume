@@ -534,6 +534,17 @@ pre {
   unicode-bidi: plaintext;
 }
 
+/* A run of the reader's own text whose language is not known ahead - English in a
+   Hebrew interface, say - sets `dir="auto"` so the paragraph takes its direction from
+   its words. Its alignment has to follow that direction too: inherited from the RTL page,
+   an English paragraph would read left to right but hug the right edge. In the base
+   layer, so a utility such as `text-center` still wins. */
+@layer base {
+  [dir="auto"] {
+    text-align: start;
+  }
+}
+
 .ltr-island {
   direction: ltr;
   text-align: left;

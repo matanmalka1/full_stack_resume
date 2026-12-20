@@ -10,6 +10,7 @@ import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
 import { Dialog } from "@/ui/Dialog";
 import { LtrText } from "@/ui/LtrText";
+import { localizedValidationIssue, validationIssueLine } from "@/ui/errorMessages";
 import type { EditableDocument } from "../model/drafts.types";
 
 interface DraftApprovalDialogProps {
@@ -135,12 +136,21 @@ export const DraftApprovalDialog = ({
               <TriangleAlert aria-hidden="true" className="size-icon-md shrink-0" />
               נותרו אזהרות לא חוסמות
             </h3>
-            <ul className="list-disc ps-5 text-support leading-6">
-              {warnings.map((warning) => (
-                <li dir="auto" key={`${warning.code}:${warning.message}`}>
-                  {warning.message}
-                </li>
-              ))}
+            <ul className="flex list-disc flex-col gap-2 ps-5 text-support leading-6">
+              {warnings.map((warning) => {
+                const text = localizedValidationIssue(warning.code, warning.message);
+                const line = validationIssueLine(warning.message);
+                return (
+                  <li key={`${warning.code}:${warning.message}`}>
+                    <span dir={text === warning.message ? "auto" : undefined}>{text}</span>
+                    {line === null ? null : (
+                      <q className="block text-caption leading-5 text-cv-text-muted" dir="auto">
+                        {line}
+                      </q>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
             <Checkbox checked={acknowledged} onChange={(event) => setAcknowledged(event.currentTarget.checked)}>
               קראתי את האזהרות ואני רוצה להמשיך באישור
