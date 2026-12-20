@@ -198,13 +198,18 @@ export const AnalysisPage = () => {
         {matchingOffered ? (
           /* On a phone the settings are a square beside the draft command: the bar's width
              belongs to the step's one next act. */
+          /* Alone in the bar - no draft command to sit beside - it is a whole-width button
+             with its words, not a square stretched across the screen. */
           <Link
             aria-label={isPhone ? "הגדרות ההתאמה" : undefined}
-            className={buttonClasses("secondary", "shrink-0 max-lg:aspect-square max-lg:px-0")}
+            className={buttonClasses(
+              "secondary",
+              "group/settings shrink-0 max-lg:aspect-square max-lg:px-0 max-lg:only:aspect-auto max-lg:only:px-5",
+            )}
             to={routePaths.matching(applicationId)}
           >
             <SlidersHorizontal aria-hidden="true" className="size-icon-md shrink-0" />
-            {isPhone ? null : "הגדרות ההתאמה"}
+            <span className="max-lg:hidden max-lg:group-only/settings:inline">הגדרות ההתאמה</span>
           </Link>
         ) : null}
         {detail === undefined ? null : (
