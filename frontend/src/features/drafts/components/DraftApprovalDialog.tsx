@@ -136,17 +136,24 @@ export const DraftApprovalDialog = ({
               <TriangleAlert aria-hidden="true" className="size-icon-md shrink-0" />
               נותרו אזהרות לא חוסמות
             </h3>
-            <ul className="flex list-disc flex-col gap-2 ps-5 text-support leading-6">
+            {/* One small card a warning: what it says, and under it the opening words of
+                the line it is about, in that line's own direction. */}
+            <ul className="flex flex-col gap-2">
               {warnings.map((warning) => {
                 const text = localizedValidationIssue(warning.code, warning.message);
                 const line = validationIssueLine(warning.message);
                 return (
-                  <li key={`${warning.code}:${warning.message}`}>
-                    <span dir={text === warning.message ? "auto" : undefined}>{text}</span>
+                  <li
+                    className="flex flex-col gap-1 rounded-control bg-cv-surface px-3 py-2.5"
+                    key={`${warning.code}:${warning.message}`}
+                  >
+                    <span className="text-support font-semibold" dir={text === warning.message ? "auto" : undefined}>
+                      {text}
+                    </span>
                     {line === null ? null : (
-                      <q className="block text-caption leading-5 text-cv-text-muted" dir="auto">
+                      <span className="line-clamp-2 text-caption leading-5 text-cv-text-muted" dir="auto">
                         {line}
-                      </q>
+                      </span>
                     )}
                   </li>
                 );

@@ -77,9 +77,9 @@ export const ValidationReportView = ({ report }: { report: ValidationReport }) =
                   {localizedValidationIssue(issue.code, issue.message)}
                 </span>
                 {validationIssueLine(issue.message) === null ? null : (
-                  <q className="block text-caption leading-5 text-cv-text-muted" dir="auto">
+                  <span className="block text-caption leading-5 text-cv-text-muted" dir="auto">
                     {validationIssueLine(issue.message)}
-                  </q>
+                  </span>
                 )}
               </li>
             ))}

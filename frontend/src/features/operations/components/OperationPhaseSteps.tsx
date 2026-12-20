@@ -14,8 +14,10 @@ import {
 /* How the steps are laid out for their host:
    - "row": the shared `Stepper`, marks and words on one line joined by hairlines - a
      phone, the corner panel and the failure report;
-   - "columns": four equal columns, each mark over its word - a wide run screen. */
-type StepsLayout = "row" | "columns";
+   - "columns": four equal columns, each mark over its word - a wide run screen;
+   - "list": one step a line, marks joined down the start edge and the open step's note
+     at the line's end - a phone, where four steps and a note on one row are cramped. */
+type StepsLayout = "row" | "columns" | "list";
 
 type StepState = "done" | "active" | "failed" | "upcoming";
 
@@ -110,6 +112,32 @@ export const OperationPhaseSteps = ({
             <span>{word(label, state)}</span>
             {state === "active" && activeNote !== undefined ? (
               <span className="-mt-1 text-caption font-medium text-cv-text-muted">{activeNote}</span>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    );
+  }
+
+  if (layout === "list") {
+    return (
+      <ol aria-label="שלבי ההרצה" className="flex flex-col text-body">
+        {steps.map(({ label, state }, position) => (
+          <li
+            aria-current={state === "active" || state === "failed" ? "step" : undefined}
+            className={cx("relative flex min-h-11 items-center gap-3", weight(state))}
+            key={label}
+          >
+            {position === steps.length - 1 ? null : (
+              <span
+                aria-hidden="true"
+                className="absolute start-[12.5px] top-[calc(50%+13px)] h-[calc(100%-26px)] w-px bg-cv-border"
+              />
+            )}
+            <Mark size="md" state={state} />
+            <span className="min-w-0 flex-1">{word(label, state)}</span>
+            {state === "active" && activeNote !== undefined ? (
+              <span className="shrink-0 text-label font-medium text-cv-text-muted tabular-nums">{activeNote}</span>
             ) : null}
           </li>
         ))}
