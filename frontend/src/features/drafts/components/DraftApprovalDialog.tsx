@@ -10,6 +10,7 @@ import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
 import { Dialog } from "@/ui/Dialog";
 import { LtrText } from "@/ui/LtrText";
+import { localizedValidationIssue, validationIssueLine } from "@/ui/errorMessages";
 import type { EditableDocument } from "../model/drafts.types";
 
 interface DraftApprovalDialogProps {
@@ -135,12 +136,28 @@ export const DraftApprovalDialog = ({
               <TriangleAlert aria-hidden="true" className="size-icon-md shrink-0" />
               נותרו אזהרות לא חוסמות
             </h3>
-            <ul className="list-disc ps-5 text-support leading-6">
-              {warnings.map((warning) => (
-                <li dir="auto" key={`${warning.code}:${warning.message}`}>
-                  {warning.message}
-                </li>
-              ))}
+            {/* One small card a warning: what it says, and under it the opening words of
+                the line it is about, in that line's own direction. */}
+            <ul className="flex flex-col gap-2">
+              {warnings.map((warning) => {
+                const text = localizedValidationIssue(warning.code, warning.message);
+                const line = validationIssueLine(warning.message);
+                return (
+                  <li
+                    className="flex flex-col gap-1 rounded-control bg-cv-surface px-3 py-2.5"
+                    key={`${warning.code}:${warning.message}`}
+                  >
+                    <span className="text-support font-semibold" dir={text === warning.message ? "auto" : undefined}>
+                      {text}
+                    </span>
+                    {line === null ? null : (
+                      <span className="line-clamp-2 text-caption leading-5 text-cv-text-muted" dir="auto">
+                        {line}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
             <Checkbox checked={acknowledged} onChange={(event) => setAcknowledged(event.currentTarget.checked)}>
               קראתי את האזהרות ואני רוצה להמשיך באישור

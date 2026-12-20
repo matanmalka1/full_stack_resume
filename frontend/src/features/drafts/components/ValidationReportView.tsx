@@ -6,7 +6,7 @@ import type { ValidationReport } from "@/api/contracts";
 import { Callout } from "@/ui/Callout";
 import { DisclosureSummary } from "@/ui/Disclosure";
 import { StatusBadge } from "@/ui/StatusBadge";
-import { localizedValidationIssue } from "@/ui/errorMessages";
+import { localizedValidationIssue, validationIssueLine } from "@/ui/errorMessages";
 
 const blockerResolution = (code: string): string => {
   if (code === "unlinked-claim" || code === "pending-claim") {
@@ -72,8 +72,15 @@ export const ValidationReportView = ({ report }: { report: ValidationReport }) =
           </DisclosureSummary>
           <ul className="mt-2 flex flex-col gap-1.5">
             {warnings.map((issue) => (
-              <li className="text-support leading-6 text-cv-text" dir="auto" key={`${issue.code}:${issue.message}`}>
-                {localizedValidationIssue(issue.code, issue.message)}
+              <li className="text-support leading-6 text-cv-text" key={`${issue.code}:${issue.message}`}>
+                <span dir={localizedValidationIssue(issue.code, issue.message) === issue.message ? "auto" : undefined}>
+                  {localizedValidationIssue(issue.code, issue.message)}
+                </span>
+                {validationIssueLine(issue.message) === null ? null : (
+                  <span className="block text-caption leading-5 text-cv-text-muted" dir="auto">
+                    {validationIssueLine(issue.message)}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
