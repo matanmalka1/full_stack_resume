@@ -22,9 +22,23 @@ const readyDetail = (overrides: Partial<ApplicationDetail> = {}): ApplicationDet
   });
 
 /* One answer per resource the screen reads. */
-const stubReads = (projection: ApplicationDetail) => {
+const stubReads = (projection: ApplicationDetail, pdfRefused = false) => {
   const fetchMock = vi.fn((input: string | URL | Request) => {
     const url = String(input);
+    if (url.includes("/document/pdf?") && pdfRefused) {
+      return Promise.resolve(
+        json(
+          {
+            type: "about:blank#artifact_payload_missing",
+            title: "Precondition Failed",
+            status: 412,
+            code: "ARTIFACT_PAYLOAD_MISSING",
+            detail: "the document's rendered file is not stored",
+          },
+          412,
+        ),
+      );
+    }
     if (url.endsWith("/document/decision-markdown")) {
       return Promise.resolve(json({ application_id: "app-1", document_id: "doc-1", markdown: "# Decision" }));
     }
@@ -117,5 +131,23 @@ describe("ReadyPage", () => {
     const [file] = (share.mock.calls[0] as unknown as [{ files: File[] }])[0].files;
     expect(file.name).toBe("קורות.pdf");
     expect(file.type).toBe("application/pdf");
+  });
+
+  it("on a phone, says a refused PDF on the screen instead of opening the refusal", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const share = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { share, canShare: () => true });
+    stubReads(readyDetail(), true);
+    renderReady();
+
+    const download = await screen.findByRole("link", { name: "הורדת PDF" });
+    expect(fireEvent.click(download)).toBe(false);
+    expect(await screen.findByText("לא ניתן להכין את קובץ ה־PDF")).toBeInTheDocument();
+    expect(share).not.toHaveBeenCalled();
   });
 });

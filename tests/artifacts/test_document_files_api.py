@@ -141,6 +141,57 @@ def test_the_ready_pdf_is_the_rendered_file_and_nothing_else_is(
     assert refused.json()["code"] == "DOCUMENT_NOT_READY"
 
 
+def test_a_ready_pdf_the_disk_lost_is_made_again_under_its_own_reference(
+    api_worker, ready_application
+) -> None:
+    """A restart or a deploy keeps no rendered file; Ready lives in the database.
+
+    The download makes the files again from the Ready content, puts them back where
+    the document's references point, and changes nothing in the database.
+    """
+    setup = ready_application("Lost Files Co")
+    assert setup.pdf is not None
+    before = stored_document(setup.services, setup.application_id)
+    assert before.html_path is not None
+    html = setup.services.paths.root / before.html_path
+    original = setup.pdf.read_bytes()
+    setup.pdf.unlink()
+    html.unlink()
+    setup.pdf.parent.rmdir()
+
+    response = _get(api_worker, f"/applications/{setup.application_id}/document/pdf")
+
+    assert response.status_code == 200, response.text
+    assert response.content == original
+    assert setup.pdf.read_bytes() == original
+    assert html.is_file()
+    after = stored_document(setup.services, setup.application_id)
+    assert after.model_dump() == before.model_dump()
+    # Only the document's own directory remains; the rebuild's attempt is gone.
+    assert [path.name for path in setup.pdf.parent.parent.iterdir()] == [setup.pdf.parent.name]
+
+
+def test_a_lost_pdf_whose_rebuild_fails_validation_is_still_refused(
+    api_worker, ready_application, monkeypatch
+) -> None:
+    setup = ready_application("Lost And Invalid Co")
+    assert setup.pdf is not None
+    setup.pdf.unlink()
+    failing = setup.ready_report.model_copy(update={"passed": False})
+    monkeypatch.setattr(
+        type(setup.services.rendering.renderer),
+        "validate_rendered",
+        lambda *_args, **_kwargs: failing,
+    )
+
+    response = _get(api_worker, f"/applications/{setup.application_id}/document/pdf")
+
+    assert response.status_code == 412, response.text
+    assert response.json()["code"] == "ARTIFACT_PAYLOAD_MISSING"
+    assert not setup.pdf.exists()
+    assert [path.name for path in setup.pdf.parent.parent.iterdir()] == [setup.pdf.parent.name]
+
+
 def test_the_download_header_cannot_be_broken_by_the_candidate_name() -> None:
     """The candidate half of the filename is Knowledge data, not a trusted string.
 
