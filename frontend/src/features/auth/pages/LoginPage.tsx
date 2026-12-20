@@ -76,7 +76,7 @@ export const LoginPage = () => {
           product's name over a centred heading, and the form on a rounded card. A wide
           screen sets the mark beside the name and the form straight on the canvas, with
           the illustration as the other half. */}
-      <section className="flex flex-1 flex-col items-center justify-center p-6 lg:p-12">
+      <section className="cv-page-enter flex flex-1 flex-col items-center justify-center p-6 lg:p-12">
         <div className="flex w-full max-w-100 flex-col gap-8 lg:gap-7">
           <div className="flex flex-col items-center gap-3.5 text-center lg:items-start lg:text-start">
             <div className="flex flex-col items-center gap-3.5 lg:flex-row lg:gap-3">

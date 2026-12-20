@@ -7,6 +7,8 @@ import { expect, settleAnimations, test } from "./fixtures";
 test.describe("the New Application screen", () => {
   test("has no automatically detectable accessibility violations", async ({ page }) => {
     await page.goto("/applications/new");
+    /* The screen fades in once it mounts; settle that entrance, not the empty page. */
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
     await settleAnimations(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
