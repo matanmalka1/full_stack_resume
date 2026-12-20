@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from ...domain.contracts.document import CVDocument
-from ...domain.contracts.drafts import DraftDocument
 from ...domain.contracts.knowledge import Profile
 from ...domain.contracts.validation import ValidationReport
 from ...domain.document import DocumentState, document_state, render_basis
@@ -31,14 +30,13 @@ from ..errors import (
     DOCUMENT_NOT_APPROVED,
     DOCUMENT_NOT_READY,
     ApplicationError,
-    ArtifactPayloadMissing,
     InfrastructureFailure,
     LineageBroken,
     PreconditionFailed,
     StateConflict,
     ValidationBlocked,
 )
-from ..ports import ArtifactStream, Renderer
+from ..ports import Renderer
 from ..ports.analysis_plans import AnalysisContextSourceReader, AnalysisKnowledgeSource
 from ..ports.documents import DocumentFileStore, DocumentStore, RenderedFiles
 from ..ports.transactions import TransactionManager, WriteTransaction
@@ -109,12 +107,25 @@ class RenderingService:
         require_hash(source.document, command.expected_document_hash)
         knowledge = self.load_knowledge(actor)
         state = document_state(source.document, current_basis(source.document, knowledge))
-        if state is not DocumentState.APPROVED:
+        if state is not DocumentState.APPROVED and not self._files_lost(source.document, state):
             raise PreconditionFailed(
                 f"only an approved document can be rendered; it is {state.value}",
                 code=DOCUMENT_NOT_APPROVED,
             )
         refuse_review_reasons(source.document, knowledge)
+
+    def _files_lost(self, document: CVDocument, state: DocumentState) -> bool:
+        """A Ready document whose PDF the disk no longer holds renders again.
+
+        Ready lives in the database, the files on the instance's own disk, which a
+        restart or a deploy does not keep. The same approved content and template make
+        the same files, so this restores Ready's files rather than changing anything.
+        """
+        return (
+            state is DocumentState.READY
+            and document.pdf_path is not None
+            and not self.files.holds(document.pdf_path)
+        )
 
     def prepare(self, actor: Actor, command: RenderCommand) -> PreparedRender:
         """Validate the content against the current context before any browser starts."""
@@ -290,10 +301,11 @@ class RenderingService:
             raise PreconditionFailed("the document has no content", code=DOCUMENT_NOT_READY)
         profile = knowledge.profiles.get(content.profile)
         filename = self.renderer.filename_for(profile.normalized_role, knowledge.candidate)
-        try:
-            stream = self.files.open_rendered_pdf(document.pdf_path)
-        except ArtifactPayloadMissing:
-            stream = self._rebuild_lost_files(document, content, profile, knowledge, filename)
+        # A file the disk lost (a restart keeps none) is refused as missing; the screen
+        # then asks for an ordinary render, which the worker runs one browser at a time.
+        # Rendering here instead started a second browser beside the API and the worker,
+        # and the 512 MB instance was killed for it.
+        stream = self.files.open_rendered_pdf(document.pdf_path)
         return DocumentPdfDelivery(
             application_id=application_id,
             document_id=document.id,
@@ -302,61 +314,6 @@ class RenderingService:
             size=stream.size,
             stream=stream,
         )
-
-    def _rebuild_lost_files(
-        self,
-        document: CVDocument,
-        content: DraftDocument,
-        profile: Profile,
-        knowledge: Knowledge,
-        filename: str,
-    ) -> ArtifactStream:
-        """Make a Ready document's files again when the disk no longer holds them.
-
-        The rendered files are working outputs on the server's own disk, which a
-        restart or a deploy does not keep. The document is Ready - its content, approval
-        and template are exactly what was rendered - so the render's composition makes
-        the same files from them. The result passes the render's own validation before it
-        is put back under the references the document already holds; nothing in the
-        database changes. Output that fails validation is discarded and the original
-        refusal stands.
-        """
-        if document.html_path is None or document.pdf_path is None:
-            raise ArtifactPayloadMissing("the document's rendered file is not stored")
-        try:
-            html_path, pdf_path = self.files.render_targets(document.application_id, new_id())
-        except (OSError, ValueError) as exc:
-            raise InfrastructureFailure(f"rendering failed: {exc}") from exc
-        rebuilt = RenderedFiles(
-            html=self.files.reference_for(html_path), pdf=self.files.reference_for(pdf_path)
-        )
-        try:
-            try:
-                self.renderer.render_html(
-                    content, html_path, knowledge.candidate, document.template
-                )
-                geometry = self.renderer.render_pdf(html_path, pdf_path)
-                report = self.renderer.validate_rendered(
-                    content,
-                    profile,
-                    html_path,
-                    pdf_path,
-                    geometry,
-                    knowledge.candidate,
-                    filename,
-                    document.template,
-                )
-            except ApplicationError:
-                raise
-            except (OSError, RuntimeError) as exc:
-                raise InfrastructureFailure(f"rendering failed: {exc}") from exc
-            if not report.passed:
-                raise ArtifactPayloadMissing("the document's rendered file is not stored")
-        except Exception:
-            self.files.discard(rebuilt)
-            raise
-        self.files.restore(RenderedFiles(html=document.html_path, pdf=document.pdf_path), rebuilt)
-        return self.files.open_rendered_pdf(document.pdf_path)
 
     def preview_document(
         self, actor: Actor, application_id: str, template: str | None = None

@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ApplicationDetail } from "@/api/contracts";
-import { HASH, cvDocument, detail, json, renderRoute } from "@/test/fixtures";
+import { HASH, cvDocument, detail, json, operation, renderRoute } from "@/test/fixtures";
 import { ReadyPage } from "./ReadyPage";
 
 afterEach(() => {
@@ -22,22 +22,22 @@ const readyDetail = (overrides: Partial<ApplicationDetail> = {}): ApplicationDet
   });
 
 /* One answer per resource the screen reads. */
-const stubReads = (projection: ApplicationDetail, pdfRefused = false) => {
+const refusal = (code: string) =>
+  json({ type: `about:blank#${code.toLowerCase()}`, title: "Precondition Failed", status: 412, code, detail: "" }, 412);
+
+/* `pdfRefusals`: the codes the PDF answers with, one per request, before it is served. */
+const stubReads = (projection: ApplicationDetail, pdfRefusals: string[] = []) => {
+  const refusals = [...pdfRefusals];
   const fetchMock = vi.fn((input: string | URL | Request) => {
     const url = String(input);
-    if (url.includes("/document/pdf?") && pdfRefused) {
-      return Promise.resolve(
-        json(
-          {
-            type: "about:blank#artifact_payload_missing",
-            title: "Precondition Failed",
-            status: 412,
-            code: "ARTIFACT_PAYLOAD_MISSING",
-            detail: "the document's rendered file is not stored",
-          },
-          412,
-        ),
-      );
+    if (url.includes("/document/pdf?") && refusals.length > 0) {
+      return Promise.resolve(refusal(refusals.shift() ?? ""));
+    }
+    if (url.endsWith("/document/render")) {
+      return Promise.resolve(json(operation(), 202, { Location: "/api/v1/operations/op-render" }));
+    }
+    if (url.endsWith("/operations/op-render")) {
+      return Promise.resolve(json({ ...operation(), status: "succeeded", phase: "completed", is_terminal: true }));
     }
     if (url.endsWith("/document/decision-markdown")) {
       return Promise.resolve(json({ application_id: "app-1", document_id: "doc-1", markdown: "# Decision" }));
@@ -133,21 +133,26 @@ describe("ReadyPage", () => {
     expect(file.type).toBe("application/pdf");
   });
 
-  it("on a phone, says a refused PDF on the screen instead of opening the refusal", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: true,
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    const share = vi.fn(() => Promise.resolve());
-    Object.assign(navigator, { share, canShare: () => true });
-    stubReads(readyDetail(), true);
+  it("renders again a PDF the server's disk lost, then offers it", async () => {
+    const fetchMock = stubReads(readyDetail(), ["ARTIFACT_PAYLOAD_MISSING"]);
     renderReady();
 
+    /* While the worker makes the file again, the link waits rather than opening a refusal. */
+    const preparing = await screen.findByRole("link", { name: "מכין את ה־PDF…" });
+    expect(fireEvent.click(preparing)).toBe(false);
     const download = await screen.findByRole("link", { name: "הורדת PDF" });
-    expect(fireEvent.click(download)).toBe(false);
+    expect(download).toHaveAttribute("href", `/api/v1/applications/app-1/document/pdf?v=${HASH}`);
+    const renders = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/document/render"));
+    expect(renders).toHaveLength(1);
+    expect(screen.queryByText("לא ניתן להכין את קובץ ה־PDF")).not.toBeInTheDocument();
+  });
+
+  it("says a PDF refused for another reason on the screen, and renders nothing", async () => {
+    const fetchMock = stubReads(readyDetail(), ["DOCUMENT_NOT_READY"]);
+    renderReady();
+
     expect(await screen.findByText("לא ניתן להכין את קובץ ה־PDF")).toBeInTheDocument();
-    expect(share).not.toHaveBeenCalled();
+    expect(fireEvent.click(screen.getByRole("link", { name: "הורדת PDF" }))).toBe(false);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/document/render"))).toBe(false);
   });
 });
