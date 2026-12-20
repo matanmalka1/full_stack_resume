@@ -66,7 +66,10 @@ export const StepFrame = ({
   return (
     <section
       aria-labelledby="route-heading"
-      className={cx("page-frame cv-page-enter flex flex-col gap-5 max-lg:gap-3.5", measure === "form" && "[--page-measure:55rem]")}
+      className={cx(
+        "page-frame cv-page-enter flex flex-col gap-5 max-lg:gap-3.5",
+        measure === "form" && "[--page-measure:55rem]",
+      )}
     >
       {/* One wrapping row whose parts are ordered per width: a wide screen reads back,
           heading, commands, then the rail on a row of its own; a phone reads the chevron
