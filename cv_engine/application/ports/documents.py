@@ -180,3 +180,11 @@ class DocumentFileStore(Protocol):
     def open_rendered_pdf(self, reference: str) -> ArtifactStream:
         """Contained read of a document's current PDF; a missing file is an error."""
         ...
+
+    def restore(self, files: RenderedFiles, rebuilt: RenderedFiles) -> None:
+        """Move a rebuilt attempt's files to the references a document already holds.
+
+        For files the disk lost (a container's disk does not outlive a restart): the
+        document keeps its references, and the files appear under them again.
+        """
+        ...

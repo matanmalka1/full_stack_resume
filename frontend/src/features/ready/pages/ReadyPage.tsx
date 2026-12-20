@@ -108,14 +108,19 @@ export const ReadyPage = () => {
 
   const canDownload = ready && documentHash !== null;
   /* On a phone the PDF is fetched ahead and shared as a file (see `documentPdfFileQueryOptions`).
-     Until it arrives, or where sharing a file is not offered, the link below works as it
-     does on a wide screen. */
+     There the link is never followed: in an app opened from the Home Screen a refusal
+     would open as a bare page with no way back. A tap before the file arrives waits for
+     it, and a refusal is said on this screen. Where sharing a file is not offered, the
+     link works as it does on a wide screen. */
   const sharePdf = isPhone && canShareFiles();
   const pdfFileQuery = useQuery({
     ...documentPdfFileQueryOptions(applicationId, documentHash ?? ""),
     enabled: sharePdf && canDownload,
   });
   const pdfFile = sharePdf ? pdfFileQuery.data : undefined;
+  const pdfPreparing = sharePdf && canDownload && pdfFileQuery.isPending;
+  const [pdfErrorShown, setPdfErrorShown] = useState(false);
+  const pdfError = sharePdf && pdfErrorShown ? pdfFileQuery.error : null;
 
   if (applicationQuery.error !== null) {
     /* A failed read owns the whole route surface, including its 404 frame. */
@@ -137,7 +142,16 @@ export const ReadyPage = () => {
         className={buttonClasses("primary", "w-full shadow-action", isPhone ? "large" : "default")}
         href={documentPdfHref(applicationId, documentHash)}
         key="download-pdf"
+        aria-busy={pdfPreparing || undefined}
         onClick={(event) => {
+          if (sharePdf && pdfFile === undefined) {
+            event.preventDefault();
+            if (pdfFileQuery.isError) {
+              setPdfErrorShown(true);
+              void pdfFileQuery.refetch();
+            }
+            return;
+          }
           setDownloadStarted(true);
           if (pdfFile === undefined || !navigator.canShare({ files: [pdfFile] })) return;
           event.preventDefault();
@@ -149,7 +163,7 @@ export const ReadyPage = () => {
         }}
       >
         <Download aria-hidden="true" className="size-icon-lg" />
-        {downloadStarted ? "הורדת PDF שוב" : "הורדת PDF"}
+        {pdfPreparing ? "מכין את ה־PDF…" : downloadStarted ? "הורדת PDF שוב" : "הורדת PDF"}
       </a>
     );
 
@@ -347,6 +361,14 @@ export const ReadyPage = () => {
           {/* Takes what a short page leaves of the screen, so the bar stands at its bottom
               edge; the bar stays a child of the frame so `sticky` can pin it. */}
           <div aria-hidden="true" className="min-h-6 flex-1" />
+          {pdfError === null ? null : (
+            <ErrorCallout
+              className="mb-3"
+              error={pdfError}
+              fallbackDetail="קורות החיים עצמם לא השתנו. אפשר לנסות שוב בעוד רגע."
+              title="לא ניתן להכין את קובץ ה־PDF"
+            />
+          )}
           <CommitBar primary={downloadButton} {...(finish === null ? {} : { secondary: finish })} />
         </>
       ) : null}

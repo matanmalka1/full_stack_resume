@@ -1,7 +1,7 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { invalidateApplicationViews } from "./applications";
-import { type ApiPath, apiRequest } from "./client";
+import { ApiProblem, type ApiPath, apiRequest } from "./client";
 import type {
   ApiSchemas,
   BuildFromAnalysisRequest,
@@ -127,6 +127,19 @@ const filenameFrom = (disposition: string | null): string => {
   return disposition?.match(/filename="([^"]+)"/i)?.[1] ?? "cv.pdf";
 };
 
+/* The refusal as the rest of the client carries it, so the screen words it from its code. */
+const pdfProblem = async (response: Response): Promise<ApiProblem> => {
+  const body: unknown = await response.json().catch(() => null);
+  const named = typeof body === "object" && body !== null && "code" in body && typeof body.code === "string";
+  return new ApiProblem({
+    type: "about:blank#ready-pdf",
+    title: "Ready PDF unavailable",
+    status: response.status,
+    code: named ? (body as { code: string }).code : "UNEXPECTED_HTTP_ERROR",
+    detail: `HTTP ${response.status} for the Ready PDF`,
+  });
+};
+
 export const documentPdfFileQueryOptions = (applicationId: string, documentHash: string) =>
   queryOptions({
     queryKey: ["document-pdf-file", applicationId, documentHash] as const,
@@ -135,7 +148,7 @@ export const documentPdfFileQueryOptions = (applicationId: string, documentHash:
         headers: { Accept: "application/pdf" },
         signal,
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status} for the Ready PDF`);
+      if (!response.ok) throw await pdfProblem(response);
       const blob = await response.blob();
       return new File([blob], filenameFrom(response.headers.get("Content-Disposition")), {
         type: "application/pdf",
