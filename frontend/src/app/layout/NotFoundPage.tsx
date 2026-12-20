@@ -14,7 +14,7 @@ import { routePaths } from "@/navigation/routePaths";
 export const NotFoundPage = () => (
   <section
     aria-labelledby="route-heading"
-    className="page-frame flex min-h-[70dvh] flex-col lg:min-h-[calc(100dvh-5rem)] items-center justify-center gap-4.5 text-center"
+    className="page-frame cv-page-enter flex min-h-[70dvh] flex-col lg:min-h-[calc(100dvh-5rem)] items-center justify-center gap-4.5 text-center"
   >
     {/* Drawn as generated content: it is a decoration, deliberately paler than any text
         may be, and the heading under it says the same thing in words. */}

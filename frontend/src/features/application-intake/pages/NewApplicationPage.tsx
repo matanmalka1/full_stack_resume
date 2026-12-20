@@ -234,7 +234,7 @@ export const NewApplicationPage = () => {
   return (
     <section
       aria-labelledby="route-heading"
-      className="page-frame flex flex-col gap-5 [--page-measure:51.25rem] max-lg:gap-4.5"
+      className="page-frame cv-page-enter flex flex-col gap-5 [--page-measure:51.25rem] max-lg:gap-4.5"
     >
       {/* A phone's header: the way out as a close mark - nothing has been created yet, so
           leaving is cancelling - and where the draft stands. */}

@@ -826,7 +826,13 @@ dialog::backdrop {
    page one after another, the way an iPhone fills a table. A list that only changes
    (a search, a page of results) animates only the rows that are new, since React keeps
    the rest mounted. Every one of these is collapsed by `prefers-reduced-motion` below,
-   delays included, so a reader who asked for less motion never waits on a hidden row. */
+   delays included, so a reader who asked for less motion never waits on a hidden row.
+
+   These fill backwards only, never forwards: a transform animation that is still
+   filling makes its element the containing block of every `position: fixed`
+   descendant, so a floating button or a phone action bar inside the page would ride
+   with the scroll instead of staying on the screen. The end state is the element's own
+   style, so nothing is lost by letting the animation end. */
 @keyframes cv-page-enter {
   from {
     opacity: 0;
@@ -839,7 +845,7 @@ dialog::backdrop {
 }
 
 .cv-page-enter {
-  animation: cv-page-enter 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: cv-page-enter 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 @keyframes cv-row-enter {
@@ -856,7 +862,7 @@ dialog::backdrop {
 /* Only the first rows are staggered: past the eighth a reader is scrolling, not
    watching the list fill, and a long tail would hold the page's end back. */
 .cv-stagger > * {
-  animation: cv-row-enter 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: cv-row-enter 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   animation-delay: calc(min(var(--cv-stagger-index, 8), 8) * 35ms + 60ms);
 }
 .cv-stagger > :nth-child(1) {
@@ -945,11 +951,11 @@ dialog::backdrop {
   }
 
   .cv-push-forward {
-    animation: cv-push-forward 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: cv-push-forward 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
 
   .cv-push-back {
-    animation: cv-push-back 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: cv-push-back 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
 
   .cv-title-in {

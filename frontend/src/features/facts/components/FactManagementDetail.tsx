@@ -79,7 +79,7 @@ export const FactManagementDetail = ({
   return (
     <section
       aria-labelledby="route-heading"
-      className={cx("page-frame w-full [--page-measure:65rem]", correctable && "max-lg:pb-24")}
+      className={cx("page-frame cv-page-enter w-full [--page-measure:65rem]", correctable && "max-lg:pb-24")}
       key={fact.fact_id}
     >
       {/* A wide screen's breadcrumb, with the fact's menu at its end. A phone has neither

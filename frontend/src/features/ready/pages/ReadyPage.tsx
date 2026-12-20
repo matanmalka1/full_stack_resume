@@ -153,7 +153,7 @@ export const ReadyPage = () => {
   return (
     <section
       aria-labelledby="route-heading"
-      className="page-frame max-lg:flex max-lg:min-h-[calc(100dvh-2.5rem)] max-lg:flex-col"
+      className="page-frame cv-page-enter max-lg:flex max-lg:min-h-[calc(100dvh-2.5rem)] max-lg:flex-col"
     >
       {/* Where the screen sits: on a phone the heading's own row - the way back to the
           Application, the heading with who the CV is for under it, and the template - on a

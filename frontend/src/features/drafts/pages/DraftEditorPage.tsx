@@ -442,7 +442,7 @@ export const DraftEditorPage = () => {
           approval. */}
       <section
         aria-labelledby="route-heading"
-        className="page-frame flex flex-col gap-5 max-lg:min-h-[calc(100dvh-2.5rem)] max-lg:gap-3.5"
+        className="page-frame cv-page-enter flex flex-col gap-5 max-lg:min-h-[calc(100dvh-2.5rem)] max-lg:gap-3.5"
       >
         <DraftHeader
           actions={
