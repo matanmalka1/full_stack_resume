@@ -29,7 +29,9 @@ container (`CLAUDE_CODE_REMOTE=true`), run `./scripts/cloud-db.sh` first.
 - **User isolation.** Every query and command is scoped to the signed-in user. A record
   reachable by another user is a bug of the highest severity.
 - **Don't destroy history.** Audit records, fact events, and the AI call log are records
-  of what happened. Don't rewrite or delete them.
+  of what happened. Don't rewrite or delete them. One exception: a user's own account
+  deletion removes everything they own, these records included, and leaves one anonymous
+  audit record (`docs/spec/decisions.md` U7). Nothing else deletes them.
 - **React talks to the backend only through the FastAPI API.** Logic lives in the
   application layer, not in routers.
 - **Cloud work** lands on its own branch and reaches `main` through a pull request.

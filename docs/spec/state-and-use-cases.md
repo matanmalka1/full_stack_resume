@@ -2,7 +2,8 @@
 
 States, commands, queries, preconditions, outcomes, and the action policy the API
 returns. Product behavior: [`product-spec.md`](product-spec.md). Section numbers are
-cited from code; keep them stable.
+cited from code; keep them stable. A decided change not yet built is marked *Decided,
+not built (Uxx)*: [`decisions.md`](decisions.md).
 
 ## 1. Purpose
 
@@ -33,6 +34,9 @@ Immutable or append-only:
 - a terminal Operation
 
 There is no approval history and no draft history.
+
+*Decided, not built (U7):* deleting an account removes every record above for that
+user, immutable ones included, and leaves one anonymous audit record.
 
 ## 3. The CVDocument and its basis
 
@@ -123,6 +127,9 @@ passed      checked_basis == basis AND passed = true
 
 An outdated report is still returned for display; it authorizes nothing.
 
+*Decided, not built (U2):* `failed` goes. A check of the current basis is `passed`,
+with or without warnings.
+
 ## 6. Why nothing goes stale
 
 - A content edit or re-pin changes `document_hash` and the basis, outdating every
@@ -155,6 +162,9 @@ actions:
 A review reason blocks `approve` and `render` (412, `code` = the first
 reason). It does not block editing or regeneration.
 
+*Decided, not built (U1, U14):* both review reasons go. A changed or deleted fact only
+moves the basis (§6).
+
 Analysis issues, Fit, and gaps are not review reasons and block nothing.
 
 ## 8. Warnings, blockers, and failures
@@ -170,7 +180,7 @@ Warning codes:
   job text other than the current one.
 - `PROFILE_CHANGED`: `built_with` differs from the current Profile version.
 - `FACT_SUPERSEDED`: a canonical fact `replaces` a dependent fact. (Goes away once
-  `edit_fact` ships, §17.)
+  `edit_fact` ships, §17; decided, U14.)
 - `REQUIREMENT_NOT_IN_DOCUMENT`: the document has content and is on the current
   analysis, and a requirement of that analysis that is `mandatory`, `matched` or
   `partial`, and lists supporting facts has none of them among the facts the content
@@ -247,7 +257,7 @@ An allowed action is available unless a blocker withholds it:
 | `WRITING_REVIEW_IN_PROGRESS` | `review_writing`, while a `review_writing` is the active Operation |
 | `DOCUMENT_OPERATION_IN_PROGRESS` | `build_from_analysis`, `confirm_and_use_fact`, `create_draft`, `edit`, `regenerate_section`, `regenerate_claim`, `review_writing`, `check`, `approve`, `render`, while a `create_draft`, `regenerate_section`, `regenerate_claim`, or `render_document` is queued or running |
 | any review reason code (§7) | `approve`, `render` |
-| `VALIDATION_FAILED` | `approve`, while `content_check = failed` |
+| `VALIDATION_FAILED` | `approve`, while `content_check = failed` (*Decided, not built (U2):* goes) |
 | `JOB_TEXT_CHANGED` | `create_draft`, while the document's analysis read a job text other than the current one |
 
 `download_pdf` has no blocker.
@@ -308,6 +318,10 @@ runner, and resulting status.
 The runner repeats an Operation for no other reason. A provider call is retried at most once where
 safe (architecture.md §11); a browser that fails to start is started once more.
 
+*Decided, not built (F1):* a new failure code for an AI Operation refused because its
+cost estimate exceeds what is left of the user's monthly cap. It is refused before any
+call, and nothing else is blocked.
+
 - `PROVIDER_RATE_LIMITED`: throttled; retry later. `PROVIDER_QUOTA_EXHAUSTED`: billing
   limit; fix the account, then retry.
 - `PROVIDER_NOT_CONFIGURED`: no provider; nothing sent. `PROVIDER_REFUSED`: the provider
@@ -354,6 +368,10 @@ NULL if none), the Profile's `maximum`, and `trimmed`, one entry per line droppe
 (product-spec §10). A dropped line is removed from `withheld_claims`. Recorded at the
 time, never reconstructed. `page_fit` is NULL on every other Operation, on any
 Operation that did not succeed, and on one cancelled before activation.
+
+*Decided, not built:* `withheld_claims` and the claim review reason go (U2). `page_fit`
+lists lines proposed for removal instead of lines removed, and the draft is written
+untrimmed (U13).
 
 ## 12. Application commands
 
@@ -515,6 +533,10 @@ reviewed evidence (product-spec §10.1). AI wording is reviewed line by line; fa
 lines are withheld (§11). Unsupported manual text is saved as a pending claim and
 cannot pass the check.
 
+*Decided, not built (U2):* no proof and no review gate. AI wording is linked to the
+facts it was written from; manual text is saved as written, linked or not, and never
+blocks approval.
+
 ### `read_document(application_id)`
 
 Returns the document (§20) with `document_hash` as ETag. 404 before the document
@@ -559,6 +581,10 @@ Operations against `expected_document_hash`, a section or claim, and an optional
 instruction (404 if unknown). They reword already-linked facts and do not choose new
 ones. `regenerate_claim` with `keep_text` reviews the claim as written; it requires a
 pending claim linked to at least one fact.
+
+*Decided, not built (U10):* the instruction is the user's own words, recorded in the AI
+call log. A document chat proposes changes only through these two Operations; it keeps
+no history.
 
 ### Previews
 
@@ -619,12 +645,26 @@ filename and the document hash as ETag.
 ### `export_decision_markdown(application_id)`
 
 Markdown provenance export of the current document: analysis, dependent facts, content
-report.
+report. *Decided, not built (U8):* removed with its route.
+
+### PDF on a wiped disk
+
+`render_document` also admits a Ready document whose PDF the file store no longer
+holds; the Ready page queues it once and reads the file when it succeeds. A Ready
+document whose PDF is present is still refused. The download never renders: a missing
+file is `ARTIFACT_PAYLOAD_MISSING` (412). The render uses the document's current
+template (decisions.md U16).
 
 ## 17. Knowledge commands
 
 Facts are per user in PostgreSQL; each mutation is one transaction (architecture.md
 §7.2). Another user's fact is 404. Statuses: `pending`, `canonical`, `deleted`.
+
+*Decided, not built (U1, U14, U11):* `pending` goes with `confirm_fact`,
+`edit_pending_fact`, and the confirming half of `confirm_and_use_fact`; `edit_fact`
+applies to any fact that is not deleted, with no `confirm` flag; `delete_fact` stays.
+A new command returns AI fact proposals from text the user supplies; it writes nothing,
+and the user creates each fact they keep with the ordinary create command.
 
 ### Reads
 
@@ -725,9 +765,13 @@ Writable: `ui_theme`, `ui_density`, `ui_text_size`, `default_ai_model`,
 `edit_version` (409 on mismatch); the client keeps local edits and lets the user
 reapply.
 
+*Decided, not built (F1):* the user's own provider key (write-only), provider and model,
+and a read of this month's cost against the cap.
+
 ## 19b. Maintenance commands
 
-Operator CLI only, across all users.
+Operator CLI only, across all users. *Decided, not built (U15):* runs on a schedule in
+the worker and emails the operator when `passed` is false.
 
 ### `reconcile()`
 
@@ -839,10 +883,28 @@ rotates the current one.
 
 No route deactivates or deletes an account.
 
+### Decided, not built (U7, U9, F2, F3)
+
+- `sign_up(email, password)`: open, rate limited per IP and per day; the account is
+  usable after the emailed verification link is followed.
+- `verify_email(token)`, `request_password_reset(email)` (same answer whether or not the
+  email exists), `reset_password(token, new_password)` (single-use, short-lived token;
+  revokes every session).
+- `change_email(new_email)`: takes effect when the link sent to the new address is
+  followed.
+- `sign_in_with(provider)` for Google and LinkedIn: joins an existing account only by a
+  verified email; a provider account can add a password and link the other provider.
+- `list_sessions()` / `revoke_session(session_id)`.
+- `delete_account()`: re-authentication by password, or by the provider for an account
+  without one; hard-deletes everything the user owns (decisions.md U7).
+- Admin routes, for the `admin` role only: list users with their AI cost, change a
+  user's cap, block a user. They never return a user's content.
+
 ### Operator commands
 
 `create-user`, `set-password`, `import-knowledge`, and `export-knowledge` are CLI
 commands (architecture.md §18.7). `set-password` revokes every session of the user.
+*Decided, not built (U15):* all four go, with no replacement for import and export.
 
 ### Codes
 

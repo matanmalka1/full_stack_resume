@@ -1,6 +1,8 @@
 # CV Application Product Specification
 
-What the product does, as implemented. Work not yet built is marked *not built*.
+What the product does, as implemented. Work not yet built is marked *not built*; a
+decided change not yet built is marked *Decided, not built (Uxx)* and described in
+[`decisions.md`](decisions.md).
 Section numbers are cited from code and tests; keep them stable.
 
 ## תקציר
@@ -22,6 +24,7 @@ Section numbers are cited from code and tests; keep them stable.
   runtime.
 - [`test-and-acceptance-plan.md`](test-and-acceptance-plan.md): tests and release
   checks.
+- [`decisions.md`](decisions.md): decided changes not yet built.
 
 Where another document owns a mechanism, this one links to it instead of restating it.
 
@@ -31,7 +34,8 @@ A signed-in user can create a job application, analyze the job, get and edit a C
 built from their facts, approve it, and render an ATS-readable PDF — through the Web
 client, without seeing another
 user's data. The UI never requires entity IDs, hashes, paths, or architecture
-knowledge; those appear only in provenance views.
+knowledge; those appear only in provenance views. *Decided, not built (U4):* no
+provenance views; IDs and hashes stay internal.
 
 Development and sales are both supported tailoring targets.
 
@@ -54,6 +58,7 @@ refuses a fact that is not canonical, not in the section's pool, or has no rende
 the document language, and keeps the document structure intact. Section budgets, tags,
 per-role minimums, and Profile pins are sent as guidance and not enforced. The page
 limit is: the new draft is measured and trimmed to fit before it is written (§10).
+*Decided, not built (U13):* the trim becomes a proposal the user accepts.
 
 There is no rules-based analysis or drafting. Without a provider, new analyses and
 drafts are unavailable and the UI offers configuration or retry; a provider failure
@@ -72,7 +77,10 @@ without a provider.
 - React is the interface; FastAPI is the only user-facing adapter. The worker executes
   Operations through the same application layer.
 - Two processes (API and worker) over one PostgreSQL database, authentication always
-  on. *Not built:* hosted deployment over HTTPS; today it binds to loopback.
+  on. Hosted on Render's free tier: one container runs migrations, the worker, and the
+  API (`scripts/serve.sh`) over a Neon database (decisions.md A1). *Not built:* the
+  Host allowlist and HSTS (§15). An idle worker stops touching the
+  database, so an external pinger (README) can keep the service awake (U16).
 - macOS is the primary target. The UI supports current Chrome/Chromium; PDFs render
   with Playwright-managed Chromium.
 
@@ -81,7 +89,8 @@ without a provider.
 - Hebrew, RTL, desktop-first Web UI with light/dark/system theme and quick application
   switching.
 - Job intake: company, role, pasted text, optional URL, `.txt` file read in the
-  browser, and a browser-local recovery copy of the unsent form.
+  browser, import from a link (§8), and a browser-local recovery copy of the unsent
+  form. *Decided, not built (U5):* the `.txt` input goes.
 - Duplicate warnings with explicit acknowledgement (§8).
 - Editable job text (§8).
 - AI job analysis with requirements, coverage, gaps, Fit, and issues; a form to change
@@ -95,33 +104,50 @@ without a provider.
 - Content check, explicit approval, rendering with PDF/ATS validation, and Ready.
 - Facts screen ("מאגר העובדות"): list, inspect, create, correct, delete, attach to
   Profile sections; create a fact from a claim; `Confirm and use` (attach in one step).
-  *Not built:* editing a canonical fact in place (§17).
+  *Not built:* editing a canonical fact in place (§17). *Decided, not built (U14):*
+  edit and delete any fact at any time.
 - CV library (in preparation and Ready, with preview and search). An Application has no
   screen of its own: it opens on the step its CV waits on, and every step's ⋮ menu holds
   its details, the posting edit, and soft delete.
-- Recruiter PDF download and a provenance Markdown export.
+- Recruiter PDF download and a provenance Markdown export. *Decided, not built (U8):*
+  the Markdown export goes; the PDF is the only export.
 - Cancellable, retryable Operations for AI work and rendering.
 - Settings (§15), a health endpoint, and operator maintenance commands (§16).
+- *Decided, not built:* sign-up, email verification, password reset, account deletion,
+  and Google and LinkedIn sign-in (U7, U9); an admin screen (decisions.md F2); a
+  per-user AI cost cap (F1); a per-Operation instruction and a document chat (U10);
+  AI fact proposals from the user's own text (U11); AI cleanup of an imported posting
+  (U12).
 
 ## 5. Explicit non-goals
 
-- More than one candidate per user; roles, teams, sharing, or an admin UI.
-- Self sign-up, email verification or reset, SSO, MFA, social login, or running without
-  authentication.
+Items struck by a decision stay listed until it ships.
+
+- More than one candidate per user; teams or sharing. Roles and an admin UI: *Decided,
+  not built (F2):* an `admin` role with a small admin screen.
+- SSO, MFA, or running without authentication. Self sign-up, email verification and
+  reset, and social login: *Decided, not built (U7, U9).*
 - Sync, extra databases, or an ORM.
-- Fetching jobs from URLs or LinkedIn, parsing job PDFs, arbitrary uploads or imports.
-- Rules-based analysis, other AI providers, arbitrary model IDs, or user prompts.
+- Parsing job PDFs, arbitrary uploads or imports. Importing a posting from a link is
+  built (§8).
+- Rules-based analysis or arbitrary model IDs. OpenAI and Anthropic are built (§12).
+  User prompts: *Decided, not built (U10):* a per-Operation instruction and a document
+  chat.
 - Cover letters, messages, emails, or other document types.
 - AI extracting facts from edited text, a posting, or anything else on its own. The one
   exception: AI drafts a fact from the user's own explicit answer to a gap question
-  (§9.1); it is worded from the answer only and is usable at once (§17).
+  (§9.1); it is worded from the answer only and is usable at once (§17). *Decided, not
+  built (U11):* AI proposes facts from text the user gives it, never from a posting;
+  the user saves each one.
 - Web editing of Profiles, policies, prompts, or rules.
 - Archive or retirement states for facts.
 - WYSIWYG editing, section reordering, drag-and-drop.
 - CV revision history or version comparison.
 - Recording sends or tracking the recruitment process (status, next action, timeline).
 - Mobile-first flows, notifications, calendar, charts, analytics, CSV export,
-  WebSocket/SSE progress, automatic updates, built-in backup.
+  WebSocket/SSE progress, automatic updates, built-in backup (decisions.md F4).
+- Import or export of a user's facts (decisions.md U15).
+- Legal pages (privacy policy, terms), for now (U7).
 
 ## 6. Core invariants
 
@@ -130,7 +156,9 @@ without a provider.
    Another user's record behaves exactly like a missing one (§22).
 3. Each Application has exactly one `CVDocument`, created with its first analysis.
 4. JobAnalysis, AI call records, audit/fact events, gap questions and their answers,
-   and finished Operations are immutable. Database triggers enforce this.
+   and finished Operations are immutable. Database triggers enforce this. *Decided, not
+   built (U7):* deleting an account deletes all of them for that user, leaving one
+   anonymous audit record.
 5. Editing an approved or Ready document is always allowed and returns it to draft.
 6. Approval and Ready are derived on read by comparing `approved_basis` with the current
    `basis` and `rendered_basis` with the current `render_basis` (state-and-use-cases.md
@@ -141,6 +169,10 @@ without a provider.
 8. Approval requires a passing content check of the exact current basis.
 9. Unsupported, pending, unlinked, or unreviewed claims can be saved but block approval.
 10. Wording is supported only by a deterministic proof or a passing review (§10.1).
+
+    *Decided, not built (U2):* 9 and 10 go, and 8 becomes a check that reports warnings
+    only. The user is the last editor; AI wording is still written only from the
+    user's facts and linked to them.
 11. AI output is a proposal; validation and an application commit decide what becomes
     state.
 12. AI failure never falls back silently. A withheld line (§10.1) keeps its previous
@@ -154,7 +186,8 @@ without a provider.
 18. *(removed)*
 19. Queries never expose a partially committed mutation.
 20. `delete_application` and `delete_fact` are soft deletes. A deleted item leaves
-    default listings but stays reachable by ID with its records preserved.
+    default listings but stays reachable by ID with its records preserved. *Decided,
+    not built (U7):* account deletion is a hard delete.
 21. Concurrency is handled by the document hash, optimistic versions, unique-index
     claims, idempotency keys, and commit-time precondition checks.
 22. A fresh installation starts with an empty database and no users.
@@ -182,7 +215,15 @@ discard entered values. A successful creation clears the copy.
 
 `create_application` is synchronous and calls no AI. It stores the exact text with a
 hash (`job_text_hash`) and a normalized hash for deduplication. A `.txt` file only fills
-the text area. The URL is stored for reference, never fetched, and must be `http(s)`.
+the text area. The URL is stored for reference and must be `http(s)`.
+
+**Import from a link.** Before creation the user can have the server fetch a posting's
+page and extract its text (`posting_import.py`), with no AI; a LinkedIn job link is
+read through LinkedIn's guest page, and a link that lands on the site's home page is
+refused as a removed posting. The result fills the form; nothing is saved until the
+user creates the Application. *Decided, not built (U12):* the AI cleans the extracted
+text and identifies company and role, shown before saving. *Decided, not built (U5):*
+the `.txt` input goes.
 
 Duplicates (same URL, same normalized text, or similar company/title) are checked before
 and inside creation, excluding deleted Applications. An unacknowledged match is refused
@@ -219,7 +260,8 @@ by the page-fit trim (§10), or by editing - is reported as `REQUIREMENT_NOT_IN_
 blocks nothing.
 
 Review reasons — a fact the document uses that is pending or deleted
-(state-and-use-cases.md §7) — block approve and render.
+(state-and-use-cases.md §7) — block approve and render. *Decided, not built (U1,
+U14):* both go; a changed or deleted fact only outdates the document's stamps.
 
 When automatic generation is on (off by default), the analysis that creates the
 document also queues `create_draft`, with the model and effort fixed when it is queued.
@@ -312,6 +354,10 @@ trim, reported `trimmed`. A dropped line leaves
 the Operation's withheld lines too. The UI lists the dropped lines; a line the user adds back
 by editing is a new pending line (§10.1). `regenerate_section` and `regenerate_claim` are not fitted.
 
+*Decided, not built (U13):* the draft is written untrimmed, and the lines this rule
+would drop are offered as a proposal the user accepts, changes, or ignores. Rendering
+still fails while the document is over the limit.
+
 The editor shows sections and claims; each claim has its text, linked facts, status,
 warnings, and edit, regenerate, and remove controls. Section order comes from the
 Profile; claims can be reordered within a section. Undo/redo is client-side. The
@@ -321,6 +367,11 @@ Any claim can be removed. Free-text edits are always saved; unsupported ones are
 unsafe and block approval until they are supported (§10.1), resolved through the fact
 lifecycle (§17), or removed. Unlinked text needs fact links before review. AI never
 turns edited text into a fact.
+
+*Decided, not built:* free text, linked or not, is saved and never blocks approval
+(U2). The AI proposes facts from an edited line when the user asks, and the user saves
+each one (U11). `regenerate_section` and `regenerate_claim` take a short user
+instruction, and a document chat proposes changes through them (U10).
 
 `regenerate_section` and `regenerate_claim` rewrite through the same writer-and-reviewer
 path. `regenerate_claim` with `keep_text` sends the user's own line to review as
@@ -371,6 +422,10 @@ facts the review read, and the reviewer's explanation, as recorded at the time. 
 can keep the document, edit or remove the line, retry, or add facts. There is no manual
 override that accepts a rejected line.
 
+*Decided, not built (U2):* this whole section goes. Wording is written from the user's
+facts and linked to them, with no support review, no withheld lines, and no
+clarification panel.
+
 ## 11. Validation, approval, rendering, and Ready
 
 Editing runs light checks. `check_document` runs the full content check;
@@ -382,6 +437,9 @@ and policy versions, plus section placement and fact eligibility. A failed check
 basis moves.
 
 Warnings never block. Anything that needs a decision is a blocker or review reason.
+
+*Decided, not built (U2):* the content check reports warnings only and never fails;
+approval needs only a check of the current basis.
 
 The content check also reports writing-style warnings, deterministically
 (`cv_engine/domain/writing_style.py`): `em-dash` (an em dash or `--` in a paragraph,
@@ -450,13 +508,23 @@ template change of an approved document. No chained flow bypasses a blocker.
 
 The Ready screen shows the file's facts, PDF download, and provenance (the decision
 explanation and the chosen facts), and offers editing. The content
-report stays with the editor.
+report stays with the editor. *Decided, not built (U4):* no provenance on the Ready
+screen.
+
+A Ready document whose PDF the disk no longer holds (a redeploy wipes the disk) is
+rendered again: render admission accepts it, and the Ready page asks the worker for one
+render and fetches the file when it succeeds. The download itself never renders.
+*Decided (U16):* the re-render uses the current template.
+
+*Decided, not built (U6):* only the PDF is downloadable; the HTML is internal.
 
 ## 12. AI behavior
 
-One OpenAI adapter (Responses API, strict Structured Outputs) implements the
-`AIProvider` port. Tasks are defined in `ai/contracts/task_contracts.json` with the
-prompt `ai/prompts/system.md`:
+Two adapters implement the `AIProvider` port: OpenAI (Responses API, strict Structured
+Outputs) and Anthropic (official SDK, structured outputs). A router sends each call to
+the adapter that serves its model (`ModelRoutedProvider`); a model whose key is not
+configured is refused as `PROVIDER_NOT_CONFIGURED`. Tasks are defined in
+`ai/contracts/task_contracts.json` with the prompt `ai/prompts/system.md`:
 
 - `propose_analysis` — requirements, coverage, shortfall, and classification.
 - `draft_resume` — facts chosen per section and their wording.
@@ -479,9 +547,15 @@ not a shortfall. Fit arithmetic: state-and-use-cases.md §13.
 Profile catalogue, and task policy. The UI tells the user that job text and facts are
 sent to the provider.
 
-**Configuration.** `OPENAI_API_KEY` comes from the environment only and is never
-stored, sent to React, or logged. Models come from a backend allowlist; reasoning effort
-is `low`/`medium`/`high`; both are fixed when an Operation is queued.
+**Configuration.** `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` come from the environment
+only and are never stored, sent to React, or logged. Models come from a backend
+allowlist; reasoning effort is `low`/`medium`/`high`; both are fixed when an Operation
+is queued.
+
+**Decided, not built (decisions.md F1).** A user may enter their own key; calls on it
+are not capped. Calls on the system's keys are capped at a monthly cost per user ($10,
+changeable by the admin), enforced by a price table and an estimate before each call;
+at the cap only AI Operations are refused. The user chooses provider and model.
 
 **AI call log.** Every provider call attempt is appended to `ai_calls`: sanitized
 response and its hash, model, outcome, error, usage, latency, contract and prompt
@@ -542,6 +616,9 @@ The settings read also carries `available_templates`, the template catalog.
 
 `provider_configured` is read-only; AI actions are disabled without a provider.
 
+*Decided, not built (F1):* the user's own AI key (stored encrypted, never returned),
+their provider and model, and a read-only view of this month's cost against the cap.
+
 ## 16. Storage, provenance, and retention
 
 Storage layout: architecture.md §6. Storage keys and paths are never API inputs.
@@ -551,12 +628,15 @@ Downloads are by ID, verify the hash, and use a friendly filename.
 warning. `facts_hash` covers only the facts the document uses.
 
 **Retention.** Analyses, audit and fact events, and the AI call log are kept forever. Replaced document content is not archived; superseded rendered files are
-deleted.
+deleted. *Decided, not built (U7):* deleting an account deletes all of these for that
+user; one anonymous audit record says an account was deleted and when.
 
 **Maintenance.** An operator CLI command, across all users: reconciliation verifies
 database integrity, AI-log hashes, and the fact trail and repairs nothing
 (state-and-use-cases.md §19b). Schema upgrade is `alembic upgrade head`; backups are
-the environment's job.
+the environment's job (Neon's own retention; no scheduled backup, decisions.md F4).
+*Decided, not built (U15):* reconciliation runs as a scheduled check in the worker and
+emails the operator on failure.
 
 ## 17. Knowledge lifecycle
 
@@ -576,6 +656,13 @@ Fact statuses are `canonical` and `deleted` (`pending` survives only on legacy f
   fact with `replaces`; it raises `FACT_SUPERSEDED` on documents using the original.
 - **Delete.** Confirmed soft delete, allowed even when in use; affected documents
   report `FACT_DELETED_REQUIRES_RESOLUTION`.
+
+*Decided, not built (U14, U1):* any fact can be edited in place or deleted at any time,
+each change appending a fact event. Lines linked to it are neither changed nor flagged;
+the documents that use it only go outdated through their basis. `FACT_SUPERSEDED`,
+`FACT_DELETED_REQUIRES_RESOLUTION`, the pending status, and confirmation go.
+*Decided, not built (U11):* the AI proposes facts from text the user gives it; proposals
+live only on screen until the user saves one.
 - **Attach.** Adds a canonical fact to a Profile section's pool, optionally pinned.
 - **Confirm and use.** Attaches in one command (confirming a legacy pending fact
   first); the next draft can use it.
@@ -596,8 +683,9 @@ A failed Operation carries a structured reason code the UI explains. The UI poll
 shows the backend's status and phase.
 
 Queued cancellation is immediate; running cancellation is best-effort and prevents
-activation. Retry creates a new Operation with the same model and effort. Operations
-are never retried automatically. Details: state-and-use-cases.md §11, §19;
+activation. Retry creates a new Operation with the same model and effort. An Operation
+interrupted by a deploy or restart is queued again automatically, once; nothing else is
+retried automatically. Details: state-and-use-cases.md §11, §19;
 architecture.md §10.
 
 ## 19. API and UX contracts
@@ -617,13 +705,14 @@ state-and-use-cases.md §22.
   analysis and drafting with writer/reviewer; rejected-wording guidance; check →
   approve → render in the Web client; user accounts and per-user isolation; gap
   questions whose answers become facts on the analysis step.
-- **Not built:** hosted deployment (public origin, Host allowlist, HSTS) and editing a
-  canonical fact in place.
+- **Not built:** the Host allowlist and HSTS, and editing a canonical fact in place.
+- **Decided, not built:** everything in [`decisions.md`](decisions.md) not marked built.
 
 ## 21. Changing this document
 
 This document describes current behavior. Change it together with the code it
-describes.
+describes. A decided change is recorded in `decisions.md` and noted here as *Decided,
+not built*; when it ships, rewrite the section and drop the note.
 
 ## 22. Accounts and isolation
 
@@ -644,6 +733,14 @@ are stored only as a memory-hard hash. Users can sign in, sign out, sign out
 everywhere, and change their password, which ends other sessions. The operator resets
 forgotten passwords.
 
+*Decided, not built (U7, U9, U15, F2, F3):* open sign-up with email verification and a
+per-user AI cost cap, rate limited per IP and per day; sign-in with Google or LinkedIn,
+joined to an account only by a verified email; self-service password reset by email;
+email change confirmed by link; a list of signed-in devices; real account deletion after
+re-authentication; an `admin` role with a screen for users, costs, caps, and blocking,
+never showing a user's content. The operator commands for users go. Email goes out
+through Gmail SMTP behind one port.
+
 **Sessions** expire, can be revoked, and are carried only in an `HttpOnly`, `Secure`,
 `SameSite=Lax` cookie. No valid session is `401`, and the client returns to sign-in.
 
@@ -651,4 +748,5 @@ forgotten passwords.
 and never logs passwords or session secrets.
 
 **Not included:** account deletion, per-user AI quota, worker fairness between users,
-and account-event audit.
+and account-event audit. (The first two, and account-event audit for sign-up and reset,
+are decided: U7, F1.)
