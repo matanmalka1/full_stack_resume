@@ -10,7 +10,6 @@ import { expect, json, test } from "./fixtures";
 const detail = {
   preparation_state: "needs_analysis",
   content_check: "none",
-  review_reasons: [],
   warnings: [],
   job_text_hash: "c".repeat(64),
   available_actions: ["analyze"],
@@ -37,11 +36,6 @@ test.describe("dialogs", () => {
     api.stub("GET /api/v1/applications/app-1", json(detail));
     api.stub("GET /api/v1/facts", json({ items: [] }));
     api.stub("GET /api/v1/facts/history", json({ events: [] }));
-    /* The search palette opens on the Applications needing attention. */
-    api.stub(
-      "GET /api/v1/applications?preset=needs_attention&limit=8",
-      json({ items: [], total: 0, limit: 8, offset: 0 }),
-    );
   });
 
   /* Whether focus is inside the open modal. Read from `document.activeElement` rather

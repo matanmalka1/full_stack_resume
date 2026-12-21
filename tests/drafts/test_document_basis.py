@@ -114,7 +114,6 @@ def test_basis_moves_with_every_change_to_a_dependent_fact_and_no_other() -> Non
     affected = [
         facts | {"fact.claimed": _fact("fact.claimed", "Edited by hand")},
         facts | {"fact.claimed": _fact("fact.claimed", status=FactStatus.DELETED)},
-        facts | {"fact.claimed": _fact("fact.claimed", status=FactStatus.PENDING)},
         {key: value for key, value in facts.items() if key != "fact.claimed"},
     ]
     for changed in affected:
@@ -132,8 +131,9 @@ _FAILED = ValidationReport(passed=False, groups={"content": False})
     [
         ({}, (DocumentState.DRAFT, PreparationState.DRAFT_IN_PROGRESS, ContentCheck.NONE)),
         (
+            # A report from when a check could fail says nothing now: check again.
             {"content_report": _FAILED, "checked_basis": _B, "passed": False},
-            (DocumentState.DRAFT, PreparationState.DRAFT_IN_PROGRESS, ContentCheck.FAILED),
+            (DocumentState.DRAFT, PreparationState.DRAFT_IN_PROGRESS, ContentCheck.OUTDATED),
         ),
         (
             {"content_report": _PASSED, "checked_basis": _OTHER, "passed": True},

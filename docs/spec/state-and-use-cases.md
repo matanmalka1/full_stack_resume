@@ -112,23 +112,21 @@ First match wins, over one consistent read (§9):
 4. `approved_basis == basis` -> `approved`.
 5. Otherwise -> `draft_in_progress`.
 
-A review reason (§7) blocks actions but does not change the PreparationState. A newer
-analysis or edited job text does not change it either; it is the
+A newer analysis or edited job text does not change the PreparationState; it is the
 `DOCUMENT_ON_OLDER_ANALYSIS` warning.
 
 ## 5. Content check
 
 ```text
 none        no document, content IS NULL, or checked_basis IS NULL
-outdated    checked_basis != basis
-failed      checked_basis == basis AND passed = false
-passed      checked_basis == basis AND passed = true
+outdated    checked_basis != basis, or passed = false
+passed      checked_basis == basis
 ```
 
-An outdated report is still returned for display; it authorizes nothing.
-
-*Decided, not built (U2):* `failed` goes. A check of the current basis is `passed`,
-with or without warnings.
+A check of the current basis is `passed`, with or without warnings. `passed = false`
+remains only on documents checked while a check could fail; it reads as `outdated`, and its
+report is not returned. Any other outdated report is still returned for display; it
+authorizes nothing.
 
 ## 6. Why nothing goes stale
 
@@ -136,42 +134,19 @@ with or without warnings.
   stamp.
 - A template change changes `document_hash` and `render_basis` only: the content check
   and approval stay, and Ready is outdated until the document is rendered again.
-- A change to a dependent fact changes `facts_hash`, outdating every stamp. An
+- Editing or deleting a dependent fact (§17) changes `facts_hash`, outdating every
+  stamp, and does nothing else to the document. An
   unrelated fact does not.
 - A newer analysis or edited job text is the `DOCUMENT_ON_OLDER_ANALYSIS` warning.
 - A Profile version change is the `PROFILE_CHANGED` warning; approval and rendering
   validate against current Knowledge regardless.
 
-## 7. Review reasons
-
-Computed over the dependent fact set (§3):
-
-```text
-PENDING_FACT_REQUIRES_RESOLUTION     a dependent fact is pending
-FACT_DELETED_REQUIRES_RESOLUTION     a dependent fact has status deleted
-```
-
-Each carries a message, `document_id`, the first offending `fact_id`, and resolution
-actions:
-
-| Reason | Resolution actions |
-| --- | --- |
-| `PENDING_FACT_REQUIRES_RESOLUTION` | `confirm_and_use_fact`, `edit` |
-| `FACT_DELETED_REQUIRES_RESOLUTION` | `edit`, `regenerate_section`, `regenerate_claim` |
-
-A review reason blocks `approve` and `render` (412, `code` = the first
-reason). It does not block editing or regeneration.
-
-*Decided, not built (U1, U14):* both review reasons go. A changed or deleted fact only
-moves the basis (§6).
-
-Analysis issues, Fit, and gaps are not review reasons and block nothing.
+## 7. *(removed)*
 
 ## 8. Warnings, blockers, and failures
 
 - A warning is shown and disables nothing.
 - A blocker disables actions (`blocked_actions`, §9).
-- A review reason is a blocker (§7).
 - An error is a refusal or Operation failure, not domain state.
 
 Warning codes:
@@ -179,8 +154,6 @@ Warning codes:
 - `DOCUMENT_ON_OLDER_ANALYSIS`: the document's analysis is not the newest, or it read a
   job text other than the current one.
 - `PROFILE_CHANGED`: `built_with` differs from the current Profile version.
-- `FACT_SUPERSEDED`: a canonical fact `replaces` a dependent fact. (Goes away once
-  `edit_fact` ships, §17; decided, U14.)
 - `REQUIREMENT_NOT_IN_DOCUMENT`: the document has content and is on the current
   analysis, and a requirement of that analysis that is `mandatory`, `matched` or
   `partial`, and lists supporting facts has none of them among the facts the content
@@ -197,7 +170,6 @@ Application detail and every list row return:
 {
   "preparation_state": "draft_in_progress",
   "content_check": "failed",
-  "review_reasons": [],
   "warnings": [],
   "active_operation": null,
   "latest_operation": null,
@@ -209,7 +181,7 @@ Application detail and every list row return:
   "approved_at": null,
   "last_render_error": null,
   "available_actions": ["edit", "regenerate_section", "regenerate_claim", "check"],
-  "blocked_actions": [{"action": "approve", "reasons": ["VALIDATION_FAILED"]}],
+  "blocked_actions": [],
   "recommended_action": "check"
 }
 ```
@@ -233,7 +205,6 @@ allows none.
 | `ask_gap_questions` | the newest JobAnalysis has an `unsupported` or `partial` requirement (§13a) |
 | `build_from_analysis` | a document exists and a newer analysis than its own exists |
 | `create_draft` | a document exists and `content IS NULL` |
-| `confirm_and_use_fact` | a review reason names it |
 | `edit`, `regenerate_section`, `regenerate_claim`, `review_writing` | `content IS NOT NULL` |
 
 `set_document_template` (§14) is not a projected action: like an edit it is guarded by
@@ -244,9 +215,6 @@ result.
 | `render` | `preparation_state = approved` |
 | `download_pdf` | `preparation_state = ready` |
 
-A review reason's resolution actions are allowed too (editing ones only while content
-exists).
-
 An allowed action is available unless a blocker withholds it:
 
 | Code | Withholds |
@@ -255,9 +223,7 @@ An allowed action is available unless a blocker withholds it:
 | `MATCHING_CONTEXT_OPERATION_IN_PROGRESS` | `edit_matching_configuration`, while an `analyze_job` is queued or running |
 | `GAP_QUESTIONS_IN_PROGRESS` | `ask_gap_questions`, while an `ask_gap_questions` is the active Operation |
 | `WRITING_REVIEW_IN_PROGRESS` | `review_writing`, while a `review_writing` is the active Operation |
-| `DOCUMENT_OPERATION_IN_PROGRESS` | `build_from_analysis`, `confirm_and_use_fact`, `create_draft`, `edit`, `regenerate_section`, `regenerate_claim`, `review_writing`, `check`, `approve`, `render`, while a `create_draft`, `regenerate_section`, `regenerate_claim`, or `render_document` is queued or running |
-| any review reason code (§7) | `approve`, `render` |
-| `VALIDATION_FAILED` | `approve`, while `content_check = failed` (*Decided, not built (U2):* goes) |
+| `DOCUMENT_OPERATION_IN_PROGRESS` | `build_from_analysis`, `create_draft`, `edit`, `regenerate_section`, `regenerate_claim`, `review_writing`, `check`, `approve`, `render`, while a `create_draft`, `regenerate_section`, `regenerate_claim`, or `render_document` is queued or running |
 | `JOB_TEXT_CHANGED` | `create_draft`, while the document's analysis read a job text other than the current one |
 
 `download_pdf` has no blocker.
@@ -273,7 +239,8 @@ otherwise the first available of `approve`, `render`, `download_pdf`.
 
 ## 11. Operation lifecycle
 
-Status: `queued`, `running`, `succeeded`, `failed`, `cancelled`, `interrupted`.
+Status: `queued`, `running`, `succeeded`, `failed`, `cancelled`, `interrupted`. Nothing
+becomes `interrupted` any more; older rows keep it.
 
 Phase: `queued`, `waiting_for_application`, `waiting_for_render_slot`, `executing`,
 `completed`. Rows store `queued`, `executing`, or `completed`; the waiting phases are
@@ -305,13 +272,17 @@ PROVIDER_NOT_CONFIGURED
 INVALID_OUTPUT               CLAIM_REVIEW_UNCERTAIN     CLAIM_REVIEW_UNSUPPORTED
 RENDER_FAILED                BROWSER_START_FAILED       MISSING_FACT_RENDERING
 PRECONDITION_FAILED          INFRASTRUCTURE_FAILED      VALIDATION_EXECUTION_FAILED
-CANCELLED_BEFORE_ACTIVATION
+CANCELLED_BEFORE_ACTIVATION  INTERRUPTED_TWICE
 ```
 
-The runner never retries an Operation. A provider call is retried at most once where
+An Operation whose worker stops mid-run (a restart or a deploy) returns to `queued` and
+runs once more from its frozen sources. Interrupted again, it fails with
+`INTERRUPTED_TWICE`. If the user had asked to cancel it, it ends `cancelled`. Every
+interrupted attempt is an `operation_interrupted` audit record: attempt number, start,
+runner, and resulting status.
+
+The runner repeats an Operation for no other reason. A provider call is retried at most once where
 safe (architecture.md §11); a browser that fails to start is started once more.
-*Decided, not built (U16):* an Operation found `interrupted` at worker startup is
-queued again once, as a retry of the interrupted one.
 
 *Decided, not built (F1):* a new failure code for an AI Operation refused because its
 cost estimate exceeds what is left of the user's monthly cap. It is refused before any
@@ -324,10 +295,10 @@ call, and nothing else is blocked.
 - `PRECONDITION_FAILED`: the document, Application, or Knowledge is not in an accepted
   state. `INFRASTRUCTURE_FAILED`: database, file storage, or policy files failed.
   `VALIDATION_EXECUTION_FAILED`: unexpected engine error.
-- `CLAIM_REVIEW_UNCERTAIN` / `CLAIM_REVIEW_UNSUPPORTED`: the reviewer could not
-  establish support, or found the wording exceeds the facts. `INVALID_OUTPUT`: output
-  the schema refuses. A writing Operation fails with these only when every line was
-  withheld; otherwise it succeeds with `withheld_claims`.
+- `INVALID_OUTPUT`: output the schema refuses, or a writing answer with no usable line
+  (product-spec §10).
+- `CLAIM_REVIEW_UNCERTAIN` / `CLAIM_REVIEW_UNSUPPORTED`: history only. Operations recorded
+  them while AI wording had to pass a support review; no Operation fails with them now.
 
 An Operation's output is what it activated (`job_analysis`, `cv_document`, one
 `gap_question` per question asked or per interview turn that asked a follow-up, or
@@ -336,20 +307,10 @@ cancelled Operations have none. Every provider attempt is in the AI call log, ke
 by Operation.
 
 The Operation read returns status, phase, message, timestamps, failure code, failure
-detail, structured `failure_reason`, `withheld_claims`, `page_fit`, retry reference, cancellation
+detail, structured `failure_reason`, `page_fit`, retry reference, cancellation
 state, outputs, provider/model/effort, summed usage and cost (NULL if any attempt's
 value is unknown, except attempts never delivered), and `available_actions` (`cancel`,
 `retry`). Clients explain failures from `failure_reason`, not the text.
-
-**Claim review reason.** For `CLAIM_REVIEW_*` failures, for `INVALID_OUTPUT` where a
-`supported` answer failed the deterministic evidence check, and for `withheld_claims` on
-a success, `failure_reason` has `code=claim_review` and `claims`, one per refused line:
-claim ID, section, preceding heading, proposed text, verdict, each cited fact's ID,
-meaning, and rendering as read, the reviewer's `rationale` (nullable), and `problems`
-(failed check codes, for verdict `unattested`). A line refused before review (fact
-outside the pool, no linked fact, edit-path refusal) has verdict `refused`. This is
-recorded at the time and never reconstructed. `withheld_claims` is NULL except on
-succeeded writing Operations.
 
 **Fact draft reason.** A `draft_gap_fact` whose wording adds to the answers fails with
 `INVALID_OUTPUT` and `failure_reason` `code=fact_draft`: `problems` (`unsupported-number`,
@@ -357,16 +318,15 @@ succeeded writing Operations.
 and named terms the wording carried and no answer did (§13a).
 
 **Page fit.** A succeeded `create_draft` records `page_fit` (`code=page_fit`): `status`
-(`fits`, `trimmed`, `over`, or `unavailable`), the last page count measured (`pages`,
-NULL if none), the Profile's `maximum`, and `trimmed`, one entry per line dropped to fit
-- claim ID, section, preceding heading, and text as it read before it was dropped
-(product-spec §10). A dropped line is removed from `withheld_claims`. Recorded at the
+(`fits`, `proposed`, `over`, or `unavailable`), the page count of the draft as written
+(`pages`, NULL if none), the Profile's `maximum`, `proposed`, one entry per line proposed
+for removal - claim ID, section, preceding heading, and text - and `pages_after`, the
+count without them (product-spec §10). The draft itself is written untrimmed.
+`read_document` returns the newest draft's report as `page_fit` while it is `proposed` or
+`over`, listing only the lines still in the document. Reports from when the engine
+removed the lines itself keep `trimmed`, as a status and as the lines dropped. Recorded at the
 time, never reconstructed. `page_fit` is NULL on every other Operation, on any
 Operation that did not succeed, and on one cancelled before activation.
-
-*Decided, not built:* `withheld_claims` and the claim review reason go (U2). `page_fit`
-lists lines proposed for removal instead of lines removed, and the draft is written
-untrimmed (U13).
 
 ## 12. Application commands
 
@@ -496,8 +456,8 @@ with `{answer, experience, finish}` (`answer` up to 2000 characters); Operation
   outcome and no turn past the one before (else `SOURCE_CHANGED`); records the turn
   (`gap_interview_turns`, immutable: ordinal, the `experience` on the first, the
   answer, and the follow-up asked after it or NULL). A follow-up turn outputs the
-  `gap_question`. A drafting turn also creates a `pending` fact in
-  `situational_skills.json` (§17 `create_pending_fact` rules, a `fact_created` event
+  `gap_question`. A drafting turn also creates a fact in
+  `situational_skills.json` (§17 `create_fact` rules, a `fact_created` event
   naming the Application) with tags `[track, "situational", ...known proposed tags]`;
   records the outcome `answered` with the answers joined and the fact ID; outputs the
   `fact`.
@@ -521,16 +481,13 @@ null `operation_id`. Works on deleted Applications, like every read.
 
 ## 14. Document commands
 
-### Wording evidence
+### Wording
 
-A claim is supported by canonical, extractive, or presentation proof, or by complete
-reviewed evidence (product-spec §10.1). AI wording is reviewed line by line; failing
-lines are withheld (§11). Unsupported manual text is saved as a pending claim and
-cannot pass the check.
-
-*Decided, not built (U2):* no proof and no review gate. AI wording is linked to the
-facts it was written from; manual text is saved as written, linked or not, and never
-blocks approval.
+AI wording is linked to the facts it was written from. The user's text is saved as
+written, linked or not. A stored claim's `claim_type` says how its text came to be:
+`canonical`, `composite`, or `derived` from its facts, `written` anew by the AI or the
+user, or the `headline`. Content stored earlier may hold `reviewed` or `pending`; both
+read as `written`.
 
 ### `read_document(application_id)`
 
@@ -566,16 +523,16 @@ rendering fails with `MISSING_FACT_RENDERING`.
 
 Synchronous autosave. Patch: `claim_edits` (text, fact IDs, template),
 `claim_removals`, `claim_additions` (section + text), `claim_orders` (full order per
-section). Returns the new `document_hash`; mismatch is 409. Unauthorized free text is
-saved as a pending claim with a reason. Headline and contacts are structural. Editing an
+section). Returns the new `document_hash`; mismatch is 409. Free text is saved as
+written, with the fact links the patch names or none. Headline and contacts are structural. Editing an
 approved or Ready document returns it to draft.
 
 ### `regenerate_section` / `regenerate_claim`
 
 Operations against `expected_document_hash`, a section or claim, and an optional
 instruction (404 if unknown). They reword already-linked facts and do not choose new
-ones. `regenerate_claim` with `keep_text` reviews the claim as written; it requires a
-pending claim linked to at least one fact.
+ones. A claim that links no fact cannot be regenerated (`PRECONDITION_FAILED`, 412);
+`regenerate_section` leaves such claims as they are.
 
 *Decided, not built (U10):* the instruction is the user's own words, recorded in the AI
 call log. A document chat proposes changes only through these two Operations; it keeps
@@ -597,9 +554,9 @@ template before any CV exists. It reads no user's data.
 ### `check_document(application_id, expected_document_hash)`
 
 Synchronous, no provider. Validates current content against its analysis and current
-Knowledge, and stores `content_report`, `passed`, and `checked_basis`, also when it
-fails. Content bound to another Application, analysis, or job text fails as
-`document-binding-mismatch`. A validator crash stores nothing.
+Knowledge, and stores `content_report` and `checked_basis`. The report holds
+warnings only. Content bound to another Application, analysis, or job text is refused
+(`LINEAGE_BROKEN`). A validator crash stores nothing.
 
 The report holds issues, evidence, and validator versions.
 
@@ -608,18 +565,15 @@ The report holds issues, evidence, and validator versions.
 1. Refuses a deleted Application, a hash mismatch, or `content IS NULL`.
 2. If `approved_basis` and `checked_basis` already equal the basis, returns the existing
    approval unchanged.
-3. Refuses with the first review reason (412).
-4. Validates; under the document row lock stores the report and `checked_basis`, and —
-   only if it passed — `approved_basis`, `approved_at`, and an audit record.
-
-A failed check is `200` with `passed = false`.
+3. Runs the content check; under the document row lock stores the report,
+   `checked_basis`, `approved_basis`, `approved_at`, and an audit record.
 
 ## 16. Rendering commands
 
 ### `render_document(application_id, expected_document_hash)`
 
-Operation. At queue time requires the hash, `preparation_state = approved` (else
-`DOCUMENT_NOT_APPROVED`, 412), and no review reason. Execution revalidates, writes HTML,
+Operation. At queue time requires the hash and `preparation_state = approved` (else
+`DOCUMENT_NOT_APPROVED`, 412). Execution writes HTML,
 renders the PDF with Playwright Chromium to a per-attempt path, and checks geometry,
 page count, PDF/ATS text (coverage, and each date range extracted as one run), links,
 direction, and filename metadata.
@@ -637,11 +591,6 @@ deleted best-effort.
 Refuses with `DOCUMENT_NOT_READY` (412) unless `ready`. Streams the PDF with a friendly
 filename and the document hash as ETag.
 
-### `export_decision_markdown(application_id)`
-
-Markdown provenance export of the current document: analysis, dependent facts, content
-report. *Decided, not built (U8):* removed with its route.
-
 ### PDF on a wiped disk
 
 `render_document` also admits a Ready document whose PDF the file store no longer
@@ -653,12 +602,9 @@ template (decisions.md U16).
 ## 17. Knowledge commands
 
 Facts are per user in PostgreSQL; each mutation is one transaction (architecture.md
-§7.2). Another user's fact is 404. Statuses: `pending`, `canonical`, `deleted`.
+§7.2). Another user's fact is 404. Statuses: `canonical`, `deleted`.
 
-*Decided, not built (U1, U14, U11):* `pending` goes with `confirm_fact`,
-`edit_pending_fact`, and the confirming half of `confirm_and_use_fact`; `edit_fact`
-applies to any fact that is not deleted, with no `confirm` flag; `delete_fact` stays.
-A new command returns AI fact proposals from text the user supplies; it writes nothing,
+*Decided, not built (U11):* a new command returns AI fact proposals from text the user supplies; it writes nothing,
 and the user creates each fact they keep with the ordinary create command.
 
 ### Reads
@@ -669,47 +615,35 @@ and the user creates each fact they keep with the ordinary create command.
 - `list_fact_attachment_targets(fact_id?)`: Profiles and sections, with whether the fact
   is attached or pinned there. A deleted `fact_id` is 404.
 
-### `create_pending_fact`
+### `create_fact`
 
 Creates a fact, canonical at once, with a generated ID (client IDs refused). Input: source file,
 meaning, renderings (`en` required, `he` optional), tags, `resume_style`,
-optional dates, optional `replaces`, reason. With `replaces` it is a pending correction.
+optional dates, reason.
 
-### `confirm_fact(fact_id)`
-
-`pending -> canonical`. Requires `confirm: true`. Sets `confirmed_at` and advances the
-source file's version. Confirming a replacement raises `FACT_SUPERSEDED` (§8) on
-documents using the original.
-
-### `edit_pending_fact(fact_id, changes)`
+### `edit_fact(fact_id, changes)`
 
 `PATCH /facts/{fact_id}` with any of `meaning`, `renderings` (`en` required), `tags`
-(non-empty), `effective_dates`, and an optional `reason`. Changes a `pending` fact in
-place and appends a `fact_edited` event carrying the fact as it now reads. Identity,
-source, style, and status are unchanged. A canonical or deleted fact, an
-empty edit, or an edit that changes nothing is `KNOWLEDGE_REJECTED` (412); another
-user's fact is 404. A document that links the fact sees its basis move (§6).
-
-### `edit_fact(fact_id, changes, confirm)`
-
-*Not built* for a canonical fact. Changes meaning, renderings, tags,
-dates, `resume_style`, or link target in place; not the ID or source. A
-canonical fact needs `confirm: true` and stays canonical. Deleted facts and empty edits
-are refused. Appends a `fact_edited` event; dependent documents' basis moves.
+(non-empty), `effective_dates`, `resume_style`, `link_target` (`null` clears the dates or
+the link), and an optional `reason`. Changes any fact that is not deleted, in place, and
+appends a `fact_edited` event carrying the fact as it now reads. Identity, source, and
+status are unchanged. A deleted fact, an empty edit, or an edit that changes nothing is
+`KNOWLEDGE_REJECTED` (412). A document that links the fact sees its basis move (§6).
 
 ### `delete_fact(fact_id)`
 
-Confirmed, one-way move to `deleted` from `pending` or `canonical`. Always allowed;
-dependent documents report `FACT_DELETED_REQUIRES_RESOLUTION` (§7). A deleted fact is refused by `confirm_fact`, `attach_fact`, and
-`confirm_and_use_fact`.
+`confirm: true`, one-way move to `deleted`. Allowed whatever uses the fact, except the
+candidate's name (`KNOWLEDGE_REJECTED`). In the same transaction the fact leaves the
+contact lists; a Profile section stops offering it. Dependent documents see their basis move (§6). A
+deleted fact is refused by `edit_fact`, `attach_fact`, and `use_fact`.
 
 ### `attach_fact(fact_id, profile, section, pin=false)`
 
 Adds a canonical fact to a Profile section's pool, optionally pinned.
 
-### `confirm_and_use_fact(fact_id, application_id, job_analysis_id, profile, section)`
+### `use_fact(fact_id, application_id, job_analysis_id, profile, section)`
 
-One transaction: `pending -> canonical`, then attach to the section. Requires the
+Attaches the fact to the section and pins it there. Requires the
 document to be built on `job_analysis_id`, whose Profile is `profile`. Writes no
 document; the next `create_draft` can use the fact.
 
@@ -778,7 +712,7 @@ repairs. `passed` is the conjunction of all parts.
 ## 20. Queries
 
 - **Application list** (`GET /applications`): filters `stage`, `preset`
-  (`needs_attention` = any review reason; `ready_to_send` = `ready`),
+  (`ready_to_send` = `ready`),
   `search`; `sort` (`updated` | `created` | `company` | `stage`); `limit` (1–200),
   `offset`. Rows carry the §9 projection. The response carries `matched`, `total`,
   `stage_counts` (before any narrowing), and `preset_counts` (every other filter
@@ -788,7 +722,8 @@ repairs. `passed` is the conjunction of all parts.
 - **Duplicate check** (§12).
 - **CVDocument**: ID, analysis ID, content and outline, language, dependent facts,
   `built_with`, `document_hash`, content report and `content_check`,
-  `preparation_state`, `approved_at`, `last_render_error`, timestamps.
+  `preparation_state`, `approved_at`, `last_render_error`, open `page_fit` proposal
+  (§11), timestamps.
 - **Document previews** (§14).
 - **Operation** (§11).
 - **Gap questions** (§13a).
@@ -821,7 +756,7 @@ Everything maps to `/api/v1`; `openapi/openapi.json` lists the routes.
 | `403` | refused Origin or Host (`ORIGIN_NOT_ALLOWED`); never for another user's record |
 | `404` | unknown record (`UNKNOWN_RECORD`), including another user's record and a document not yet created |
 | `409` | state conflict: hash, notes, or settings mismatch; deleted Application; job text changed; idempotency-key reuse |
-| `412` | precondition, blocker, review reason, intake refusal, lineage or Knowledge refusal |
+| `412` | precondition, blocker, intake refusal, lineage or Knowledge refusal |
 | `413` | body too large |
 | `422` | request does not match the schema (`REQUEST_VALIDATION_FAILED`) |
 | `429` | sign-in rate limit (`RATE_LIMITED`), with `Retry-After` |
@@ -840,10 +775,9 @@ response, or secret.
 DOCUMENT_CHANGED                    DOCUMENT_NOT_APPROVED
 DOCUMENT_NOT_READY                  MISSING_FACT_RENDERING
 DUPLICATE_ACKNOWLEDGEMENT_REQUIRED  IDEMPOTENCY_KEY_REUSED
-PENDING_FACT_REQUIRES_RESOLUTION    FACT_DELETED_REQUIRES_RESOLUTION
 ```
 
-Review reasons, warnings, and validation issues are projection data; they become a
+Warnings and validation issues are projection data; they become a
 refusal only when a blocked command is attempted.
 
 ## 23. Account commands

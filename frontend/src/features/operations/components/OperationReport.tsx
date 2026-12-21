@@ -11,7 +11,6 @@ import { Callout } from "@/ui/Callout";
 import { reportError } from "@/ui/reportError";
 import { StatusBadge } from "@/ui/StatusBadge";
 import { OperationActions } from "./OperationActions";
-import { ClaimReviewClarification } from "./ClaimReviewClarification";
 import { OperationExecutionDetails } from "./OperationExecutionDetails";
 import { OperationPhaseSteps } from "./OperationPhaseSteps";
 import { PageFitNotice } from "./PageFitNotice";
@@ -28,7 +27,6 @@ import {
   statusTones,
   terminalSummaries,
   unknownFailureGuidance,
-  withheldLabel,
 } from "../model/operationLabels";
 import { operationProgressLabel } from "../model/operationProgress";
 
@@ -66,7 +64,6 @@ export const OperationReport = ({
   continuation,
   failureAction,
   onQueued,
-  onNavigate,
   operation,
 }: {
   /* What happens next by itself, when this run succeeding is not the end of the work.
@@ -80,7 +77,6 @@ export const OperationReport = ({
   /* Handed down to the retry inside: a re-queued Operation belongs to the same watch the
      host screen is already keeping, so it is reported here rather than followed. */
   onQueued: (operationId: string) => void;
-  onNavigate?: (() => void) | undefined;
   operation: Operation;
 }) => {
   const showCancel = useCancelVisibility(operation);
@@ -112,15 +108,6 @@ export const OperationReport = ({
     }
   }, [operation.failure_code, unreportedDetail]);
   const hasFailure = failure !== null || operation.safe_failure_detail != null;
-  /* A recorded review failure has its own panel with the line, its facts, and the ways
-     on; the callout then keeps only its title, or it would say the next steps twice. */
-  const claimReview =
-    operation.status === "failed" && operation.failure_reason?.code === "claim_review"
-      ? operation.failure_reason
-      : null;
-  /* A run that succeeded with some proposed lines withheld: the result stands, and those
-     lines - each back to its wording before the run - are listed so none changes unseen. */
-  const withheld = operation.status === "succeeded" ? (operation.withheld_claims ?? null) : null;
   /* A new draft fitted to its page limit: the lines dropped to fit, a draft still too
      long, or a length that could not be checked. One that fit as written says nothing. */
   const pageFit = pageFitNotice(operation);
@@ -191,25 +178,12 @@ export const OperationReport = ({
               {actionableDetail}
             </p>
           )}
-          {failure === null || claimReview !== null ? null : (
+          {failure === null ? null : (
             <p className={actionableDetail === null ? undefined : "mt-1"} dir="auto">
               {failure.guidance}
             </p>
           )}
         </Callout>
-      )}
-
-      {claimReview === null ? null : (
-        <ClaimReviewClarification onNavigate={onNavigate} operation={operation} reason={claimReview} />
-      )}
-
-      {withheld === null || withheld.claims.length === 0 ? null : (
-        <>
-          <Callout title={withheldLabel(withheld.claims.length)} tone="warning">
-            <p>הניסוח שהוצע להן לא אושר, ולכן הן נשארו כפי שהיו. כדאי לעבור עליהן לפני אישור.</p>
-          </Callout>
-          <ClaimReviewClarification onNavigate={onNavigate} operation={operation} reason={withheld} withheld />
-        </>
       )}
 
       {pageFit === null ? null : <PageFitNotice report={pageFit} />}

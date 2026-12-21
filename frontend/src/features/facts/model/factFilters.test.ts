@@ -25,10 +25,10 @@ const entries = toFactPool({
         renderings: { en: "Managed accounts" },
         resume_style: "bullet",
         source: "sales.json",
-        status: "pending",
+        status: "canonical",
         tags: ["sales"],
       },
-      recorded_status: "pending",
+      recorded_status: "canonical",
     },
   ],
 } satisfies FactList).entries;

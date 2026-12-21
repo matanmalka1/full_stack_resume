@@ -34,8 +34,7 @@ A signed-in user can create a job application, analyze the job, get and edit a C
 built from their facts, approve it, and render an ATS-readable PDF — through the Web
 client, without seeing another
 user's data. The UI never requires entity IDs, hashes, paths, or architecture
-knowledge; those appear only in provenance views. *Decided, not built (U4):* no
-provenance views; IDs and hashes stay internal.
+knowledge, and no screen shows IDs, hashes, or basis stamps.
 
 Development and sales are both supported tailoring targets.
 
@@ -57,8 +56,8 @@ canonical boundary facts, and any one kept caps `matched` to `partial`.
 refuses a fact that is not canonical, not in the section's pool, or has no rendering in
 the document language, and keeps the document structure intact. Section budgets, tags,
 per-role minimums, and Profile pins are sent as guidance and not enforced. The page
-limit is: the new draft is measured and trimmed to fit before it is written (§10).
-*Decided, not built (U13):* the trim becomes a proposal the user accepts.
+limit does not change the draft either: a new draft over it is written whole, with a
+proposal of the lines to remove (§10).
 
 There is no rules-based analysis or drafting. Without a provider, new analyses and
 drafts are unavailable and the UI offers configuration or retry; a provider failure
@@ -79,8 +78,8 @@ without a provider.
 - Two processes (API and worker) over one PostgreSQL database, authentication always
   on. Hosted on Render's free tier: one container runs migrations, the worker, and the
   API (`scripts/serve.sh`) over a Neon database (decisions.md A1). *Not built:* the
-  Host allowlist and HSTS (§15). *Decided, not built (U16):* an external pinger keeps
-  the service awake, and an idle worker stops touching the database.
+  Host allowlist and HSTS (§15). An idle worker stops touching the
+  database, so an external pinger (README) can keep the service awake (U16).
 - macOS is the primary target. The UI supports current Chrome/Chromium; PDFs render
   with Playwright-managed Chromium.
 
@@ -88,9 +87,8 @@ without a provider.
 
 - Hebrew, RTL, desktop-first Web UI with light/dark/system theme and quick application
   switching.
-- Job intake: company, role, pasted text, optional URL, `.txt` file read in the
-  browser, import from a link (§8), and a browser-local recovery copy of the unsent
-  form. *Decided, not built (U5):* the `.txt` input goes.
+- Job intake: company, role, pasted text, optional URL, import from a link (§8), and a
+  browser-local recovery copy of the unsent form.
 - Duplicate warnings with explicit acknowledgement (§8).
 - Editable job text (§8).
 - AI job analysis with requirements, coverage, gaps, Fit, and issues; a form to change
@@ -102,15 +100,13 @@ without a provider.
   autosave, reordering within a section, undo/redo, section and claim regeneration,
   review of a user-written line, and HTML and draft-PDF previews.
 - Content check, explicit approval, rendering with PDF/ATS validation, and Ready.
-- Facts screen ("מאגר העובדות"): list, inspect, create, correct, delete, attach to
-  Profile sections; create a fact from a claim; `Confirm and use` (attach in one step).
-  *Not built:* editing a canonical fact in place (§17). *Decided, not built (U14):*
-  edit and delete any fact at any time.
+- Facts screen ("מאגר העובדות"): list, inspect, create, edit, delete, attach to
+  Profile sections; create a fact from a claim; `Use` (attach and pin in one step). Any
+  fact can be edited or deleted at any time, used or not (§17).
 - CV library (in preparation and Ready, with preview and search). An Application has no
   screen of its own: it opens on the step its CV waits on, and every step's ⋮ menu holds
   its details, the posting edit, and soft delete.
-- Recruiter PDF download and a provenance Markdown export. *Decided, not built (U8):*
-  the Markdown export goes; the PDF is the only export.
+- Recruiter PDF download, the only export.
 - Cancellable, retryable Operations for AI work and rendering.
 - Settings (§15), a health endpoint, and operator maintenance commands (§16).
 - *Decided, not built:* sign-up, email verification, password reset, account deletion,
@@ -166,17 +162,15 @@ Items struck by a decision stay listed until it ships.
 7. The basis covers the document content, its analysis pin, and the current state of
    every fact it uses. Changing any of them outdates every stamp. The render basis adds
    the template, so changing the template outdates only Ready.
-8. Approval requires a passing content check of the exact current basis.
-9. Unsupported, pending, unlinked, or unreviewed claims can be saved but block approval.
-10. Wording is supported only by a deterministic proof or a passing review (§10.1).
-
-    *Decided, not built (U2):* 9 and 10 go, and 8 becomes a check that reports warnings
-    only. The user is the last editor; AI wording is still written only from the
-    user's facts and linked to them.
+8. Approval runs the content check on the exact current basis. The check reports
+   warnings only.
+9. The user is the last editor: any text they write is saved as written, linked to a
+   fact or not, and blocks nothing.
+10. AI wording is written only from the user's facts, and every line the AI writes is
+    linked to the facts it was written from.
 11. AI output is a proposal; validation and an application commit decide what becomes
     state.
-12. AI failure never falls back silently. A withheld line (§10.1) keeps its previous
-    wording and is reported.
+12. AI failure never falls back silently.
 13. Provider, cancelled, or stale output becomes state only through a successful commit
     against its original preconditions. Every provider call is logged either way.
 14. *(removed)*
@@ -214,16 +208,14 @@ The form keeps a browser-local recovery copy that survives reloads; errors never
 discard entered values. A successful creation clears the copy.
 
 `create_application` is synchronous and calls no AI. It stores the exact text with a
-hash (`job_text_hash`) and a normalized hash for deduplication. A `.txt` file only fills
-the text area. The URL is stored for reference and must be `http(s)`.
+hash (`job_text_hash`) and a normalized hash for deduplication. The URL is stored for reference and must be `http(s)`.
 
 **Import from a link.** Before creation the user can have the server fetch a posting's
 page and extract its text (`posting_import.py`), with no AI; a LinkedIn job link is
 read through LinkedIn's guest page, and a link that lands on the site's home page is
 refused as a removed posting. The result fills the form; nothing is saved until the
 user creates the Application. *Decided, not built (U12):* the AI cleans the extracted
-text and identifies company and role, shown before saving. *Decided, not built (U5):*
-the `.txt` input goes.
+text and identifies company and role, shown before saving.
 
 Duplicates (same URL, same normalized text, or similar company/title) are checked before
 and inside creation, excluding deleted Applications. An unacknowledged match is refused
@@ -256,12 +248,11 @@ Emphasis by creating a new JobAnalysis without calling the provider.
 Fit, gaps, and analysis issues are shown but never block anything. An uncertain
 requirement stays `unknown`. Once the document has content, a covered mandatory
 requirement whose supporting facts the content no longer links - dropped while drafting,
-by the page-fit trim (§10), or by editing - is reported as `REQUIREMENT_NOT_IN_DOCUMENT`, a warning that
+by accepting a page-fit proposal (§10), or by editing - is reported as `REQUIREMENT_NOT_IN_DOCUMENT`, a warning that
 blocks nothing.
 
-Review reasons — a fact the document uses that is pending or deleted
-(state-and-use-cases.md §7) — block approve and render. *Decided, not built (U1,
-U14):* both go; a changed or deleted fact only outdates the document's stamps.
+A fact edited or deleted after the document used it blocks nothing: it only outdates the
+document's stamps (state-and-use-cases.md §6).
 
 When automatic generation is on (off by default), the analysis that creates the
 document also queues `create_draft`, with the model and effort fixed when it is queued.
@@ -301,11 +292,16 @@ not checked; that, and everything else the answers do not say, is the prompt's r
 and the user's confirmation. Every answer, and the question asked after it, is an
 immutable record.
 
+Numbers are compared by what they state, not how they are written: thousands
+separators, a scale word or suffix (K, M, B, thousand, million, billion, אלף, מיליון,
+מיליארד), a percent word (`%`, percent, אחוז, אחוזים), and a currency mark do not make a
+number new, so `1,000` and `1000`, `40%` and `40 אחוז`, `$2M` and `2,000,000` agree. A
+changed value or scale, or a plain number turned into a percentage, is a new number.
+
 A passing draft is saved as a `canonical` fact in `situational_skills.json`, tagged
 with the track and `situational` plus the known tags it chose; the user's answers are
 kept, verbatim, on the question, together with the fact's ID. The user can
-`Confirm and use` it into a Profile section from the question; a correction is a new
-fact that replaces it (§17).
+edit it in place, or use it in a Profile section, from the question (§17).
 
 ## 10. Drafting and editing
 
@@ -319,18 +315,19 @@ claim budget, per-role minimums and ceiling, tags and weights, and Profile pins.
 `draft_resume` chooses and words the facts. A fact outside the pool or not canonical is
 refused; a chosen fact with no rendering in the document language fails the draft
 (`MISSING_FACT_RENDERING`). Guidance is not enforced. Chosen facts are laid out in pool
-order so each role keeps its title, dates, and bullets together. New wording goes
-through §10.1.
+order so each role keeps its title, dates, and bullets together. Each
+line is linked to the facts it was written from.
 
 The page limit (two pages when the Profile sets `allow_two_pages`, otherwise one) is
-enforced on the new draft before it is written, so an overflow is not first discovered
-when the approved document is rendered. After review the engine renders the draft through the same
+measured on the new draft before it is written, so an overflow is not first discovered
+when the approved document is rendered. Before writing it the engine renders the draft through the same
 browser the approved render uses (no preview stamp, nothing stored) and counts its
-pages. When it is over the limit, the engine drops the fewest lines that make it fit.
-The order lines go in follows from the rule below alone, so it is fixed before anything
-more is measured; the engine binary-searches how many of them to drop, taking the page
+pages. The draft is always written untrimmed. When it is over the limit, the engine
+proposes removing the fewest lines that make it fit, and the user decides.
+The order lines are proposed in follows from the rule below alone, so it is fixed before anything
+more is measured; the engine binary-searches how many of them to propose, taking the page
 count as never rising as more lines go, at most six measurements in all. The line to
-drop next:
+propose next:
 
 - only a section's evidence lines may go - never the headline, a contact, a heading,
   or a date - and never a line linked to a fact its section pins;
@@ -343,42 +340,45 @@ drop next:
   document (an older role, a later section). Within it, its last removable line, which
   is the one its pool ranks lowest.
 
-The Operation records the outcome as `page_fit`, with every dropped line (section,
-heading, wording): `fits` (nothing dropped), `trimmed` (the fewest lines found to make
-it fit were dropped), `over` (still over the limit with nothing left that may go, or the
-measurements ran out before any trim fit; the most trimmed draft measured is written,
-and rendering will fail until the user shortens it), or `unavailable` (the pages could
-not be measured, for example no browser; the draft is written untrimmed and the draft
-never fails for this). A measurement that fails after a trim was found to fit keeps that
-trim, reported `trimmed`. A dropped line leaves
-the Operation's withheld lines too. The UI lists the dropped lines; a line the user adds back
-by editing is a new pending line (§10.1). `regenerate_section` and `regenerate_claim` are not fitted.
+The Operation records the outcome as `page_fit`, with every proposed line (section,
+heading, wording): `fits` (nothing proposed), `proposed` (removing these lines, the
+fewest found, makes it fit), `over` (over the limit and no proposal was found to fit:
+nothing is left that may go, or the measurements ran out; the lines measured are listed
+as a start), or `unavailable` (the pages could not be measured, for example no browser;
+the draft never fails for this). A measurement that fails after a proposal was found to
+fit keeps that proposal. `regenerate_section` and `regenerate_claim` are not measured.
 
-*Decided, not built (U13):* the draft is written untrimmed, and the lines this rule
-would drop are offered as a proposal the user accepts, changes, or ignores. Rendering
-still fails while the document is over the limit.
+The editor shows the proposal while the saved content is over the limit: each proposed
+line still in the document, chosen by default. The user removes the chosen ones, keeps
+some, removes other lines in the editor instead, or ignores it. Removing them is an
+ordinary edit. Nothing but the user's press changes the document, and rendering fails
+while it is over the limit. A section left with no lines prints no heading.
+
+Drafts from before the cuts became a proposal record `trimmed`, or `over` with the lines
+the engine dropped itself; the UI lists those lines with the Operation.
 
 The editor shows sections and claims; each claim has its text, linked facts, status,
 warnings, and edit, regenerate, and remove controls. Section order comes from the
 Profile; claims can be reordered within a section. Undo/redo is client-side. The
 headline must be one of the Profile's safe headlines.
 
-Any claim can be removed. Free-text edits are always saved; unsupported ones are marked
-unsafe and block approval until they are supported (§10.1), resolved through the fact
-lifecycle (§17), or removed. Unlinked text needs fact links before review. AI never
-turns edited text into a fact.
+Any claim can be removed. Free text is always saved as written and never blocks
+approval. An edited line keeps the facts it linked; a new line links none, and the user
+may turn it into a fact (§17). AI never turns edited text into a fact.
 
-*Decided, not built:* free text, linked or not, is saved and never blocks approval
-(U2). The AI proposes facts from an edited line when the user asks, and the user saves
+*Decided, not built:* the AI proposes facts from an edited line when the user asks, and the user saves
 each one (U11). `regenerate_section` and `regenerate_claim` take a short user
 instruction, and a document chat proposes changes through them (U10).
 
-`regenerate_section` and `regenerate_claim` rewrite through the same writer-and-reviewer
-path. `regenerate_claim` with `keep_text` sends the user's own line to review as
-written.
+`regenerate_section` and `regenerate_claim` reword lines from the facts they link. A line
+that links no fact cannot be regenerated, and a section regeneration leaves it as it is.
 
-For reviewed wording the editor shows the review's assertion-to-source excerpts,
-labeled as AI review, and warns that editing the wording invalidates it.
+The engine applies an AI line only when it can be written as one: it cites at least one
+fact, every fact it cites was given to the task, and it has text. A line that fails keeps
+the wording it had before (for a first draft, its frame line built from canonical facts);
+the answer stays in the AI call log. An answer with no usable line fails the Operation with
+`INVALID_OUTPUT` and leaves the document unchanged. Nothing judges whether the wording
+overstates a fact: that is the user's to read, with the line's facts beside it.
 
 Autosave uses the document hash as ETag. A stale save is a conflict: the UI shows both
 versions and the user chooses.
@@ -391,55 +391,16 @@ while editing rather than when rendering fails. Each count starts a browser, so 
 asked once per saved version, after the saves settle; a count that cannot be measured
 shows nothing.
 
-### 10.1 Reviewed wording
-
-Wording may paraphrase, shorten, or combine canonical facts without changing their
-meaning, and may not add a relationship, cause, employer, time period, or experience
-level.
-
-Canonical, extractive, and presentation wording is proven deterministically. Any other
-wording passes the hard checks (numbers, dates, sources) and a separate AI review
-(`assess_claim_support`) that must account for every factual assertion. A line is
-accepted only when every assertion is `supported` and the evidence passes the
-deterministic check (`cv_engine/domain/claim_review.py`). Accepted wording needs no
-per-line user confirmation.
-
-The number check compares what a number states, not how it is written: thousands
-separators, a scale word or suffix (K, M, B, thousand, million, billion, אלף, מיליון,
-מיליארד), a percent word (`%`, percent, אחוז, אחוזים), and a currency mark do not make a
-number new, so `1,000` and `1000`, `40%` and `40 אחוז`, `$2M` and `2,000,000` agree. A
-changed value, a changed scale, or a plain number turned into a percentage still fails
-(`unsupported-review-number`). A currency is not compared; the review judges it.
-
-Writer and reviewer run in one Operation, judged line by line. A line that fails is
-*withheld*: it keeps the wording it had before (for a first draft, its frame line built
-from canonical facts). Passing lines are written and the Operation lists the withheld
-ones. If every line is withheld the Operation fails with `CLAIM_REVIEW_UNSUPPORTED`,
-`CLAIM_REVIEW_UNCERTAIN`, or `INVALID_OUTPUT`, and the document is unchanged.
-
-A withheld or rejected line opens a clarification panel: the sentence, its section, the
-facts the review read, and the reviewer's explanation, as recorded at the time. The user
-can keep the document, edit or remove the line, retry, or add facts. There is no manual
-override that accepts a rejected line.
-
-*Decided, not built (U2):* this whole section goes. Wording is written from the user's
-facts and linked to them, with no support review, no withheld lines, and no
-clarification panel.
-
 ## 11. Validation, approval, rendering, and Ready
 
-Editing runs light checks. `check_document` runs the full content check;
-`approve_document` runs the same check and approves if it passes. Neither calls AI.
+`check_document` runs the content check; `approve_document` runs the same check and
+approves. Neither calls AI.
 
-The content check verifies each claim's proof or review evidence against current facts
-and policy versions, plus section placement and fact eligibility. A failed check returns
-`passed = false` with issues. Only the latest report is kept, marked outdated once the
-basis moves.
-
-Warnings never block. Anything that needs a decision is a blocker or review reason.
-
-*Decided, not built (U2):* the content check reports warnings only and never fails;
-approval needs only a check of the current basis.
+The content check reports warnings and never fails: `unlinked-claim` (a line that links no
+fact), `role-block-empty` (a role heading with nothing under it), `role-claim-misplaced` (a
+line under a role its facts do not belong to), and `unsafe-headline` (a headline the
+Profile does not list). Only the latest report is kept, marked outdated once the basis
+moves. The approval dialog shows the warnings, and the user confirms having read them.
 
 The content check also reports writing-style warnings, deterministically
 (`cv_engine/domain/writing_style.py`): `em-dash` (an em dash or `--` in a paragraph,
@@ -497,7 +458,7 @@ isolated left-to-right run: "אוגוסט 2020 - ינואר 2025" shows as `08/2
 month name beside digits splits into bidi runs that extractors scatter. A lone
 `<month> YYYY` and a `YYYY - YYYY` range convert too; a line that is not wholly such a
 date ("היום", free text) is shown as written, never partly converted. This is
-presentation only, like keyword emphasis: facts, claims, and the Markdown export keep
+presentation only, like keyword emphasis: facts, and claims keep
 the user's wording, and both checks look for the displayed form. English is unchanged.
 
 A document is **Ready** when `approved_basis` equals the current basis and
@@ -506,17 +467,15 @@ A document is **Ready** when `approved_basis` equals the current basis and
 In the Web editor, rendering starts automatically after the user approves, and after a
 template change of an approved document. No chained flow bypasses a blocker.
 
-The Ready screen shows the file's facts, PDF download, and provenance (the decision
-explanation and the chosen facts), and offers editing. The content
-report stays with the editor. *Decided, not built (U4):* no provenance on the Ready
-screen.
+The Ready screen shows the file's facts, PDF download, and the chosen facts by their own
+words, and offers editing. The content report stays with the editor.
 
 A Ready document whose PDF the disk no longer holds (a redeploy wipes the disk) is
 rendered again: render admission accepts it, and the Ready page asks the worker for one
 render and fetches the file when it succeeds. The download itself never renders.
 *Decided (U16):* the re-render uses the current template.
 
-*Decided, not built (U6):* only the PDF is downloadable; the HTML is internal.
+Only the PDF is downloadable; the HTML is internal.
 
 ## 12. AI behavior
 
@@ -529,7 +488,6 @@ configured is refused as `PROVIDER_NOT_CONFIGURED`. Tasks are defined in
 - `propose_analysis` — requirements, coverage, shortfall, and classification.
 - `draft_resume` — facts chosen per section and their wording.
 - `regenerate_section`, `regenerate_claim` — targeted rewording.
-- `assess_claim_support` — the reviewer for every writing Operation.
 - `propose_gap_questions` — one opening question per unmet requirement (§9.1).
 - `follow_up_gap_answer` — one more interview question, or enough was said (§9.1).
 - `draft_fact_from_answer` — one fact worded from the user's answers only (§9.1).
@@ -643,29 +601,31 @@ emails the operator on failure.
 Facts belong to a user and live in PostgreSQL. Each fact mutation is one transaction
 covering fact rows, bindings, the fact-store version, and fact events.
 
-Fact statuses are `canonical` and `deleted` (`pending` survives only on legacy facts):
+Fact statuses are `canonical` and `deleted`:
 
 - **Create.** A new fact gets a generated ID and is `canonical` at once: the
   application is personal, and what the user enters is the only source, so there is
-  no promotion step. Two events are recorded, `fact_created` and `fact_confirmed`
-  ("confirmed on creation"). `en` rendering is required, `he` optional.
-- **Legacy pending facts.** Facts created `pending` before this rule are confirmed by
-  the worker's periodic maintenance, one `fact_confirmed` event each; nothing is
-  rewritten or deleted. Until then `confirm` and `edit_pending_fact` still apply to them.
-- **Correct.** *Not built:* editing a canonical fact in place. A correction is a new
-  fact with `replaces`; it raises `FACT_SUPERSEDED` on documents using the original.
-- **Delete.** Confirmed soft delete, allowed even when in use; affected documents
-  report `FACT_DELETED_REQUIRES_RESOLUTION`.
+  no pending status and no confirmation. One event, `fact_created`, is recorded. `en`
+  rendering is required, `he` optional. Pending facts from before this rule were
+  confirmed by migration `0020`, one `fact_confirmed` event each.
+- **Edit.** Any fact that is not deleted, in place: meaning, renderings, tags, style,
+  dates, and link target, not its ID or source. The `fact_edited` event keeps the fact
+  as it then reads.
+- **Delete.** Confirmed soft delete, allowed even when in use: the fact leaves the
+  contact line and is no longer offered to a section or a new draft; its trail stays. The one fact that
+  can only be edited is the candidate's name, which every CV opens with.
 
-*Decided, not built (U14, U1):* any fact can be edited in place or deleted at any time,
-each change appending a fact event. Lines linked to it are neither changed nor flagged;
-the documents that use it only go outdated through their basis. `FACT_SUPERSEDED`,
-`FACT_DELETED_REQUIRES_RESOLUTION`, the pending status, and confirmation go.
+A document's lines are neither changed nor flagged by either; the documents that use the
+fact go outdated through their basis. A presentation rule (a fixed wording over given
+facts) stops applying once one of its facts is edited or deleted, because its wording was
+written for the original. `replaces` remains only on old records, as history.
+
 *Decided, not built (U11):* the AI proposes facts from text the user gives it; proposals
 live only on screen until the user saves one.
+
 - **Attach.** Adds a canonical fact to a Profile section's pool, optionally pinned.
-- **Confirm and use.** Attaches in one command (confirming a legacy pending fact
-  first); the next draft can use it.
+- **Use.** Attaches and pins the fact in the section of a document's Profile, in one
+  command; the next draft can use it.
 - **From a claim.** Creates a fact from a claim's exact text.
 - **From a gap answer.** AI drafts a fact from the user's answer to a gap
   question; the answer stays on the question (§9.1).
@@ -683,10 +643,10 @@ A failed Operation carries a structured reason code the UI explains. The UI poll
 shows the backend's status and phase.
 
 Queued cancellation is immediate; running cancellation is best-effort and prevents
-activation. Retry creates a new Operation with the same model and effort. Operations
-are never retried automatically. Details: state-and-use-cases.md §11, §19;
-architecture.md §10. *Decided, not built (U16):* an Operation found `interrupted` after
-a deploy or restart is queued again automatically, once.
+activation. Retry creates a new Operation with the same model and effort. An Operation
+interrupted by a deploy or restart is queued again automatically, once; nothing else is
+retried automatically. Details: state-and-use-cases.md §11, §19;
+architecture.md §10.
 
 ## 19. API and UX contracts
 

@@ -13,11 +13,9 @@ from ...domain.contracts.drafts import DraftDocument
 from ...domain.document import ContentCheck, PreparationState, current_approved_at
 from ...domain.drafts import draft_claims
 from ...domain.facts import FactStore
-from ..operations import WritingReviewReport
+from ..operations import PageFitReport, WritingReviewReport
 from .views_prep import (
     BuiltWithView,
-    ClaimReviewAssertionView,
-    ClaimReviewEvidenceView,
     DocumentView,
     DraftClaimView,
     DraftFactView,
@@ -65,27 +63,12 @@ def application_view(
 
 
 def _claim_view(claim: Any) -> DraftClaimView:
-    review_evidence = None
-    if claim.review_evidence is not None:
-        review_evidence = ClaimReviewEvidenceView(
-            policy_version=claim.review_evidence.policy_version,
-            assertions=[
-                ClaimReviewAssertionView(
-                    claim_quote=assertion.claim_quote,
-                    fact_ids=list(assertion.fact_ids),
-                    source_quotes=list(assertion.source_quotes),
-                )
-                for assertion in claim.review_evidence.assertions
-            ],
-        )
     return DraftClaimView(
         claim_id=claim.claim_id,
         style=claim.style,
         text=claim.text,
-        claim_type=claim.claim_type,
+        claim_type=claim.current_type,
         fact_ids=list(claim.fact_ids),
-        pending_reason=claim.pending_reason,
-        review_evidence=review_evidence,
     )
 
 
@@ -137,6 +120,15 @@ def document_facts_view(
     ]
 
 
+def _open_page_fit(document: CVDocument, report: PageFitReport | None) -> PageFitReport | None:
+    """The proposal the user can still act on: what is left of it in the document."""
+    if document.content is None or report is None or report.status not in ("proposed", "over"):
+        return None
+    held = {claim.claim_id for claim in draft_claims(document.content)}
+    remaining = [line for line in report.proposed if line.claim_id in held]
+    return report.model_copy(update={"proposed": remaining})
+
+
 def document_view(
     document: CVDocument,
     *,
@@ -145,6 +137,7 @@ def document_view(
     preparation_state: PreparationState,
     content_check: ContentCheck,
     writing_review: WritingReviewReport | None = None,
+    page_fit: PageFitReport | None = None,
 ) -> DocumentView:
     """Build the public document view field by field, so no stored path can leak."""
     return DocumentView(
@@ -160,10 +153,12 @@ def document_view(
         facts=document_facts_view(document.content, facts, language),
         preparation_state=preparation_state,
         content_check=content_check,
-        content_report=document.content_report,
+        # A report from when a check could fail says nothing about the document now.
+        content_report=document.content_report if document.passed else None,
         approved_at=current_approved_at(document, preparation_state),
         last_render_error=document.last_render_error,
         writing_review=writing_review,
+        page_fit=_open_page_fit(document, page_fit),
         created_at=document.created_at,
         updated_at=document.updated_at,
     )

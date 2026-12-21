@@ -19,12 +19,13 @@ from operations_support import (
     _stored_request,
 )
 from pydantic import ValidationError
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
 from cv_engine.application.commands import (
     AnalyzeCommand,
     IngestCommand,
+    RegenerateClaimCommand,
 )
 from cv_engine.application.errors import (
     IDEMPOTENCY_KEY_REUSED,
@@ -702,3 +703,41 @@ def test_lease_owning_methods_refuse_a_runner_that_does_not_hold_the_lease(servi
         assert not services.operation_runner.execution_store.execution_still_owned(
             tx, operation.id, runner_id="owner"
         )
+
+
+def test_an_operation_refused_while_wording_needed_proof_still_reads(
+    services, database_engine
+) -> None:
+    """Its row keeps the refused lines as recorded; a reader gets the code and detail,
+    and a regeneration it queued then can still be retried."""
+    ingested = _ingest_for_operation(services, "Refused Then Co")
+    operation = _enqueue_operation(services, _stored_request(ingested.application_id))
+    recorded = {"code": "claim_review", "claims": [{"claim_id": "c1", "verdict": "uncertain"}]}
+    with database_engine.begin() as connection:
+        connection.execute(
+            update(operations)
+            .where(operations.c.id == operation.id)
+            .values(
+                status="failed",
+                phase="completed",
+                finished_at="2026-01-01T00:00:00Z",
+                failure_code="CLAIM_REVIEW_UNCERTAIN",
+                safe_failure_detail="Refused.",
+                failure_reason=recorded,
+            )
+        )
+
+    read = services.operation_lifecycle.get(actor_of(services), operation.id)
+
+    assert read.failure_code is OperationFailureCode.CLAIM_REVIEW_UNCERTAIN
+    assert (read.failure_reason, read.safe_failure_detail) == (None, "Refused.")
+    with database_engine.connect() as connection:
+        stored = connection.execute(
+            select(operations.c.failure_reason).where(operations.c.id == operation.id)
+        ).scalar_one()
+    assert stored == recorded
+
+    payload = {"application_id": "a", "expected_document_hash": "0" * 64, "claim_id": "c1"}
+    assert RegenerateClaimCommand.model_validate(payload | {"keep_text": False}).claim_id == "c1"
+    with pytest.raises(ValidationError):
+        RegenerateClaimCommand.model_validate(payload | {"keep_text": True})

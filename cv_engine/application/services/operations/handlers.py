@@ -37,7 +37,6 @@ from ...errors import (
     LineageBroken,
     StateConflict,
     UnknownRecord,
-    ValidationBlocked,
 )
 from ...operation_runner import OperationExecutionError, PreparedOperation, SourceChanged
 from ...operations import (
@@ -173,7 +172,6 @@ class AITaskHandler:
     def prepared(self, value: Any) -> PreparedOperation:
         return PreparedOperation(
             value=value,
-            withheld_claims=getattr(value, "withheld_claims", None),
             page_fit=getattr(value, "page_fit", None),
             writing_review=value if isinstance(value, WritingReviewReport) else None,
         )
@@ -491,7 +489,7 @@ class GapQuestionsOperationHandler(AITaskHandler):
 
 
 class GapFactOperationHandler(AITaskHandler):
-    """`draft_gap_fact`: one interview turn, and the pending fact when one is drafted.
+    """`draft_gap_fact`: one interview turn, and the fact when one is drafted.
 
     A turn that asks a follow-up names its question as the output; one that drafts
     names the fact. A refused draft writes nothing, not even the turn.
@@ -602,13 +600,6 @@ class RenderOperationHandler:
             return PreparedOperation()
         try:
             prepared = self.service.prepare(owner(operation), self._command(operation))
-        except ValidationBlocked as exc:
-            raise self._fail(
-                operation,
-                OperationFailureCode.RENDER_FAILED,
-                "The document no longer passes its content check.",
-                RenderCheckReason(code="render_validation"),
-            ) from exc
         except ApplicationError as exc:
             raise OperationExecutionError(
                 failure_code_for(exc),

@@ -20,28 +20,15 @@ export { WorkflowStageRail } from "./components/WorkflowStageRail";
    heading row: there is no screen for the record itself. */
 export { ApplicationRecordMenu } from "./components/ApplicationRecordMenu";
 /* What the projection is refusing and why, with the way to the control that answers it.
-   The draft editor and the ready screen report the same review reasons and warnings this
-   screen does, so it
+   The draft editor and the ready screen report the same warnings this screen does, so it
    renders this region rather than a thinner copy of it that names a blocker without
    naming a way out. */
 export { PreparationAlerts } from "./stages/alerts/PreparationAlerts";
 
-/* What the projection is asking the reader to decide, for a caller that counts it into a
-   badge. Where those decisions are taken stays inside. */
-
 export { preparationResumeDestinationFromDetail } from "./model/actionDestinations";
-export {
-  classificationFieldLabels,
-  emphasisLabels,
-  fitLevelLabel,
-  languageLabels,
-  profileLabels,
-  trackLabel,
-} from "./model/analysisLabels";
-export { ReasonCallout, ReasonDetails } from "./components/ReasonCallout";
+export { profileLabels } from "./model/analysisLabels";
 /* The requirements of the analysis the document is pinned to, for the editor to mark
    against its own draft; and the one way to record a fact for a requirement nothing
    supports, which the analysis step's rows offer too. */
 export { documentRequirements } from "./model/documentRequirements";
 export { RequirementFactAction } from "./components/RequirementFactAction";
-export { preparationStateLabels, reasonTitle } from "./model/preparationLabels";

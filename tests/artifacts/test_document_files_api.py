@@ -234,27 +234,6 @@ def test_the_preview_is_the_current_content_inline_and_safe_to_frame(
     )
 
 
-def test_decision_markdown_exports_the_documents_provenance(
-    api_worker, approved_application
-) -> None:
-    setup = approved_application("Decision Export Co")
-
-    exported = _get(api_worker, f"/applications/{setup.application_id}/document/decision-markdown")
-    unknown = _get(
-        api_worker,
-        "/applications/00000000-0000-4000-8000-000000000000/document/decision-markdown",
-    )
-
-    assert exported.status_code == 200, exported.text
-    body = exported.json()
-    assert body["application_id"] == setup.application_id
-    assert body["document_id"] == stored_document(setup.services, setup.application_id).id
-    assert body["markdown"].strip()
-    # Nothing in the contract is shaped like a stored location.
-    assert set(body) == {"application_id", "document_id", "markdown"}
-    assert unknown.status_code == 404, unknown.text
-
-
 # --- artifact access, by ID and only by ID -----------------------------------
 
 

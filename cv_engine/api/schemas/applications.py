@@ -100,13 +100,6 @@ class ApplicationResponse(HttpSchema):
     deleted_at: str | None = None
 
 
-class ReasonResponse(HttpSchema):
-    code: str
-    message: str
-    entity_references: dict[str, str]
-    allowed_resolution_actions: list[str]
-
-
 class WarningResponse(HttpSchema):
     code: str
     message: str
@@ -129,15 +122,13 @@ class ApplicationStateResponse(HttpSchema):
     instead of failing the frontend build.
 
     The action fields stay `str` deliberately. They are not a closed set at this
-    boundary the way the states are - `available_actions` mixes preparation
-    commands with review-reason resolution actions - and a client that meets an
+    boundary the way the states are, and a client that meets an
     action it has no screen for reports exactly that, which is a correct
     presentation rather than a failure.
     """
 
     preparation_state: PreparationState
     content_check: ContentCheck
-    review_reasons: list[ReasonResponse]
     warnings: list[WarningResponse]
     active_operation: OperationResponse | None = None
     latest_operation: OperationResponse | None = None

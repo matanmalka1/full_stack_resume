@@ -3,12 +3,11 @@ import { useEffect } from "react";
 import type { FactDetail } from "@/api/contracts";
 import { cx } from "@/ui/cx";
 import { DateTime } from "@/ui/DateTime";
-import { factStatusLabel } from "../model/factLabels";
+import { factEventLabel } from "../model/factLabels";
 
 /* The fact's own trail, oldest first: a dot, what happened, and when. Every line is an
-   event that was written; nothing here is inferred, and no event is ever rewritten -
-   which is why the first one reads as a creation rather than as a transition out of
-   nothing. A reason recorded with the event follows on the same line. */
+   event that was written; nothing here is inferred, and no event is ever rewritten. A
+   reason recorded with the event follows on the same line. */
 export const FactEventHistory = ({
   events,
   selectedEventId,
@@ -37,10 +36,7 @@ export const FactEventHistory = ({
           >
             <span aria-hidden="true" className="mt-1.75 size-2.5 shrink-0 rounded-pill bg-cv-accent" />
             <span className="min-w-0 flex-1 text-label">
-              {(event.from_status == null
-                ? "נוצרה כממתינה"
-                : `${factStatusLabel(event.from_status)} ← ${factStatusLabel(event.to_status)}`) +
-                (event.reason === "" ? "" : ` · ${event.reason}`)}
+              {factEventLabel(event.event_type) + (event.reason === "" ? "" : ` · ${event.reason}`)}
             </span>
             <span className="shrink-0 pt-0.5 text-caption text-cv-text-muted">
               <DateTime format="date" value={event.created_at} />

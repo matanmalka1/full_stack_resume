@@ -17,9 +17,6 @@ from .views_shared import (
 def _matches_preset(item: ApplicationListItemView, preset: ApplicationPreset | None) -> bool:
     if preset is None:
         return True
-    if preset is ApplicationPreset.NEEDS_ATTENTION:
-        # A warning disables nothing (§8); only a reason waits on a decision.
-        return bool(item.review_reasons)
     if preset is ApplicationPreset.READY_TO_SEND:
         return item.preparation_state is PreparationState.READY
     raise ValueError(f"unsupported Application preset: {preset}")

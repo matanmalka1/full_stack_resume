@@ -133,6 +133,7 @@ class ApplicationQueryService:
             writing_review = self._projections.writing_review(
                 tx, application_id, document.document_hash
             )
+            page_fit = self._projections.page_fit(tx, application_id)
         current = basis(document, knowledge.facts.facts)
         return document_view(
             document,
@@ -141,4 +142,5 @@ class ApplicationQueryService:
             preparation_state=preparation_state(document, current),
             content_check=content_check(document, current),
             writing_review=writing_review,
+            page_fit=page_fit,
         )

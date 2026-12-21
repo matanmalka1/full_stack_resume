@@ -8,12 +8,7 @@ import { factStatusIcons, factStatusLabels, factStatusTones } from "../model/fac
    ordinary says so. */
 export const FactStatusBadge = ({ className, status }: { className?: string; status: FactStatus }) =>
   status === "canonical" ? null : (
-    <StatusBadge
-      className={className}
-      icon={factStatusIcons[status]}
-      tone={factStatusTones[status]}
-      variant={status === "pending" ? "solid" : "soft"}
-    >
+    <StatusBadge className={className} icon={factStatusIcons[status]} tone={factStatusTones[status]} variant="soft">
       {factStatusLabels[status]}
     </StatusBadge>
   );

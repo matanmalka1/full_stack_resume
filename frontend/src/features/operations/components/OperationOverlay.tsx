@@ -21,7 +21,6 @@ import {
   phaseLabels,
   statusLabels,
   statusTones,
-  withheldLabel,
 } from "../model/operationLabels";
 import { useIsPhone } from "@/ui/useIsPhone";
 import { failureSummary } from "../model/failureSummary";
@@ -65,18 +64,11 @@ const SUCCESS_LINGER_MS = 3_000;
    the route the host screen is on. */
 const applicationIdFromLocation = (pathname: string): string => decodeURIComponent(pathname.split("/")[2] ?? "");
 
-/* Proposed lines a succeeded run withheld. Its result stands, but those lines kept their
-   wording from before the run, so it is an outcome that needs the reader like a failure:
-   one that goes by itself would let a line stay unchanged without anyone seeing why. */
-const withheldCount = (operation: Operation): number =>
-  operation.status === "succeeded" ? (operation.withheld_claims?.claims.length ?? 0) : 0;
-
 /* A succeeded draft that was trimmed to its page limit, is still over it, or could not be
    measured: the document is not quite what the run's success alone would suggest, so the
-   reader is shown why, as for withheld lines. */
+   reader is shown why. */
 const needsReader = (operation: Operation): boolean =>
-  isTerminalOperation(operation) &&
-  (operation.status !== "succeeded" || withheldCount(operation) > 0 || pageFitNotice(operation) !== null);
+  isTerminalOperation(operation) && (operation.status !== "succeeded" || pageFitNotice(operation) !== null);
 
 /* Work in progress, beside the screen that queued it rather than over it.
 
@@ -88,8 +80,7 @@ const needsReader = (operation: Operation): boolean =>
    success stays a moment and goes - it leaves no permanent row behind.
 
    An outcome that needs the reader - a failure, a cancellation, an interruption, a success
-   that withheld some of its proposed lines - opens
-   the full report as a dialog, because that is where a decision is asked for. Such an
+   that leaves something to look at - opens the full report as a dialog, because that is where a decision is asked for. Such an
    outcome also leaves a status row in the step's one status slot, which reopens it. So
    does live work whose panel the reader put away.
 
@@ -248,17 +239,13 @@ export const OperationOverlay = ({
      and says what can be done, instead of staying red until the next run replaces it. */
   const retryableRefusal =
     record?.status === "failed" && record.failure_code === "PROVIDER_NOT_CONFIGURED" && ai === "available";
-  const withheld = record === undefined ? 0 : withheldCount(record);
   const pageFit = record === undefined ? null : pageFitNotice(record);
   /* What a succeeded run left for the reader to look at, in the status row's few words. */
-  const succeededNotes = [
-    ...(withheld > 0 ? [withheldLabel(withheld)] : []),
-    ...(pageFit === null ? [] : [pageFitLabel(pageFit)]),
-  ];
+  const succeededNotes = pageFit === null ? [] : [pageFitLabel(pageFit)];
   const tone: Tone =
     record === undefined || continuing
       ? "progress"
-      : retryableRefusal || withheld > 0 || pageFit?.status === "trimmed" || pageFit?.status === "over"
+      : retryableRefusal || pageFit?.status === "trimmed" || pageFit?.status === "over"
         ? "warning"
         : pageFit?.status === "unavailable"
           ? "info"
@@ -291,24 +278,13 @@ export const OperationOverlay = ({
         ? `${phaseLabels[record.phase]} · ${elapsed}`
         : elapsed;
   /* On a phone a run that ended without a result is a page of its own (see
-     `OperationFailurePage`). A failed review keeps the full report: its own panel lists
-     the lines and the facts behind them, which the page has no room for. */
-  const phoneFailure =
-    isPhone &&
-    record !== undefined &&
-    isTerminalOperation(record) &&
-    record.status !== "succeeded" &&
-    record.failure_reason?.code !== "claim_review";
+     `OperationFailurePage`). */
+  const phoneFailure = isPhone && record !== undefined && isTerminalOperation(record) && record.status !== "succeeded";
   const failure = phoneFailure ? failureSummary(record, ai === "available", ai !== "loading") : null;
   /* On a host whose body is the run, a run that ended without a result is that body: it
-     replaces the live screen in place, at every width, and opens no dialog over it. A
-     failed review keeps the report, as on a phone. */
+     replaces the live screen in place, at every width, and opens no dialog over it. */
   const screenFailure =
-    screen &&
-    record !== undefined &&
-    isTerminalOperation(record) &&
-    record.status !== "succeeded" &&
-    record.failure_reason?.code !== "claim_review"
+    screen && record !== undefined && isTerminalOperation(record) && record.status !== "succeeded"
       ? failureSummary(record, ai === "available", ai !== "loading")
       : null;
 
@@ -552,10 +528,6 @@ export const OperationOverlay = ({
           </div>
         ) : (
           <OperationReport
-            onNavigate={() => {
-              setNavigating(true);
-              setSession((current) => ({ ...current, dialogOpen: false }));
-            }}
             continuation={continuation}
             failureAction={failureAction}
             onQueued={onQueued}

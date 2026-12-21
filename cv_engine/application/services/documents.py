@@ -2,7 +2,7 @@
 
 state-and-use-cases.md §3 and §14–§18. The basis is computed here, in the application
 layer, from the document and the Knowledge loaded with it; stores never compute it.
-Composition and validation are the domain's; this module binds them to the document
+Composition and the content check are the domain's; this module binds them to the document
 so generation, check, approve, render and submit all make the same decision the same
 way.
 
@@ -18,13 +18,12 @@ from dataclasses import dataclass
 from ...domain.contracts.analysis import JobAnalysis
 from ...domain.contracts.document import BuiltWith, CVDocument
 from ...domain.contracts.drafts import DraftDocument
-from ...domain.contracts.validation import ValidationIssue, ValidationReport
+from ...domain.contracts.validation import ValidationReport
 from ...domain.document import basis
-from ...domain.draft_markdown import serialize_markdown
 from ...domain.drafts import build_draft
 from ...domain.frame import MissingFactRendering as DomainMissingFactRendering
 from ...domain.knowledge import Knowledge
-from ...domain.validation import validate_draft
+from ...domain.validation import content_warnings
 from ..actor import Actor
 from ..errors import (
     DOCUMENT_CHANGED,
@@ -39,7 +38,6 @@ from ..errors import (
 from ..ports.analysis_plans import AnalysisContextSourceReader, AnalysisKnowledgeSource
 from ..ports.documents import DocumentStore
 from ..ports.transactions import ReadTransaction, WriteTransaction
-from ..state import document_review_reasons
 
 
 def load_knowledge(
@@ -145,15 +143,6 @@ def built_with(knowledge: Knowledge) -> BuiltWith:
     return BuiltWith(profile_version=knowledge.profiles.version)
 
 
-def refuse_review_reasons(document: CVDocument, knowledge: Knowledge) -> None:
-    """A review reason blocks approve, render and submit (§7); name the first."""
-    reasons = document_review_reasons(document, knowledge)
-    if reasons:
-        raise PreconditionFailed(
-            f"blocked by {reasons[0].code}: {reasons[0].message}", code=reasons[0].code
-        )
-
-
 def compose_content(
     application_id: str,
     analysis_id: str,
@@ -185,17 +174,16 @@ def compose_content(
         raise PreconditionFailed(f"document content could not be built: {exc}") from exc
 
 
-def validate_document(source: DocumentSource, knowledge: Knowledge) -> ValidationReport:
-    """§15: the validation contract against the current content and current Knowledge.
+def require_bound(source: DocumentSource) -> DraftDocument:
+    """The document's content, refused when it is bound to something else.
 
-    The content's own binding is checked first: content that names another
-    Application, analysis or job text than the document it sits in is not evidence of
-    anything, and fails as a hard content finding rather than being validated.
+    Content that names another Application, analysis or job text than the document it
+    sits in is a broken record, not a finding about the wording.
     """
     document = source.document
     content = document.content
     if content is None:
-        raise PreconditionFailed("the document has no content to check")
+        raise PreconditionFailed("the document has no content yet")
     mismatched = [
         name
         for name, actual, expected in (
@@ -206,25 +194,15 @@ def validate_document(source: DocumentSource, knowledge: Knowledge) -> Validatio
         if actual != expected
     ]
     if mismatched:
-        return ValidationReport.from_findings(
-            {"content": False},
-            [
-                ValidationIssue(
-                    group="content",
-                    code="document-binding-mismatch",
-                    message=f"content is bound to another {', '.join(mismatched)}",
-                )
-            ],
-        )
+        raise LineageBroken(f"the document's content is bound to another {', '.join(mismatched)}")
+    return content
+
+
+def check_content(source: DocumentSource, knowledge: Knowledge) -> ValidationReport:
+    """§15: the content check against the current content and current Knowledge."""
+    content = require_bound(source)
     try:
         profile = knowledge.profiles.get(content.profile)
     except (KeyError, ValueError) as exc:
         raise LineageBroken(f"the document's Profile is unavailable: {exc}") from exc
-    return validate_draft(
-        content,
-        serialize_markdown(content),
-        knowledge.facts,
-        profile,
-        source.analysis,
-        presentations=knowledge.presentations,
-    )
+    return content_warnings(content, knowledge.facts, profile)

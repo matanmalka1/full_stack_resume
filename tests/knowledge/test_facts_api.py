@@ -29,7 +29,13 @@ def _post(harness, path: str, body: dict):
     return harness.client.post(f"{API_PREFIX}{path}", json=body, headers=MUTATION_HEADERS)
 
 
-def _create_pending(harness, **overrides) -> dict:
+def _patch(harness, fact_id: str, body: dict):
+    return harness.client.patch(
+        f"{API_PREFIX}/facts/{fact_id}", json=body, headers=MUTATION_HEADERS
+    )
+
+
+def _create(harness, **overrides) -> dict:
     response = _post(harness, "/facts", _content(**overrides))
     assert response.status_code == 201, response.text
     return response.json()
@@ -45,7 +51,7 @@ def test_fact_attachment_targets_are_read_only_and_report_existing_membership(ap
     assert {"section", "label", "attached", "pinned"} <= target_section.keys()
     assert target_section["attached"] is False
 
-    created = _create_pending(api_worker)
+    created = _create(api_worker)
     fact_id = created["fact"]["fact_id"]
     attached = _post(
         api_worker,
@@ -85,12 +91,14 @@ def test_fact_http_refusals_preserve_the_fact(api_worker) -> None:
     )
     assert chosen_identity.status_code == 422, chosen_identity.text
 
-    created = _create_pending(api_worker)
+    created = _create(api_worker)
     fact_id = created["fact"]["fact_id"]
 
     refusals = [
-        # A new fact is in use at once; there is nothing left to confirm.
-        (_post(api_worker, f"/facts/{fact_id}/confirm", {"confirm": True}), 412),
+        (_post(api_worker, f"/facts/{fact_id}/delete", {}), 412),
+        (_patch(api_worker, fact_id, {}), 412),
+        (_patch(api_worker, fact_id, {"meaning": None}), 422),
+        (_patch(api_worker, fact_id, {"fact_id": "chosen"}), 422),
         (api_worker.client.get(f"{API_PREFIX}/facts/does-not-exist"), 404),
     ]
     for response, expected_status in refusals:
@@ -101,3 +109,14 @@ def test_fact_http_refusals_preserve_the_fact(api_worker) -> None:
         ).fact.status.value
         == "canonical"
     )
+
+
+def test_an_edit_changes_only_the_fields_sent_and_clears_a_nulled_date(api_worker) -> None:
+    created = _create(api_worker, effective_dates="2024")["fact"]
+
+    reworded = _patch(api_worker, created["fact_id"], {"renderings": {"en": "PostgreSQL 17"}})
+    assert reworded.status_code == 200, reworded.text
+    assert reworded.json()["fact"] == {**created, "renderings": {"en": "PostgreSQL 17"}}
+
+    cleared = _patch(api_worker, created["fact_id"], {"effective_dates": None})
+    assert cleared.json()["fact"]["effective_dates"] is None

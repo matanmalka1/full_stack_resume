@@ -2,7 +2,7 @@
 
 A question set is asked about one named analysis; each answer is given to one named
 question and comes back as an Operation that asks a follow-up question or drafts a
-pending fact from the answers. The model and
+fact from the answers. The model and
 effort are the user's Settings, frozen when the Operation is queued, as for every
 AI Operation.
 """
@@ -52,7 +52,7 @@ class GapQuestionResponse(HttpSchema):
 
     `state`: `open` (waiting on the user's next answer to `current_question`),
     `drafting` (a `draft_gap_fact` turn is queued or running), `answered` (`fact`
-    holds the drafted fact; `fact.status` is `pending` until confirmed), `skipped`.
+    holds the drafted fact), `skipped`.
     `turns` are the answers so far, each with the question it answered. `answers_left`
     is how many more the interview takes before the fact is drafted.
     `draft_operation` is the newest `draft_gap_fact` for this question, live or

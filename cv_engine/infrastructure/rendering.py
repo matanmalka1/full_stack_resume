@@ -36,6 +36,7 @@ from ..domain.templates import (
     is_side_section,
     section_columns,
     template_spec,
+    without_empty_sections,
 )
 from ..util import sha256_file, sha256_text
 
@@ -186,6 +187,7 @@ def compose_html(
     HTML would be a second renderer, and the thing a user checked before
     approving would not be the thing that was approved.
     """
+    draft = without_empty_sections(draft)
     rtl = draft.language == "he"
     spec = template_spec(template)
     if spec is not None:

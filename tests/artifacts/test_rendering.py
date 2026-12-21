@@ -160,6 +160,26 @@ def test_a_hebrew_date_renders_numerically_as_one_isolated_run(
     )
 
 
+def test_a_section_whose_lines_were_all_removed_prints_no_heading(
+    draft_factory, project_root
+) -> None:
+    setup = draft_factory("development")
+    emptied = setup.draft.sections[-1]
+    draft = setup.draft.model_copy(
+        update={
+            "sections": [
+                *setup.draft.sections[:-1],
+                emptied.model_copy(update={"claims": []}),
+            ]
+        }
+    )
+
+    html = compose_html(draft, project_root, setup.candidate)
+
+    assert emptied.name not in html
+    assert all(section.name in html for section in draft.sections[:-1])
+
+
 def test_text_coverage_looks_for_a_date_as_it_is_displayed(draft_factory) -> None:
     setup = draft_factory("Account Manager retention portfolio", language_override="he")
     report = validate_render_evidence(

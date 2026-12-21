@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from .operations import ClaimReviewReason, FactDraftReason
+from .operations import FactDraftReason
 
 _CAMEL_BOUNDARY = re.compile(r"(?<!^)(?=[A-Z])")
 
@@ -100,7 +100,7 @@ class DuplicateAcknowledgementRequired(PreconditionFailed):
 
 
 class ValidationBlocked(PreconditionFailed):
-    """Approval/render was attempted against failing validation."""
+    """Rendered output failed its page-limit or PDF/ATS check."""
 
     def __init__(self, message: str, report: Any = None, *, code: str | None = None):
         super().__init__(message, code=code)
@@ -230,32 +230,15 @@ class ExecutionStopped(ApplicationError):
 
 
 class ProposalRejected(PreconditionFailed):
-    """A Proposal failed deterministic policy or semantic support validation.
+    """A Proposal failed deterministic policy.
 
     Not a transport failure: the provider answered, and the answer is refused.
     It is separate from `ProviderInvalidOutput` because the two mean different
-    things to a reader of the Operation record - a malformed answer, versus an
-    answer that claims support it does not have (invariant 12). Neither is ever
-    retried, and neither is silently dropped.
-
-    `unsupported` names the claims that failed semantic support, so the failure
-    detail can say which lines were refused rather than only that something
-    was. The wording itself is not echoed: it is provider text, and it is
-    already in the AI call log's sanitized response.
+    things to a reader of the Operation record - a malformed answer, versus one that
+    is not usable, such as wording linked to no fact. Neither is ever retried. The
+    wording itself is not echoed: it is provider text, and it is already in the AI
+    call log's sanitized response.
     """
-
-    def __init__(self, message: str, *, unsupported: list[str] | None = None):
-        super().__init__(message)
-        self.unsupported = list(unsupported or [])
-        self.review_reason: ClaimReviewReason | None = None
-
-
-class ClaimReviewUncertain(ProposalRejected):
-    """The semantic reviewer could not establish support for a proposed claim."""
-
-
-class ClaimReviewUnsupported(ProposalRejected):
-    """The semantic reviewer found that a proposed claim exceeds its sources."""
 
 
 class FactDraftRejected(ProposalRejected):

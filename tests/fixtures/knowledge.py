@@ -41,7 +41,7 @@ def project_root(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     root.mkdir()
     write_canonical_sources(root / "base")
-    seed_fact(root / "base", "common.json", dict(V2_IDENTITY_FACT), canonical=True)
+    seed_fact(root / "base", "common.json", dict(V2_IDENTITY_FACT))
     shutil.copy2(SOURCE_ROOT / "base/candidate.json", root / "base/candidate.json")
     shutil.copytree(SEED_DIR / "profiles", root / "profiles")
     for name in ("rendering", "ai", "config"):

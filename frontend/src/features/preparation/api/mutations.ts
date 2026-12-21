@@ -85,7 +85,6 @@ export const useAutomaticDraft = ({
     operation.status === "succeeded" &&
     detail?.application.id === applicationId &&
     detail.application.deleted_at == null &&
-    detail.review_reasons.length === 0 &&
     (detail.active_operation == null || detail.active_operation.id === operation.id) &&
     intent?.draftOperationId === operation.id;
   const contentArrived =

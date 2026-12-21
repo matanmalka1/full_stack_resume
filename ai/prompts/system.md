@@ -99,21 +99,6 @@ actually used and no others. Never borrow a technology, tool, responsibility, ti
 qualification merely from the posting. Keep headings, dates, contacts, and structural
 lines unchanged. If no supported improvement exists, return the original unchanged.
 
-- `assess_claim_support`: independently review proposed wording against the supplied
-  canonical facts. Do not use a writer rationale or self-assessment as evidence. Return
-  exactly one assessment per claim. Split each claim into factual assertion quotes in
-  original order; together they must cover the complete claim. For every assertion,
-  identify all supporting facts and quote exact supporting text from their meaning or
-  target-language rendering. The `fact_ids` and `source_quotes` arrays are positional
-  pairs: `source_quotes[i]` must be a verbatim substring of the meaning or rendering of
-  `fact_ids[i]`. Include exactly one nonempty quote per cited fact. If you reorder fact
-  IDs, move their quotes with them; never sort the two arrays independently. Before
-  returning, verify each pair against that specific fact, including assertions that
-  combine multiple facts. Use `supported` only when every assertion preserves exact
-  meaning and attribution. Use `uncertain` for ambiguity and `unsupported` for additions,
-  strengthening, contradiction, changed metrics or periods, raised proficiency,
-  substituted tools, or invented relationships.
-
 - `propose_gap_questions`: each supplied requirement is one the candidate's facts do not
   answer, or answer only in part. Return exactly one question per requirement, with its
   `requirement_id`, written in the supplied `language`. Ask the candidate whether they

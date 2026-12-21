@@ -23,9 +23,9 @@ const TrimmedLines = ({ lines }: { lines: TrimmedClaim[] }) => (
   </ul>
 );
 
-/* What fitting a new draft to its page limit did, when the reader has to know: no line
-   leaves a draft unseen, a draft still too long is said before approval refuses it, and
-   a length nobody could check is not passed off as one that fits. */
+/* What the run reports about a new draft's length (`pageFitNotice`): a length nobody could
+   check is not passed off as one that fits, and a run from before the cuts became a
+   proposal still lists the lines it dropped. */
 export const PageFitNotice = ({ report }: { report: PageFitReport }) => {
   const limit = pagesLabel(report.maximum);
   const trimmed = report.trimmed ?? [];
@@ -35,8 +35,8 @@ export const PageFitNotice = ({ report }: { report: PageFitReport }) => {
       return (
         <Callout title={`קורות החיים קוצרו כדי להיכנס ל־${limit}`} tone="warning">
           <p>
-            {trimmed.length === 1 ? "השורה הבאה הוסרה מהטיוטה." : `${trimmed.length} השורות הבאות הוסרו מהטיוטה.`} שורה
-            שתוחזר בעריכת הטיוטה תצטרך קישור לעובדה ובדיקה, כמו כל שורה חדשה.
+            {trimmed.length === 1 ? "השורה הבאה הוסרה מהטיוטה." : `${trimmed.length} השורות הבאות הוסרו מהטיוטה.`} אפשר
+            להוסיף שורה בחזרה בעריכת הטיוטה.
           </p>
           <TrimmedLines lines={trimmed} />
         </Callout>
@@ -65,6 +65,7 @@ export const PageFitNotice = ({ report }: { report: PageFitReport }) => {
         </Callout>
       );
     case "fits":
+    case "proposed":
       return null;
   }
 };

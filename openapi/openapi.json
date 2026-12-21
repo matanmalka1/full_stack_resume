@@ -300,13 +300,6 @@
             ],
             "title": "Recommended Action"
           },
-          "review_reasons": {
-            "items": {
-              "$ref": "#/components/schemas/ReasonResponse"
-            },
-            "title": "Review Reasons",
-            "type": "array"
-          },
           "warnings": {
             "items": {
               "$ref": "#/components/schemas/WarningResponse"
@@ -318,7 +311,6 @@
         "required": [
           "preparation_state",
           "content_check",
-          "review_reasons",
           "warnings",
           "job_text_hash",
           "available_actions",
@@ -547,13 +539,6 @@
             ],
             "title": "Recommended Action"
           },
-          "review_reasons": {
-            "items": {
-              "$ref": "#/components/schemas/ReasonResponse"
-            },
-            "title": "Review Reasons",
-            "type": "array"
-          },
           "source_url": {
             "anyOf": [
               {
@@ -595,7 +580,6 @@
         "required": [
           "preparation_state",
           "content_check",
-          "review_reasons",
           "warnings",
           "job_text_hash",
           "available_actions",
@@ -674,9 +658,8 @@
         "type": "object"
       },
       "ApplicationPreset": {
-        "description": "The board's named questions, as filters the application layer answers.\n\nEach one is a predicate over the §9 projection, which is why it lives here\nrather than in a client: `preparation_state` and the reason lists are computed\nby that projection and are not stored columns, so a client deriving these would\nbe forming a second opinion about where an Application stands.\n\nThey are shorthands, not a second vocabulary. Every preset is expressible in\nthe fields this layer already projects, and each narrows the same list the\nother filters narrow rather than replacing it.",
+        "description": "The board's named questions, as filters the application layer answers.\n\nEach one is a predicate over the §9 projection, which is why it lives here\nrather than in a client: `preparation_state` is computed\nby that projection and is not a stored column, so a client deriving these would\nbe forming a second opinion about where an Application stands.\n\nThey are shorthands, not a second vocabulary. Every preset is expressible in\nthe fields this layer already projects, and each narrows the same list the\nother filters narrow rather than replacing it.",
         "enum": [
-          "needs_attention",
           "ready_to_send"
         ],
         "title": "ApplicationPreset",
@@ -832,7 +815,7 @@
       },
       "ApplicationStateResponse": {
         "additionalProperties": false,
-        "description": "The §9 action policy projection, and nothing wider.\n\nThe lifecycle states are typed as the domain enums rather than\nflattened to `str`, the same way `OperationResponse` spells its closed sets.\n`preparation_state` drives the workflow landmark and the Hebrew label a user\nreads; flattened to `string` the generated TypeScript cannot key a label map\nby it, so a state added to the projection would reach a screen untranslated\ninstead of failing the frontend build.\n\nThe action fields stay `str` deliberately. They are not a closed set at this\nboundary the way the states are - `available_actions` mixes preparation\ncommands with review-reason resolution actions - and a client that meets an\naction it has no screen for reports exactly that, which is a correct\npresentation rather than a failure.",
+        "description": "The §9 action policy projection, and nothing wider.\n\nThe lifecycle states are typed as the domain enums rather than\nflattened to `str`, the same way `OperationResponse` spells its closed sets.\n`preparation_state` drives the workflow landmark and the Hebrew label a user\nreads; flattened to `string` the generated TypeScript cannot key a label map\nby it, so a state added to the projection would reach a screen untranslated\ninstead of failing the frontend build.\n\nThe action fields stay `str` deliberately. They are not a closed set at this\nboundary the way the states are, and a client that meets an\naction it has no screen for reports exactly that, which is a correct\npresentation rather than a failure.",
         "properties": {
           "active_operation": {
             "anyOf": [
@@ -956,13 +939,6 @@
             ],
             "title": "Recommended Action"
           },
-          "review_reasons": {
-            "items": {
-              "$ref": "#/components/schemas/ReasonResponse"
-            },
-            "title": "Review Reasons",
-            "type": "array"
-          },
           "warnings": {
             "items": {
               "$ref": "#/components/schemas/WarningResponse"
@@ -974,7 +950,6 @@
         "required": [
           "preparation_state",
           "content_check",
-          "review_reasons",
           "warnings",
           "job_text_hash",
           "available_actions",
@@ -1078,7 +1053,7 @@
       },
       "AttachFactRequest": {
         "additionalProperties": false,
-        "description": "Offer one canonical fact to a Profile section's candidate pool.",
+        "description": "Offer one fact to a Profile section's candidate pool.",
         "properties": {
           "pin": {
             "default": false,
@@ -1161,7 +1136,7 @@
       },
       "CaptureClaimFactRequest": {
         "additionalProperties": false,
-        "description": "A fact created from an unsupported manual claim in the document.\n\nThe claim's exact text is copied without AI rewriting, so `renderings` is\nabsent: the English rendering comes from the claim itself. Everything the\nclaim cannot supply - meaning, tags - is explicit input.",
+        "description": "A fact created from a line the user wrote in the document.\n\nThe claim's exact text is copied without AI rewriting, so `renderings` is\nabsent: the English rendering comes from the claim itself. Everything the\nclaim cannot supply - meaning, tags - is explicit input.",
         "properties": {
           "application_id": {
             "title": "Application Id",
@@ -1214,17 +1189,6 @@
             "title": "Reason",
             "type": "string"
           },
-          "replaces": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Replaces"
-          },
           "source": {
             "enum": [
               "common.json",
@@ -1275,7 +1239,7 @@
       },
       "ClaimAdditionRequest": {
         "additionalProperties": false,
-        "description": "One manually written line to append to a named section.\n\nIt is saved as a `pending` claim, exactly like free text an edit could not\nauthorize: resolved by linking it to a fact, editing it into wording a\nfact does authorize, or removing it.",
+        "description": "One manually written line to append to a named section.\n\nIt is saved as written, linked to no fact, and blocks nothing.",
         "properties": {
           "section": {
             "maxLength": 200,
@@ -1297,7 +1261,7 @@
       },
       "ClaimPatchRequest": {
         "additionalProperties": false,
-        "description": "One claim's replacement content.\n\nFree text with no fact behind it is accepted and saved as a pending claim\ncarrying the reason it could not be authorized; it is never discarded.",
+        "description": "One claim's replacement content.\n\nFree text is saved as written, with the facts named here linked to it - or none.\nIt blocks nothing.",
         "properties": {
           "claim_id": {
             "title": "Claim Id",
@@ -1351,195 +1315,10 @@
         "title": "ClaimPatchRequest",
         "type": "object"
       },
-      "ClaimReviewAssertionResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "claim_quote": {
-            "title": "Claim Quote",
-            "type": "string"
-          },
-          "fact_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Fact Ids",
-            "type": "array"
-          },
-          "source_quotes": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Source Quotes",
-            "type": "array"
-          }
-        },
-        "required": [
-          "claim_quote",
-          "fact_ids",
-          "source_quotes"
-        ],
-        "title": "ClaimReviewAssertionResponse",
-        "type": "object"
-      },
-      "ClaimReviewEvidenceResponse": {
-        "additionalProperties": false,
-        "description": "User-facing proof excerpts, without provider artifact IDs or input hashes.",
-        "properties": {
-          "assertions": {
-            "items": {
-              "$ref": "#/components/schemas/ClaimReviewAssertionResponse"
-            },
-            "title": "Assertions",
-            "type": "array"
-          },
-          "policy_version": {
-            "title": "Policy Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "policy_version",
-          "assertions"
-        ],
-        "title": "ClaimReviewEvidenceResponse",
-        "type": "object"
-      },
-      "ClaimReviewReason": {
-        "additionalProperties": false,
-        "description": "Inactive proposed wording and exact sources; never approval evidence.",
-        "properties": {
-          "claims": {
-            "items": {
-              "$ref": "#/components/schemas/RejectedClaimReview"
-            },
-            "title": "Claims",
-            "type": "array"
-          },
-          "code": {
-            "const": "claim_review",
-            "default": "claim_review",
-            "title": "Code",
-            "type": "string"
-          }
-        },
-        "required": [
-          "claims"
-        ],
-        "title": "ClaimReviewReason",
-        "type": "object"
-      },
-      "ClaimReviewSource": {
-        "additionalProperties": false,
-        "description": "The canonical source as it was read for this failed review, not a live fact.",
-        "properties": {
-          "fact_id": {
-            "title": "Fact Id",
-            "type": "string"
-          },
-          "meaning": {
-            "title": "Meaning",
-            "type": "string"
-          },
-          "rendering": {
-            "title": "Rendering",
-            "type": "string"
-          }
-        },
-        "required": [
-          "fact_id",
-          "meaning",
-          "rendering"
-        ],
-        "title": "ClaimReviewSource",
-        "type": "object"
-      },
-      "ConfirmAndUseFactRequest": {
-        "additionalProperties": false,
-        "description": "Confirm one fact and attach it to a Profile section as one recoverable command.",
-        "properties": {
-          "application_id": {
-            "title": "Application Id",
-            "type": "string"
-          },
-          "job_analysis_id": {
-            "title": "Job Analysis Id",
-            "type": "string"
-          },
-          "profile": {
-            "title": "Profile",
-            "type": "string"
-          },
-          "reason": {
-            "default": "",
-            "title": "Reason",
-            "type": "string"
-          },
-          "section": {
-            "title": "Section",
-            "type": "string"
-          }
-        },
-        "required": [
-          "application_id",
-          "job_analysis_id",
-          "profile",
-          "section"
-        ],
-        "title": "ConfirmAndUseFactRequest",
-        "type": "object"
-      },
-      "ConfirmAndUseFactResponse": {
-        "additionalProperties": false,
-        "description": "The one command's outcome and the unchanged document token beside it.",
-        "properties": {
-          "document_hash": {
-            "title": "Document Hash",
-            "type": "string"
-          },
-          "document_id": {
-            "title": "Document Id",
-            "type": "string"
-          },
-          "event_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Event Ids",
-            "type": "array"
-          },
-          "fact": {
-            "$ref": "#/components/schemas/FactResponse"
-          },
-          "facts_version": {
-            "title": "Facts Version",
-            "type": "string"
-          },
-          "lifecycle_version": {
-            "title": "Lifecycle Version",
-            "type": "string"
-          },
-          "profile_store_version": {
-            "title": "Profile Store Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "fact",
-          "event_ids",
-          "document_id",
-          "document_hash",
-          "facts_version",
-          "lifecycle_version",
-          "profile_store_version"
-        ],
-        "title": "ConfirmAndUseFactResponse",
-        "type": "object"
-      },
       "ContentCheck": {
         "enum": [
           "none",
           "outdated",
-          "failed",
           "passed"
         ],
         "title": "ContentCheck",
@@ -1720,30 +1499,6 @@
         "title": "CreateDraftRequest",
         "type": "object"
       },
-      "DecisionExportResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "application_id": {
-            "title": "Application Id",
-            "type": "string"
-          },
-          "document_id": {
-            "title": "Document Id",
-            "type": "string"
-          },
-          "markdown": {
-            "title": "Markdown",
-            "type": "string"
-          }
-        },
-        "required": [
-          "application_id",
-          "document_id",
-          "markdown"
-        ],
-        "title": "DecisionExportResponse",
-        "type": "object"
-      },
       "DeleteApplicationResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1756,6 +1511,24 @@
           "application_id"
         ],
         "title": "DeleteApplicationResponse",
+        "type": "object"
+      },
+      "DeleteFactRequest": {
+        "additionalProperties": false,
+        "description": "A deletion, which is one-way.\n\n`confirm` defaults to `false` so that omitting it refuses the deletion rather\nthan performing it.",
+        "properties": {
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "DeleteFactRequest",
         "type": "object"
       },
       "DocumentActionRequest": {
@@ -1776,7 +1549,7 @@
       },
       "DocumentCheckResponse": {
         "additionalProperties": false,
-        "description": "`check` and `approve`. A failed check is `200` with `passed=false` (§22).",
+        "description": "`check` and `approve`: the stored report, whose findings are warnings (§22).",
         "properties": {
           "application_id": {
             "title": "Application Id",
@@ -1804,18 +1577,6 @@
             "title": "Document Id",
             "type": "string"
           },
-          "passed": {
-            "title": "Passed",
-            "type": "boolean"
-          },
-          "pending_claim_ids": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Pending Claim Ids",
-            "type": "array"
-          },
           "preparation_state": {
             "$ref": "#/components/schemas/PreparationState"
           },
@@ -1829,7 +1590,6 @@
           "document_hash",
           "preparation_state",
           "content_check",
-          "passed",
           "report"
         ],
         "title": "DocumentCheckResponse",
@@ -1853,14 +1613,6 @@
           "document_id": {
             "title": "Document Id",
             "type": "string"
-          },
-          "pending_claim_ids": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Pending Claim Ids",
-            "type": "array"
           },
           "preparation_state": {
             "$ref": "#/components/schemas/PreparationState"
@@ -2048,6 +1800,16 @@
               }
             ]
           },
+          "page_fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageFitReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "preparation_state": {
             "$ref": "#/components/schemas/PreparationState"
           },
@@ -2117,8 +1879,7 @@
               "canonical",
               "composite",
               "derived",
-              "reviewed",
-              "pending",
+              "written",
               "headline"
             ],
             "title": "Claim Type",
@@ -2130,27 +1891,6 @@
             },
             "title": "Fact Ids",
             "type": "array"
-          },
-          "pending_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pending Reason"
-          },
-          "review_evidence": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ClaimReviewEvidenceResponse"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "style": {
             "enum": [
@@ -2372,9 +2112,9 @@
         "title": "DuplicateMatchResponse",
         "type": "object"
       },
-      "EditPendingFactRequest": {
+      "EditFactRequest": {
         "additionalProperties": false,
-        "description": "What a pending fact says, changed before it is confirmed (§17 `edit_pending_fact`).\n\nOnly the fields sent change. Identity, source, and style are not editable.",
+        "description": "What a fact says, changed in place (§17 `edit_fact`).\n\nOnly the fields sent change; `effective_dates` and `link_target` take `null` to be\ncleared. Identity and source are not editable.",
         "properties": {
           "effective_dates": {
             "anyOf": [
@@ -2387,17 +2127,22 @@
             ],
             "title": "Effective Dates"
           },
-          "meaning": {
+          "link_target": {
             "anyOf": [
               {
-                "minLength": 1,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Meaning"
+            "title": "Link Target"
+          },
+          "meaning": {
+            "default": "",
+            "minLength": 1,
+            "title": "Meaning",
+            "type": "string"
           },
           "reason": {
             "default": "",
@@ -2405,36 +2150,37 @@
             "type": "string"
           },
           "renderings": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Renderings",
+            "type": "object"
+          },
+          "resume_style": {
+            "default": "bullet",
+            "enum": [
+              "paragraph",
+              "heading",
+              "date",
+              "bullet",
+              "item",
+              "contact"
             ],
-            "title": "Renderings"
+            "title": "Resume Style",
+            "type": "string"
           },
           "tags": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "minItems": 1,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tags"
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Tags",
+            "type": "array"
           }
         },
-        "title": "EditPendingFactRequest",
+        "title": "EditFactRequest",
         "type": "object"
       },
       "Emphasis": {
@@ -2603,17 +2349,6 @@
             },
             "title": "Renderings",
             "type": "object"
-          },
-          "replaces": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Replaces"
           },
           "resume_style": {
             "enum": [
@@ -2994,30 +2729,11 @@
       },
       "FactStatus": {
         "enum": [
-          "pending",
           "canonical",
           "deleted"
         ],
         "title": "FactStatus",
         "type": "string"
-      },
-      "FactTransitionRequest": {
-        "additionalProperties": false,
-        "description": "The one lifecycle step, `pending -> canonical`.\n\n`confirm` is the explicit confirmation the specification requires for a\nstatus change. It defaults to `false` so that omitting it refuses the\ntransition rather than performing it.",
-        "properties": {
-          "confirm": {
-            "default": false,
-            "title": "Confirm",
-            "type": "boolean"
-          },
-          "reason": {
-            "default": "",
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "title": "FactTransitionRequest",
-        "type": "object"
       },
       "GapInterviewTurnResponse": {
         "additionalProperties": false,
@@ -3041,7 +2757,7 @@
       },
       "GapQuestionResponse": {
         "additionalProperties": false,
-        "description": "One question, the interview on it, and its outcome.\n\n`state`: `open` (waiting on the user's next answer to `current_question`),\n`drafting` (a `draft_gap_fact` turn is queued or running), `answered` (`fact`\nholds the drafted fact; `fact.status` is `pending` until confirmed), `skipped`.\n`turns` are the answers so far, each with the question it answered. `answers_left`\nis how many more the interview takes before the fact is drafted.\n`draft_operation` is the newest `draft_gap_fact` for this question, live or\nterminal.",
+        "description": "One question, the interview on it, and its outcome.\n\n`state`: `open` (waiting on the user's next answer to `current_question`),\n`drafting` (a `draft_gap_fact` turn is queued or running), `answered` (`fact`\nholds the drafted fact), `skipped`.\n`turns` are the answers so far, each with the question it answered. `answers_left`\nis how many more the interview takes before the fact is drafted.\n`draft_operation` is the newest `draft_gap_fact` for this question, live or\nterminal.",
         "properties": {
           "answer": {
             "anyOf": [
@@ -3572,7 +3288,8 @@
           "CANCELLED_BEFORE_ACTIVATION",
           "PROVIDER_NOT_CONFIGURED",
           "PRECONDITION_FAILED",
-          "INFRASTRUCTURE_FAILED"
+          "INFRASTRUCTURE_FAILED",
+          "INTERRUPTED_TWICE"
         ],
         "title": "OperationFailureCode",
         "type": "string"
@@ -3694,7 +3411,6 @@
               {
                 "discriminator": {
                   "mapping": {
-                    "claim_review": "#/components/schemas/ClaimReviewReason",
                     "content_overflow": "#/components/schemas/RenderCheckReason",
                     "direction_isolation": "#/components/schemas/RenderCheckReason",
                     "document_direction": "#/components/schemas/RenderCheckReason",
@@ -3721,9 +3437,6 @@
                   },
                   {
                     "$ref": "#/components/schemas/RenderCheckReason"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ClaimReviewReason"
                   },
                   {
                     "$ref": "#/components/schemas/FactDraftReason"
@@ -3891,16 +3604,6 @@
             ],
             "title": "Total Tokens"
           },
-          "withheld_claims": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ClaimReviewReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "writing_review": {
             "anyOf": [
               {
@@ -3955,7 +3658,7 @@
       },
       "PageFitReport": {
         "additionalProperties": false,
-        "description": "What fitting a new draft to its page limit did (product-spec §10).\n\n`fits`: it was within the limit as written. `trimmed`: lines were dropped until it\nwas. `over`: it is still past the limit with nothing left that may go - the draft\nwritten is the shortest the rule allows, and approval will fail until it is\nshortened by hand. `unavailable`: the page count could not be measured, so the\ndraft was written untrimmed. `pages` is the last count measured, if any.",
+        "description": "How a new draft stands against its page limit (product-spec §10).\n\nThe draft is always written as the writer chose it; `pages` is its count. `fits`: it\nis within the limit. `proposed`: it is over, and removing the `proposed` lines would\nbring it to `pages_after`, within the limit. `over`: it is over, and removing every\nline the rule may name (`proposed`, possibly none) was not found to be enough.\n`unavailable`: the page count could not be measured.\n\nReports from when the engine removed the lines itself list them in `trimmed`, under\n`trimmed` (it then fit) or `over`; their `pages` is the count after the removal.",
         "properties": {
           "code": {
             "const": "page_fit",
@@ -3980,12 +3683,32 @@
             ],
             "title": "Pages"
           },
+          "pages_after": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages After"
+          },
+          "proposed": {
+            "items": {
+              "$ref": "#/components/schemas/TrimmedClaim"
+            },
+            "title": "Proposed",
+            "type": "array"
+          },
           "status": {
             "enum": [
               "fits",
-              "trimmed",
+              "proposed",
               "over",
-              "unavailable"
+              "unavailable",
+              "trimmed"
             ],
             "title": "Status",
             "type": "string"
@@ -4094,41 +3817,6 @@
         "title": "ProfileName",
         "type": "string"
       },
-      "ReasonResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "allowed_resolution_actions": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Allowed Resolution Actions",
-            "type": "array"
-          },
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "entity_references": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Entity References",
-            "type": "object"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "entity_references",
-          "allowed_resolution_actions"
-        ],
-        "title": "ReasonResponse",
-        "type": "object"
-      },
       "RegenerateDocumentClaimRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4147,12 +3835,6 @@
             "maxLength": 2000,
             "title": "Instruction",
             "type": "string"
-          },
-          "keep_text": {
-            "default": false,
-            "description": "Keep the claim's current wording and only run semantic review of it against its own linked facts. The claim must be pending and linked to at least one fact.",
-            "title": "Keep Text",
-            "type": "boolean"
           }
         },
         "required": [
@@ -4187,87 +3869,6 @@
           "section"
         ],
         "title": "RegenerateDocumentSectionRequest",
-        "type": "object"
-      },
-      "RejectedClaimReview": {
-        "additionalProperties": false,
-        "properties": {
-          "claim_id": {
-            "title": "Claim Id",
-            "type": "string"
-          },
-          "heading": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Heading"
-          },
-          "problems": {
-            "items": {
-              "enum": [
-                "invalid-review-evidence",
-                "incomplete-review-coverage",
-                "invalid-review-claim-quote",
-                "invalid-review-source-quote",
-                "stale-review-source",
-                "review-fact-coverage-mismatch",
-                "unsupported-review-number"
-              ],
-              "type": "string"
-            },
-            "title": "Problems",
-            "type": "array"
-          },
-          "rationale": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rationale"
-          },
-          "section": {
-            "title": "Section",
-            "type": "string"
-          },
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/ClaimReviewSource"
-            },
-            "title": "Sources",
-            "type": "array"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          },
-          "verdict": {
-            "enum": [
-              "uncertain",
-              "unsupported",
-              "unattested",
-              "refused"
-            ],
-            "title": "Verdict",
-            "type": "string"
-          }
-        },
-        "required": [
-          "claim_id",
-          "section",
-          "text",
-          "verdict",
-          "sources"
-        ],
-        "title": "RejectedClaimReview",
         "type": "object"
       },
       "RenderCheckReason": {
@@ -4519,7 +4120,7 @@
       },
       "TrimmedClaim": {
         "additionalProperties": false,
-        "description": "One line the page-fit step dropped, as it read in the document it left.",
+        "description": "One line the page-fit rule named, as it read then.",
         "properties": {
           "claim_id": {
             "title": "Claim Id",
@@ -4789,6 +4390,41 @@
           "default_template"
         ],
         "title": "UpdateSettingsRequest",
+        "type": "object"
+      },
+      "UseFactRequest": {
+        "additionalProperties": false,
+        "description": "Attach one fact, pinned, to a section of the document's Profile.",
+        "properties": {
+          "application_id": {
+            "title": "Application Id",
+            "type": "string"
+          },
+          "job_analysis_id": {
+            "title": "Job Analysis Id",
+            "type": "string"
+          },
+          "profile": {
+            "title": "Profile",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_id",
+          "job_analysis_id",
+          "profile",
+          "section"
+        ],
+        "title": "UseFactRequest",
         "type": "object"
       },
       "ValidationIssueResponse": {
@@ -5546,7 +5182,7 @@
         ]
       },
       "patch": {
-        "description": "`200` with the new hash; `409` when `If-Match` no longer describes the document.\n\nFree text no fact authorizes is saved as a pending claim rather than refused (§14);\nit blocks approval, not the save.",
+        "description": "`200` with the new hash; `409` when `If-Match` no longer describes the document.\n\nFree text is saved as written, whether or not a fact backs it (§14).",
         "operationId": "update_document_api_v1_applications__application_id__document_patch",
         "parameters": [
           {
@@ -5802,58 +5438,6 @@
           }
         },
         "summary": "Check the content without approving",
-        "tags": [
-          "documents"
-        ]
-      }
-    },
-    "/api/v1/applications/{application_id}/document/decision-markdown": {
-      "get": {
-        "operationId": "export_decision_markdown_api_v1_applications__application_id__document_decision_markdown_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "application_id",
-            "required": true,
-            "schema": {
-              "title": "Application Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DecisionExportResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "No valid session (`AUTHENTICATION_REQUIRED`)."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The request did not match the API contract."
-          }
-        },
-        "summary": "Export the document's provenance as Markdown",
         "tags": [
           "documents"
         ]
@@ -6703,7 +6287,7 @@
     },
     "/api/v1/applications/{application_id}/gap-questions/{question_id}/answer": {
       "post": {
-        "description": "`202`. The Operation asks one follow-up question, or drafts a fact from every\nanswer so far; the fact is `pending` and counts only once the user confirms it.\n`412` when the first answer lacks `experience`, or an answer is empty without\n`finish`; `409` once the question has an outcome.",
+        "description": "`202`. The Operation asks one follow-up question, or drafts a fact from every\nanswer so far; the fact is active at once.\n`412` when the first answer lacks `experience`, or an answer is empty without\n`finish`; `409` once the question has an outcome.",
         "operationId": "answer_gap_question_api_v1_applications__application_id__gap_questions__question_id__answer_post",
         "parameters": [
           {
@@ -6785,7 +6369,7 @@
             "description": "The request did not match the API contract."
           }
         },
-        "summary": "Answer one question; the AI asks a follow-up or drafts a pending fact",
+        "summary": "Answer one question; the AI asks a follow-up or drafts a fact",
         "tags": [
           "gap-questions"
         ]
@@ -7209,7 +6793,7 @@
         ]
       },
       "post": {
-        "description": "`201`: a new fact always enters at `pending`, whoever asked for it.\n\nThe application layer generates the identity and refuses a supplied one, so\nthe payload carries content only.",
+        "description": "`201`: a new fact is active at once.\n\nThe application layer generates the identity and refuses a supplied one, so\nthe payload carries content only.",
         "operationId": "create_fact_api_v1_facts_post",
         "requestBody": {
           "content": {
@@ -7253,7 +6837,7 @@
             "description": "The request did not match the API contract."
           }
         },
-        "summary": "Create a pending fact",
+        "summary": "Create a fact",
         "tags": [
           "facts"
         ]
@@ -7365,7 +6949,7 @@
             "description": "The request did not match the API contract."
           }
         },
-        "summary": "Create a pending fact from an unsupported manual claim",
+        "summary": "Create a fact from a line of the document",
         "tags": [
           "facts"
         ]
@@ -7465,8 +7049,8 @@
         ]
       },
       "patch": {
-        "description": "Pending facts only (`412` otherwise); a canonical one is corrected by a replacement.",
-        "operationId": "edit_pending_fact_api_v1_facts__fact_id__patch",
+        "description": "Any fact that is not deleted; a document that links it goes outdated.",
+        "operationId": "edit_fact_api_v1_facts__fact_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -7482,7 +7066,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EditPendingFactRequest"
+                "$ref": "#/components/schemas/EditFactRequest"
               }
             }
           },
@@ -7520,7 +7104,7 @@
             "description": "The request did not match the API contract."
           }
         },
-        "summary": "Edit a pending fact before it is confirmed",
+        "summary": "Edit a fact in place",
         "tags": [
           "facts"
         ]
@@ -7583,133 +7167,7 @@
             "description": "The request did not match the API contract."
           }
         },
-        "summary": "Offer a canonical fact to a Profile section",
-        "tags": [
-          "facts"
-        ]
-      }
-    },
-    "/api/v1/facts/{fact_id}/confirm": {
-      "post": {
-        "description": "`confirm: false` is refused, not interpreted: see `FactTransitionRequest`.",
-        "operationId": "confirm_fact_api_v1_facts__fact_id__confirm_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "fact_id",
-            "required": true,
-            "schema": {
-              "title": "Fact Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FactTransitionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FactMutationResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "No valid session (`AUTHENTICATION_REQUIRED`)."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The request did not match the API contract."
-          }
-        },
-        "summary": "Confirm a pending fact as canonical",
-        "tags": [
-          "facts"
-        ]
-      }
-    },
-    "/api/v1/facts/{fact_id}/confirm-and-use": {
-      "post": {
-        "description": "One logical command: it confirms the fact and attaches it to the Profile\nsection, or it reports a complete failure. There is no partial outcome to report, so\nthere is no partial success status. The document is not written.",
-        "operationId": "confirm_and_use_fact_api_v1_facts__fact_id__confirm_and_use_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "fact_id",
-            "required": true,
-            "schema": {
-              "title": "Fact Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfirmAndUseFactRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConfirmAndUseFactResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "No valid session (`AUTHENTICATION_REQUIRED`)."
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "The request did not match the API contract."
-          }
-        },
-        "summary": "Confirm one fact and attach it to a Profile section as one command",
+        "summary": "Offer a fact to a Profile section",
         "tags": [
           "facts"
         ]
@@ -7717,7 +7175,7 @@
     },
     "/api/v1/facts/{fact_id}/delete": {
       "post": {
-        "description": "One-way; `confirm: false` is refused rather than interpreted.\n\n    Always permitted, even for a fact attached to a Profile section or\n    referenced by a claim or gap resolution: this command\ndoes not pre-check those, the review reason and warning it produces do\n(state-and-use-cases.md §17).",
+        "description": "One-way; `confirm: false` is refused rather than interpreted.\n\nPermitted even for a fact a Profile or a document uses; the document goes outdated\n(state-and-use-cases.md §17). Only the candidate's name cannot be deleted.",
         "operationId": "delete_fact_api_v1_facts__fact_id__delete_post",
         "parameters": [
           {
@@ -7734,7 +7192,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FactTransitionRequest"
+                "$ref": "#/components/schemas/DeleteFactRequest"
               }
             }
           },
@@ -7825,6 +7283,69 @@
           }
         },
         "summary": "Read one fact's lifecycle trail",
+        "tags": [
+          "facts"
+        ]
+      }
+    },
+    "/api/v1/facts/{fact_id}/use": {
+      "post": {
+        "description": "The next draft can choose the fact. The document is not written.",
+        "operationId": "use_fact_api_v1_facts__fact_id__use_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fact_id",
+            "required": true,
+            "schema": {
+              "title": "Fact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseFactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactAttachmentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No valid session (`AUTHENTICATION_REQUIRED`)."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The request did not match the API contract."
+          }
+        },
+        "summary": "Attach a fact to a section of the document's Profile",
         "tags": [
           "facts"
         ]

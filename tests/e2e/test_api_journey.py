@@ -212,14 +212,14 @@ def test_the_full_api_journey_reaches_ready_offline(
     # --- Check ----------------------------------------------------------
     checked = _post(ai_api_worker, f"{document_path}/check", {"expected_document_hash": token})
     assert checked.status_code == 200, checked.text
-    assert checked.json()["passed"] is True, checked.json()["report"]
+    assert checked.json()["report"]["passed"] is True, checked.json()["report"]
     assert checked.json()["content_check"] == "passed"
     assert checked.json()["preparation_state"] == "draft_in_progress"
 
     # --- Approve --------------------------------------------------------
     approved = _post(ai_api_worker, f"{document_path}/approve", {"expected_document_hash": token})
     assert approved.status_code == 200, approved.text
-    assert approved.json()["passed"] is True
+    assert approved.json()["report"]["passed"] is True
     assert approved.json()["approved_at"] is not None
 
     detail = _get(ai_api_worker, f"/applications/{application_id}").json()
@@ -305,7 +305,6 @@ def test_the_review_journey_resolves_once_and_reaches_ready(
     # The posting demands SaaS sales the candidate cannot show. The gap is found and
     # marked hard; it is shown, and drafting is open without a decision.
     state = _get(ai_api_worker, f"/applications/{application_id}").json()
-    assert state["review_reasons"] == []
     assert state["preparation_state"] == "ready_to_draft"
     assert state["latest_analysis"]["fit_level"] == "low"
     assert [gap["severity"] for gap in state["latest_analysis"]["gaps"]] == ["hard"]
@@ -334,7 +333,7 @@ def test_the_review_journey_resolves_once_and_reaches_ready(
 
     approved = _post(ai_api_worker, f"{document_path}/approve", {"expected_document_hash": token})
     assert approved.status_code == 200, approved.text
-    assert approved.json()["passed"] is True, approved.json()["report"]
+    assert approved.json()["report"]["passed"] is True, approved.json()["report"]
 
     _run_operation(
         ai_api_worker,

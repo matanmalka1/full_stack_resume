@@ -2,12 +2,8 @@
 
 The query service captures one consistent read - the Application with its job text,
 its analyses, the CV document, the Operations, and the Knowledge the basis is computed
-from. This module interprets it once: the basis feeds the states, the states and the
-review reasons feed the actions, and nothing here writes.
-
-`document_review_reasons` is also what the synchronous commands call before they
-approve or render, so a blocker the projection shows is the same blocker the
-command refuses with.
+from. This module interprets it once: the basis feeds the states, the states feed the
+actions, and nothing here writes.
 """
 
 from __future__ import annotations
@@ -19,27 +15,24 @@ from typing import Any
 from ..domain.analysis.document_coverage import requirements_missing_from_document
 from ..domain.contracts.analysis import JobAnalysis
 from ..domain.contracts.document import CVDocument
-from ..domain.contracts.knowledge import FactStatus
 from ..domain.document import (
     ContentCheck,
     PreparationState,
     basis,
     content_check,
     current_approved_at,
-    dependent_fact_ids,
     preparation_state,
 )
 from ..domain.gap_questions import gap_requirements
 from ..domain.knowledge import Knowledge
 from .operations import OperationType, OperationView
-from .queries import ApplicationStateView, BlockedActionView, ReasonView, WarningView
+from .queries import ApplicationStateView, BlockedActionView, WarningView
 
 PREPARATION_ACTIONS = (
     "analyze",
     "edit_matching_configuration",
     "ask_gap_questions",
     "build_from_analysis",
-    "confirm_and_use_fact",
     "create_draft",
     "edit",
     "regenerate_section",
@@ -56,7 +49,6 @@ PREPARATION_ACTIONS = (
 DOCUMENT_MUTATING_ACTIONS = frozenset(
     {
         "build_from_analysis",
-        "confirm_and_use_fact",
         "create_draft",
         "edit",
         "regenerate_section",
@@ -67,8 +59,7 @@ DOCUMENT_MUTATING_ACTIONS = frozenset(
     }
 )
 
-#: Commands that act on existing content. A review reason may name them as its
-#: resolution, but they are offered only while the document has content (§9).
+#: Commands that act on existing content, offered only while the document has it (§9).
 CONTENT_ACTIONS = frozenset({"edit", "regenerate_section", "regenerate_claim", "review_writing"})
 
 #: Operations that carry `expected_document_hash` and write the document (§11).
@@ -94,61 +85,6 @@ class ProjectionContext:
     active_operation: OperationView | None = None
     latest_operation: OperationView | None = None
     matching_context_operation_active: bool = False
-
-
-def _reason(
-    code: str,
-    message: str,
-    references: dict[str, str] | None = None,
-    actions: list[str] | None = None,
-) -> ReasonView:
-    return ReasonView(
-        code=code,
-        message=message,
-        entity_references=references or {},
-        allowed_resolution_actions=actions or [],
-    )
-
-
-def document_review_reasons(document: CVDocument, knowledge: Knowledge) -> list[ReasonView]:
-    """§7 review reasons over the `facts_hash` fact set.
-
-    The set is the facts the document's claims cite, so a fact can never block a
-    document without also being able to change its basis. A pending or deleted fact
-    outside it does not affect the Application.
-    """
-    facts = knowledge.facts.facts
-    dependent = dependent_fact_ids(document.content)
-    reasons: list[ReasonView] = []
-    pending = sorted(
-        fact_id
-        for fact_id in dependent
-        if fact_id in facts and facts[fact_id].status is FactStatus.PENDING
-    )
-    if pending:
-        reasons.append(
-            _reason(
-                "PENDING_FACT_REQUIRES_RESOLUTION",
-                "The document depends on a fact that is not canonical yet.",
-                {"document_id": document.id, "fact_id": pending[0]},
-                ["confirm_and_use_fact", "edit"],
-            )
-        )
-    deleted = sorted(
-        fact_id
-        for fact_id in dependent
-        if fact_id in facts and facts[fact_id].status is FactStatus.DELETED
-    )
-    if deleted:
-        reasons.append(
-            _reason(
-                "FACT_DELETED_REQUIRES_RESOLUTION",
-                "The document depends on a fact that has been deleted.",
-                {"document_id": document.id, "fact_id": deleted[0]},
-                ["edit", "regenerate_section", "regenerate_claim"],
-            )
-        )
-    return reasons
 
 
 def current_render_error(document: CVDocument | None) -> dict[str, Any] | None:
@@ -243,28 +179,11 @@ def derive_warnings(context: ProjectionContext) -> list[WarningView]:
                     entity_references={"document_id": document.id},
                 )
             )
-        dependent = dependent_fact_ids(document.content)
-        superseded = sorted(
-            fact.fact_id
-            for fact in knowledge.facts.facts.values()
-            if fact.status is FactStatus.CANONICAL
-            and fact.replaces is not None
-            and fact.replaces in dependent
-        )
-        if superseded:
-            warnings.append(
-                WarningView(
-                    code="FACT_SUPERSEDED",
-                    message="A fact the document uses has a canonical replacement.",
-                    entity_references={"replacement_fact_id": superseded[0]},
-                )
-            )
     return warnings
 
 
 def derive_actions(
     context: ProjectionContext,
-    review: list[ReasonView],
     preparation: PreparationState,
     check: ContentCheck,
 ) -> tuple[list[str], list[BlockedActionView], str | None]:
@@ -272,7 +191,7 @@ def derive_actions(
 
     An action the stage does not allow yet appears in neither list: the stage already
     says why. `blocked_actions` holds only an action the stage allows and a blocker
-    withholds, with that blocker's code - live work, a review reason, or a failed check.
+    withholds, with that blocker's code.
     """
     document = context.document
     if context.application.get("deleted_at") is not None:
@@ -313,12 +232,6 @@ def derive_actions(
             allowed.add("render")
         if preparation is PreparationState.READY:
             allowed.add("download_pdf")
-        for reason in review:
-            allowed.update(
-                action
-                for action in reason.allowed_resolution_actions
-                if action in PREPARATION_ACTIONS and (action not in CONTENT_ACTIONS or has_content)
-            )
 
     blockers: dict[str, list[str]] = {}
 
@@ -343,10 +256,6 @@ def derive_actions(
     ):
         # Drafting reads the job text the analysis read, and an edit replaced it.
         block(["create_draft"], "JOB_TEXT_CHANGED")
-    for reason in review:
-        block(["approve", "render"], reason.code)
-    if check is ContentCheck.FAILED:
-        block(["approve"], "VALIDATION_FAILED")
 
     available = [action for action in PREPARATION_ACTIONS if action in allowed - blockers.keys()]
     blocked = [
@@ -378,13 +287,11 @@ def project_application_state(context: ProjectionContext) -> ApplicationStateVie
     current_basis = basis(document, context.knowledge.facts.facts) if document is not None else None
     check = content_check(document, current_basis)
     preparation = preparation_state(document, current_basis)
-    review = document_review_reasons(document, context.knowledge) if document is not None else []
-    available, blocked, recommended = derive_actions(context, review, preparation, check)
+    available, blocked, recommended = derive_actions(context, preparation, check)
     latest = context.analyses[-1] if context.analyses else None
     return ApplicationStateView(
         preparation_state=preparation,
         content_check=check,
-        review_reasons=review,
         warnings=derive_warnings(context),
         active_operation=context.active_operation,
         latest_operation=context.latest_operation,

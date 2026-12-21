@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from ....util import new_id
 from ...actor import Actor
 from ...errors import StateConflict, UnknownRecord
@@ -24,10 +26,12 @@ class OperationLifecycleService:
         operations: OperationClientStore,
         *,
         documents: DocumentStore,
+        wake_worker: Callable[[], None],
     ):
         self.transactions = transactions
         self.operations = operations
         self.documents = documents
+        self._wake_worker = wake_worker
 
     def get(self, actor: Actor, operation_id: str) -> OperationView:
         with self.transactions.read() as tx:
@@ -94,4 +98,6 @@ class OperationLifecycleService:
         )
         with self.transactions.write() as tx:
             queued = self.operations.enqueue(tx, request, actor.user_id, operation_id=new_id())
+        # After the commit: a worker woken earlier would not see the Operation.
+        self._wake_worker()
         return as_operation_view(queued)

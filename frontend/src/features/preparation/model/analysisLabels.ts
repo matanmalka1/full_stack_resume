@@ -77,13 +77,10 @@ export const fitTones: Record<FitLevel, Tone> = {
   unknown: "warning",
 };
 
-/* The Application projections carry `fit_level` and `track` as open strings rather than
-   as the analysis unions, so the board and the Application screen read them through
-   these. The maps above stay the one place each value is named; a value this build does
+/* The Application projections carry `fit_level` as an open string rather than as
+   the analysis union, so a screen reads it through this. The maps above stay the one place each value is named; a value this build does
    not recognise is shown as itself rather than guessed at. */
 export const fitLevelLabel = (fit: string): string => (isFitLevel(fit) ? fitLabels[fit] : fit);
-
-export const trackLabel = (track: string): string => (track in trackLabels ? trackLabels[track as Track] : track);
 
 /* Where the engine narrowed a reading, in words. An open string map rather than a Record
    over a union: issues travel inside the analysis document, which is an opaque object on the

@@ -19,7 +19,6 @@ const JOB_TEXT_HASH = "c".repeat(64);
 export const detail = (overrides: Partial<ApplicationDetail> = {}): ApplicationDetail => ({
   preparation_state: "draft_in_progress",
   content_check: "passed",
-  review_reasons: [],
   warnings: [],
   blocked_actions: [],
   job_text_hash: JOB_TEXT_HASH,
@@ -82,8 +81,6 @@ export const documentCheck = (overrides: Partial<DocumentCheck> = {}): DocumentC
   document_hash: HASH,
   preparation_state: "draft_in_progress",
   content_check: "passed",
-  pending_claim_ids: [],
-  passed: true,
   report: { passed: true, groups: { facts: true }, evidence: { checked: 3 }, issues: [] },
   approved_at: null,
   ...overrides,

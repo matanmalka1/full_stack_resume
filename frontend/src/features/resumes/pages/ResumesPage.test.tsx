@@ -17,7 +17,6 @@ const readyItem = (id: string, company: string, overrides: Partial<ApplicationLi
     updated_at: "2026-08-24T07:00:00Z",
     preparation_state: "ready",
     content_check: "passed",
-    review_reasons: [],
     warnings: [],
     job_text_hash: "c".repeat(64),
     document_hash: `${id.at(-1)}`.repeat(64),
@@ -80,16 +79,9 @@ describe("ResumesPage", () => {
   });
 
   it("leads a CV in preparation straight to its Application", async () => {
-    const reason = {
-      code: "PENDING_FACT_REQUIRES_RESOLUTION",
-      message: "m",
-      entity_references: {},
-      allowed_resolution_actions: [],
-    };
-    renderPage([draftItem("app-0", "Draftco", { review_reasons: [reason] }), readyItem("app-1", "Acme")]);
+    renderPage([draftItem("app-0", "Draftco"), readyItem("app-1", "Acme")]);
 
     expect(await screen.findByRole("link", { name: /Draftco/ })).toHaveAttribute("href", "/applications/app-0");
-    expect(screen.getByText("דורש טיפול")).toBeInTheDocument();
     expect(screen.getByTitle("קורות החיים: Acme · Backend Engineer")).toBeInTheDocument();
   });
 

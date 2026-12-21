@@ -123,30 +123,21 @@ test("analysis, AI draft, approval and real PDF compose through the browser", as
   await expect(conflict.getByText(concurrentText, { exact: true })).toBeVisible();
   await conflict.getByRole("button", { name: "השארת הגרסה הנוכחית" }).click();
   await expect(conflict).not.toBeVisible();
-  // A line waiting on the reader says why it holds approval back.
-  const blocking = row.getByText(/אין עובדה שמאשרת את השורה הזו|הבדיקה מצאה טענה שאינה נתמכת בעובדות/);
-  await expect(blocking).toBeVisible();
-  const blockedCheck = postResponse(page, `${documentPath}/check`);
-  await page.getByRole("button", { name: "אישור הטיוטה ויצירת הקובץ", exact: true }).click();
-  expect((await (await blockedCheck).json()).passed).toBe(false);
-  await expect(page.getByRole("dialog", { name: "אישור והכנת PDF" })).not.toBeVisible();
-  // Correct through the UI using the original canonical wording; it must unblock
-  // the same document, without an AI key or a bypass of the approval boundary.
+  // The user's own wording is saved as written and holds nothing back: no AI key and no
+  // fact stands behind it, and the same document is checked, approved and rendered.
   const editing = row.getByRole("textbox", { name: "טקסט השורה" });
-  // A line waiting on the reader is edited through its "עריכה" pill.
-  if (!(await editing.isVisible())) await row.getByRole("button", { name: "עריכה", exact: true }).click();
-  const savedCorrection = page.waitForResponse(
+  if (!(await editing.isVisible())) await row.getByRole("button", { name: "עריכת השורה", exact: true }).click();
+  const saved = page.waitForResponse(
     (response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === documentPath,
   );
-  await editing.fill(target.text);
+  await editing.fill("Managed a fictional division in my own words.");
   await editing.blur();
-  expect((await savedCorrection).status()).toBe(200);
-  await expect(blocking).not.toBeVisible();
+  expect((await saved).status()).toBe(200);
   const checkResponse = postResponse(page, `${documentPath}/check`);
   await page.getByRole("button", { name: "אישור הטיוטה ויצירת הקובץ", exact: true }).click();
   const checked = await checkResponse;
   expect(checked.status()).toBe(200);
-  expect((await checked.json()).passed).toBe(true);
+  expect((await checked.json()).content_check).toBe("passed");
 
   const approval = page.getByRole("dialog", { name: "אישור והכנת PDF" });
   await expect(approval).toBeVisible();
@@ -157,7 +148,7 @@ test("analysis, AI draft, approval and real PDF compose through the browser", as
   await approval.getByRole("button", { name: "אישור והכנת PDF", exact: true }).click();
   const approved = await approvedResponse;
   expect(approved.status()).toBe(200);
-  expect((await approved.json()).passed).toBe(true);
+  expect((await approved.json()).preparation_state).toBe("approved");
   const rendered = await renderedResponse;
   expect(rendered.status()).toBe(202);
   await operationSucceeded(request, (await rendered.json()).id);

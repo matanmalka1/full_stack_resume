@@ -16,7 +16,7 @@ const gapQuestionPath = (applicationId: string, questionId: string): ApiPath =>
 export const gapQuestionsQueryKey = (applicationId: string) => ["gap-questions", applicationId] as const;
 
 /* While any question's fact is being drafted the set is read again on the Operation
-   interval: the outcome - a pending fact, or the question back to open - is the set's to
+   interval: the outcome - a fact, or the question back to open - is the set's to
    report, and nothing else on the screen polls for it. */
 export const hasDraftInFlight = (set: GapQuestionSet | undefined): boolean =>
   set?.questions.some((question) => question.state === "drafting") === true;

@@ -40,8 +40,8 @@ def _install_signal_handlers(stop: Event) -> None:
 def run_worker(stop: Event | None = None) -> None:
     """Serve Operations until `stop` is set or a termination signal arrives.
 
-    `serve` requests cancellation for whatever it still holds when it stops, so
-    a signal ends the loop rather than abandoning claimed work.
+    `serve` hands back whatever it still holds when it stops, so a signal returns
+    claimed work to the queue rather than abandoning it.
     """
     stop = Event() if stop is None else stop
     root, config = resolve_root()

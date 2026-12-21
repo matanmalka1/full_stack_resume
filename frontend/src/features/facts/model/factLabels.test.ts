@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { Fact } from "@/api/contracts";
-import { factLabel, factLabelInLanguage, factSourceLabel, factStatusLabel, isCrossTrackFact } from "./factLabels";
+import {
+  factEventLabel,
+  factLabel,
+  factLabelInLanguage,
+  factSourceLabel,
+  factStatusLabel,
+  isCrossTrackFact,
+} from "./factLabels";
 
 const fact = (overrides: Partial<Fact> = {}): Fact => ({
   confirmed_at: null,
@@ -48,8 +55,8 @@ describe("how a fact is named on screen", () => {
 
 describe("the fact vocabulary", () => {
   it("translates the statuses and sources the contract declares", () => {
-    expect(factStatusLabel("pending")).toBe("ממתינה לאישור");
     expect(factStatusLabel("canonical")).toBe("פעילה");
+    expect(factEventLabel("fact_edited")).toBe("נערכה");
     expect(factSourceLabel("development.json")).toBe("ניסיון בפיתוח");
   });
 

@@ -70,7 +70,7 @@ describe("actionDestination covers the backend action vocabulary", () => {
   const actions = preparationActions();
 
   it("reads the tuple the projection is built from", () => {
-    expect(actions).toContain("confirm_and_use_fact");
+    expect(actions).toContain("create_draft");
     expect(actions.length).toBeGreaterThan(10);
   });
 
@@ -93,15 +93,7 @@ describe("actionDestination covers the backend action vocabulary", () => {
   });
 
   it("keeps the editor's own commands on the editor", () => {
-    for (const action of [
-      "edit",
-      "confirm_and_use_fact",
-      "regenerate_claim",
-      "regenerate_section",
-      "check",
-      "approve",
-      "render",
-    ]) {
+    for (const action of ["edit", "regenerate_claim", "regenerate_section", "check", "approve", "render"]) {
       expect(actionDestination(action, "app-1")).toBe("/applications/app-1/draft");
     }
   });

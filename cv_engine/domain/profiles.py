@@ -84,7 +84,7 @@ def _dated_roles(facts: FactStore) -> dict[str, tuple[int, int]]:
 
 def _refuse_unaccounted_roles(
     profile: Profile, origin: str, spans: dict[str, tuple[int, int]]
-) -> frozenset[str]:
+) -> None:
     """Refuse a Profile that neither offers a dated role nor waives it.
 
     A Profile may reorder, rename or de-emphasize a dated canonical role, and it
@@ -93,8 +93,6 @@ def _refuse_unaccounted_roles(
     either in a section pool or named in `omitted_roles` against a reason, so a
     role added to the fact store tomorrow fails every Profile until each one has
     decided about it, rather than disappearing from all of them at once.
-
-    Returns the dated roles this Profile offers, for the timeline check.
     """
     pool = {fact_id for spec in profile.sections for fact_id in spec.fact_ids}
     offered = frozenset(pool & set(spans))
@@ -115,35 +113,6 @@ def _refuse_unaccounted_roles(
             f"profile {origin} neither offers nor waives {', '.join(unaccounted)}: a dated "
             "role is carried or declined in omitted_roles, never left out silently"
         )
-    return offered
-
-
-def _refuse_interior_gap(
-    origin: str, spans: dict[str, tuple[int, int]], offered: frozenset[str]
-) -> None:
-    """Refuse a hole between two roles the Profile does offer.
-
-    Dates are printed, so what the page asserts is bounded by them. Ending the
-    history early states nothing about the months after it, and starting it late
-    states nothing about the months before; both are incomplete, not false. A
-    hole *between* two printed roles is different: the reader sees two roles
-    abutting and reads them as consecutive, which the dates deny. That is the
-    one omission the document itself misrepresents, so no waiver clears it - a
-    waived role is simply absent from `offered`, and the roles left around the
-    hole are what fails here.
-    """
-    ordered = sorted((spans[fact_id], fact_id) for fact_id in offered)
-    if not ordered:
-        return
-    (_, covered_to), previous = ordered[0]
-    for (start, end), fact_id in ordered[1:]:
-        if start > covered_to + 1:
-            raise ProfileStoreError(
-                f"profile {origin} leaves an unexplained gap between {previous} and "
-                f"{fact_id}: the employment history it prints reads as continuous"
-            )
-        covered_to = max(covered_to, end)
-        previous = fact_id
 
 
 class ProfileStore:
@@ -190,8 +159,7 @@ class ProfileStore:
             for section in profile.sections:
                 for fact_id in section.fact_ids:
                     facts.get(fact_id)
-            offered = _refuse_unaccounted_roles(profile, origin, spans)
-            _refuse_interior_gap(origin, spans, offered)
+            _refuse_unaccounted_roles(profile, origin, spans)
             result[profile.profile] = profile
             sources[profile.profile] = origin
         required = set(ProfileName)

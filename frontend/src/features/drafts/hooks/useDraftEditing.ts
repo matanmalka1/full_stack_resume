@@ -118,17 +118,17 @@ export const useDraftEditing = ({
   });
 
   const regeneration = useMutation({
-    mutationFn: async (target: { claimId?: string; keepText?: boolean; section?: string }) => {
+    mutationFn: async (target: { claimId?: string; section?: string }) => {
       if (draft === undefined) {
         throw new Error("a regeneration was offered before the draft arrived");
       }
       /* One key per target and document: a resent regeneration of the same line of the
          same document is the same command, and a changed document is a different one. */
-      const key = `${draft.document_hash}:${target.claimId ?? target.section ?? ""}${target.keepText === true ? ":review" : ""}`;
+      const key = `${draft.document_hash}:${target.claimId ?? target.section ?? ""}`;
 
       return target.claimId === undefined
         ? regenerateSection(draft, target.section ?? "", key)
-        : regenerateClaim(draft, target.claimId, key, target.keepText === true);
+        : regenerateClaim(draft, target.claimId, key);
     },
     /* §14 regeneration is an Operation, reported beside the draft it is rewriting rather
        than followed to a screen of its own. The accepted `202` seeds the Operation's own
@@ -187,7 +187,6 @@ export const useDraftEditing = ({
       onCommit: autosave.flush,
       onAdd: (section, text) => autosave.queueAddition({ section, text }),
       onRegenerate: (claim) => regeneration.mutate({ claimId: claim.claim_id }),
-      onReview: (claim) => regeneration.mutate({ claimId: claim.claim_id, keepText: true }),
       onRemove: removeClaim,
       regenerationDisabled: operationLive || dirty || regeneration.isPending || !regenerationAvailable,
       locked: operationLive,

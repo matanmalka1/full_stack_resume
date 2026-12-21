@@ -37,7 +37,6 @@ const listItem = (overrides: Partial<ApplicationListItem>): ApplicationListItem 
   updated_at: "2026-08-24T07:00:00Z",
   preparation_state: "needs_analysis",
   content_check: "none",
-  review_reasons: [],
   warnings: [],
   job_text_hash: "c".repeat(64),
   available_actions: ["analyze"],
@@ -66,7 +65,7 @@ const board = (): ApplicationListResponse => {
     total: items.length,
     limit: 200,
     offset: 0,
-    preset_counts: { all: 2, ready_to_send: 1, needs_attention: 0 },
+    preset_counts: { all: 2, ready_to_send: 1 },
     stage_counts: { needs_analysis: 1, ready: 1 },
   };
 };
@@ -106,6 +105,15 @@ test.describe("accessibility", () => {
     const draft = cvDocument({
       content_check: "none",
       content_report: null,
+      page_fit: {
+        code: "page_fit",
+        status: "proposed",
+        pages: 2,
+        pages_after: 1,
+        maximum: 1,
+        proposed: [{ claim_id: "c-1", section: "Core Skills", text: "Owned the CRM migration." }],
+        trimmed: [],
+      },
       outline: {
         headline: {
           claim_id: "c-headline",
@@ -113,7 +121,6 @@ test.describe("accessibility", () => {
           text: "Account Manager",
           claim_type: "headline",
           fact_ids: [],
-          pending_reason: null,
         },
         contacts: [
           {
@@ -122,7 +129,6 @@ test.describe("accessibility", () => {
             text: "candidate@example.com",
             claim_type: "canonical",
             fact_ids: ["f-mail"],
-            pending_reason: null,
           },
         ],
         sections: [
@@ -135,7 +141,6 @@ test.describe("accessibility", () => {
                 text: "Owned the CRM migration.",
                 claim_type: "canonical",
                 fact_ids: ["f-1"],
-                pending_reason: null,
               },
             ],
           },
@@ -175,7 +180,7 @@ test.describe("accessibility", () => {
         document_id: "doc-1",
         document_hash: HASH,
         template: null,
-        pages: 1,
+        pages: 2,
         maximum: 1,
       }),
     );
@@ -186,6 +191,7 @@ test.describe("accessibility", () => {
     await page.goto("/applications/app-1/draft");
     await expect(page.getByText("Owned the CRM migration.").first()).toBeVisible();
 
+    await expect(page.getByRole("button", { name: "הסרת השורה שנבחרה" })).toBeVisible();
     await scan(page);
 
     /* The rendered document is behind the heading's preview toggle. */
@@ -251,10 +257,6 @@ test.describe("accessibility", () => {
     api.stub(
       `GET ${documentPath}`,
       json(cvDocument({ preparation_state: "ready", approved_at: approvedAt }), { headers: { ETag: `"${HASH}"` } }),
-    );
-    api.stub(
-      `GET ${documentPath}/decision-markdown`,
-      json({ application_id: "app-1", document_id: "doc-1", markdown: "# Decision" }),
     );
 
     api.stub(

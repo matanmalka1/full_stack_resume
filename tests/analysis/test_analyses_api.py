@@ -231,7 +231,6 @@ def test_a_decision_creates_an_analysis_and_leaves_the_document(
         assert body["analysis"]["user_override"] == {"profile": "account-manager"}
         # The hard gap is still there and still hard. It is information for the
         # user, not a question they must answer before the document exists.
-        assert state["review_reasons"] == []
     else:
         assert body["analysis"]["emphasis"] == "new-business"
         assert body["analysis"]["user_override"] == {"emphasis": "new-business"}

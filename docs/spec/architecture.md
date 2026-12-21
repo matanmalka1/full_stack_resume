@@ -58,7 +58,7 @@ alembic/            schema revisions
 ### 3.1 Domain
 
 Entities, value objects, lifecycle and transition rules, validation, the draft frame,
-claim-review evidence checks, and Ready qualification. It imports no FastAPI,
+and Ready qualification. It imports no FastAPI,
 SQLAlchemy, psycopg, filesystem paths, Playwright, provider code, or runtime config.
 Serialized documents are Pydantic models.
 
@@ -105,7 +105,7 @@ Two processes over one database, neither supervising the other:
 
 - `uvicorn cv_engine.runtime.asgi:app` serves HTTP and starts no background work.
 - `python -m cv_engine.worker` recovers startup state, then claims Operations until
-  SIGINT/SIGTERM. One worker at a time (advisory lock, §10).
+  SIGINT/SIGTERM, going dormant when there are none. One worker at a time (advisory lock, §10).
 
 Hosted, both run in one container (`scripts/serve.sh`): it runs `alembic upgrade head`,
 then the worker (restarted after 5 s if it exits uncleanly, for instance when a
@@ -246,28 +246,39 @@ Types, statuses, phases, and failure codes: state-and-use-cases.md §11, §19.
 A waiting Operation stays `queued`; its phase is derived on read. The worker's thread
 count (`CV_WORKER_CONCURRENCY`, default 2) is the only overall limit.
 
-*Decided, not built (U16):* with an empty queue the worker stops touching the database,
-so Neon's free compute can suspend (100 CU-hours a month, suspended after 5 idle
-minutes). The API wakes it with a local signal when it queues an Operation, both being
-in one container; a backstop poll runs once an hour; the lock check and maintenance
-pause while there is no work. An Operation found `interrupted` at startup is queued
-again once.
-
-**Claiming.** The worker (`runtime/execution.py`) polls every 0.25 s with its threads. A
-claim walks queued Operations oldest first, skipping ones whose Application or render
+**Claiming.** While serving, the worker (`runtime/execution.py`) polls every 0.25 s with
+its threads. A claim walks queued Operations oldest first, skipping ones whose Application or render
 slot is busy, and in a savepoint locks the row (`FOR UPDATE SKIP LOCKED`) and sets
 `running`, `executing`, and `lease_owner`. A lost race (skipped row, `40001`, or `23505`
 on one of the two indexes) moves to the next candidate; any other `23505` is raised.
 Claims don't expire.
 
-**One worker.** The worker holds a PostgreSQL advisory lock (`worker_exclusivity`) on a
-dedicated connection for its whole life; a second worker exits. At startup every
-`running` row becomes `interrupted`. The worker checks the lock every 5 s; if lost, it
-stops claiming, cancels what it holds, and exits (`WorkerLockLost`). Every runner write
-requires `lease_owner` to still match, so interrupted work cannot activate.
+**Dormancy.** After 60 s without work the worker goes dormant so that the database can
+suspend: no poll, no lock check, no maintenance, and the advisory lock is released
+(suspension would end its session anyway). Two things end it:
+
+- the API's signal, a marker file `tmp/worker.wake` (`infrastructure/worker_wake.py`),
+  created after the commit that queued or retried an Operation. The dormant worker looks
+  for it every 0.25 s. API and worker must share the application root;
+- one look at the queue every hour, in case a signal was lost. If the queue is empty the
+  worker goes dormant again at once.
+
+On return it takes the lock and recovers as at startup. Health reads no database.
+
+**One worker.** A serving worker holds a PostgreSQL advisory lock (`worker_exclusivity`)
+on a dedicated connection; a second worker exits. It checks the lock every 5 s; if lost,
+it stops claiming, hands back what it holds, and exits (`WorkerLockLost`). Every runner
+write requires `lease_owner` to still match, so interrupted work cannot activate.
+
+**Interruption.** On taking the lock the worker takes back every `running` row, and on
+stopping it hands back its own (`interrupt_claims`). The first time, the Operation
+returns to `queued` with `requeued_at` set; the second time it fails with
+`INTERRUPTED_TWICE`; one with a cancellation request is cancelled. Each interrupted
+attempt adds an `operation_interrupted` audit record. A provider call cut off by the
+interruption may be billed, and the second run makes it again.
 
 **Records.** Type, secret-free payload and hash, idempotency key, provider/model/effort,
-frozen sources (`OperationSources`), timestamps, lease owner, cancellation request,
+frozen sources (`OperationSources`), timestamps, lease owner, cancellation request, requeue time,
 phase, message, failure detail, retry reference, outputs.
 
 **Execution.** Handlers implement `verify_sources`, `execute`, `activate`,
@@ -278,7 +289,7 @@ Activation locks the Application, rechecks lease, sources, and cancellation, the
 commits state, outputs, and completion together.
 
 **Cancel and retry.** Queued cancellation is immediate; running cancellation prevents
-activation. The runner never retries. A provider call is retried at most once (§11) and
+activation. The runner repeats only an interrupted Operation, once. A provider call is retried at most once (§11) and
 a failed browser start once, both only while `execution_still_owned`.
 
 ## 11. AI adapter
@@ -298,9 +309,8 @@ used for that user's calls instead of the system's; calls on the system's keys c
 cost estimate against the user's monthly cap before they are sent, from a price table
 per model.
 
-Provider output passes schema validation and engine checks before becoming state. The
-claim-review evidence check (`domain/claim_review.py`) runs at activation and again at
-approval.
+Provider output passes schema validation and engine checks before becoming state. An AI
+line is applied only when it links facts the task was given (product-spec §10).
 
 **Analysis contract.** Requirement identity is the normalized job-text hash plus the
 requirement's normalized text under an identity-algorithm version; the prompt version
@@ -462,12 +472,13 @@ command, and writes one anonymous audit record.
   `filename_name`, `contact_fact_ids`, `track_contact_fact_ids`, `link_schemes`,
   `filename_language`,
   `locale`, `timezone`, `context_version`, `fact_store_version`, `updated_at`.
-  Referenced facts must be the user's canonical facts. Written only by
-  `import-knowledge`.
+  Referenced facts must be the user's canonical facts. Written by
+  `import-knowledge`, and by `delete_fact` when it drops a contact.
 - **`profile_bindings`** (mutable, key `(user_id, profile_id)`): `sections` (section →
   ordered fact references with `pinned`), `safe_headlines`, `omitted_roles`,
   `binding_version`. Written by `import-knowledge`, `attach_fact`, and
-  `confirm_and_use_fact`.
+  `use_fact`; an edited or deleted fact that is no longer a dated role also leaves
+  `omitted_roles`. A section keeps its reference to a deleted fact and stops offering it.
 
 Each fact mutation increments `fact_store_version`. Documents reference
 facts by `fact_id`, always resolved as `(application.user_id, fact_id)`.

@@ -67,12 +67,12 @@ def test_pipeline_reaches_ready_and_reconciles(
         actor_of(services),
         CheckDocumentCommand(application_id=app_id, expected_document_hash=token),
     )
-    assert checked.passed, checked.report
+    assert checked.report.passed, checked.report
     approved = services.draft_review.approve_document(
         actor_of(services),
         ApproveDocumentCommand(application_id=app_id, expected_document_hash=token, client="web"),
     )
-    assert approved.passed, approved.report
+    assert approved.report.passed, approved.report
     rendered = services.rendering.render(
         actor_of(services), RenderCommand(application_id=app_id, expected_document_hash=token)
     )

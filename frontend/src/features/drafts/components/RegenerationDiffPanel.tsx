@@ -82,11 +82,8 @@ const ChangeRow = ({
 /* The last regeneration this screen queued, each line it rewrote shown before and after,
    with a way back to the earlier wording.
 
-   A revert is an ordinary edit through the autosave queue, so the server's content checks
-   decide what the line becomes, exactly as for typed text (§10, §10.1): wording that the
-   facts do not prove deterministically returns as a pending line, and needs the review
-   again before approval. The panel says so rather than promising the old line's status
-   back. Silent when the run changed no wording. */
+   A revert is an ordinary edit through the autosave queue. Silent when the run changed no
+   wording. */
 export const RegenerationDiffPanel = ({
   changes,
   locked,
@@ -118,10 +115,7 @@ export const RegenerationDiffPanel = ({
             {subject}
           </span>
         </DisclosureSummary>
-        <p className="mt-1 text-support leading-relaxed text-cv-text-muted">
-          החזרה שולחת את הנוסח הקודם כעריכה רגילה. השרת בודק אותו מחדש מול העובדות: נוסח שאינו נגזר מהן ישירות יסומן
-          כממתין לבדיקה.
-        </p>
+        <p className="mt-1 text-support leading-relaxed text-cv-text-muted">החזרה שומרת את הנוסח הקודם כעריכה רגילה.</p>
         <ul className="flex flex-col divide-y divide-cv-hairline">
           {changes.map((change) => (
             <ChangeRow change={change} key={change.claimId} locked={locked} onRevert={onRevert} outline={outline} />

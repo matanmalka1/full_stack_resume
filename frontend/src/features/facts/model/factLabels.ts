@@ -1,14 +1,4 @@
-import {
-  Briefcase,
-  CircleCheck,
-  Clock3,
-  Code2,
-  FileText,
-  Sparkles,
-  Trash2,
-  UserRound,
-  type LucideIcon,
-} from "lucide-react";
+import { Briefcase, CircleCheck, Code2, FileText, Sparkles, Trash2, UserRound, type LucideIcon } from "lucide-react";
 
 import type { CreateFactRequest, Fact, FactStatus } from "@/api/contracts";
 import type { Tone } from "@/ui/tone";
@@ -45,19 +35,16 @@ export const factKindSections: { label: string; style: FactStyle }[] = [
 ];
 
 export const factStatusLabels: Record<FactStatus, string> = {
-  pending: "ממתינה לאישור",
   canonical: "פעילה",
   deleted: "נמחקה",
 };
 
 export const factStatusTones: Record<FactStatus, Tone> = {
-  pending: "warning",
   canonical: "success",
   deleted: "blocker",
 };
 
 export const factStatusIcons: Record<FactStatus, LucideIcon> = {
-  pending: Clock3,
   canonical: CircleCheck,
   deleted: Trash2,
 };
@@ -77,6 +64,18 @@ export const factSourceIcon = (source: string): LucideIcon => factSourceIcons[so
    before the frontend knows it renders as itself rather than as `undefined`. The keyed
    records above stay exhaustive for the values the contract does declare. */
 export const factStatusLabel = (status: string): string => factStatusLabels[status as FactStatus] ?? status;
+
+/* What each kind of event in a fact's trail did to it. `fact_confirmed` is written no
+   more, but older trails hold it. */
+const factEventLabels: Record<string, string> = {
+  fact_created: "נוצרה",
+  fact_confirmed: "אושרה",
+  fact_edited: "נערכה",
+  fact_deleted: "נמחקה",
+  fact_attached_to_profile: "צורפה לפרופיל",
+};
+
+export const factEventLabel = (eventType: string): string => factEventLabels[eventType] ?? eventType;
 
 export const factSourceLabel = (source: string): string => factSourceLabels[source as FactSource] ?? source;
 

@@ -22,7 +22,6 @@ import { useIsPhone } from "@/ui/useIsPhone";
 import { OperationOverlay, type PendingWork, isOperationLive, operationTypeLabels } from "@/features/operations";
 import { PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
 import { type DraftApprovalState, DraftApprovalNote, DraftApproveButton } from "../components/DraftApproval";
-import { DraftAttentionPanel } from "../components/DraftAttentionPanel";
 import { DraftApprovalDialog } from "../components/DraftApprovalDialog";
 import { DraftConflictDialog } from "../components/DraftConflictDialog";
 import { DraftEditorNotices } from "../components/DraftEditorNotices";
@@ -32,6 +31,7 @@ import { DraftHeader } from "../components/DraftHeader";
 import { TemplateSwitcher } from "@/features/templates";
 import { DraftHistoryControls } from "../components/DraftHistoryControls";
 import { DraftOutlineEditor } from "../components/DraftOutlineEditor";
+import { DraftPageFitPanel } from "../components/DraftPageFitPanel";
 import { DraftPreview } from "../components/DraftPreview";
 import { DraftPreviewToggle } from "../components/DraftPreviewToggle";
 import { DraftRenderPanel } from "../components/DraftRenderPanel";
@@ -49,7 +49,6 @@ import { useDraftEditing } from "../hooks/useDraftEditing";
 import { useRegenerationDiff } from "../hooks/useRegenerationDiff";
 import { useRenderDocument } from "../hooks/useRenderDocument";
 import { claimRequirements, draftFit } from "../model/draftFit";
-import { unsupportedClaims } from "../model/draftOverview";
 import { defaultPart, draftParts, partOfClaim } from "../model/draftParts";
 import { isEditable } from "../model/drafts.types";
 import { revertEdit } from "../model/regenerationDiff";
@@ -203,10 +202,6 @@ export const DraftEditorPage = () => {
       regenerationDiff.capture({ kind: "claim", claimId: claim.claim_id });
       editing.claimActions.onRegenerate(claim);
     },
-    onReview: (claim: Parameters<typeof editing.claimActions.onReview>[0]) => {
-      regenerationDiff.capture({ kind: "claim", claimId: claim.claim_id });
-      editing.claimActions.onReview(claim);
-    },
   };
   const regenerateSection = (section: string) => {
     regenerationDiff.capture({ kind: "section", section });
@@ -330,14 +325,14 @@ export const DraftEditorPage = () => {
     return () => window.cancelAnimationFrame(frame);
   }, [requestedClaim, focusDocumentId]);
 
-  const approvalUnavailable = documentUnsettled || detail === undefined || detail.review_reasons.length > 0;
+  const approvalUnavailable = documentUnsettled || detail === undefined;
 
   // A blocker closes this explicit choice permanently; clearing it never reopens approval.
   if (approvalOpen && approvalUnavailable) setApprovalOpen(false);
 
   /* One press starts the finish flow. The check remains its own exact backend boundary;
-     once it passes, the event that requested it opens the explicit approval dialog. A
-     check that already passed against this exact document is not run again. */
+     once it has run, the event that requested it opens the explicit approval dialog, which
+     lists the warnings it found. A check that already ran against this exact document is not run again. */
   const checkAndOpenApproval = async () => {
     if (draft === undefined || approvalUnavailable) return;
     if (check.passing) {
@@ -345,8 +340,8 @@ export const DraftEditorPage = () => {
       return;
     }
     try {
-      const result = await check.checkExact(draft);
-      if (result.passed) setApprovalOpen(true);
+      await check.checkExact(draft);
+      setApprovalOpen(true);
     } catch {
       // useDocumentCheck exposes the mutation error beside the draft.
     }
@@ -354,26 +349,13 @@ export const DraftEditorPage = () => {
 
   const noContent = detail !== undefined && (!hasDocument || (document !== undefined && draft === undefined));
 
-  /* The lines nothing authorizes, read from the document's own outline. */
-  const unsupported = useMemo(() => (draft === undefined ? [] : unsupportedClaims(draft)), [draft]);
-  /* A refused review is history once no line it refused still reads as it was refused -
-     edited, undone, or removed. Its status row would otherwise stay red over a document
-     that no longer holds the wording, until some later run happened to replace it. */
-  const reviewSettled = useMemo(() => {
-    if (draft === undefined || operation?.status !== "failed" || operation.failure_reason?.code !== "claim_review") {
-      return false;
-    }
-    const current = new Map(outlineClaims(draft.outline).map((claim) => [claim.claim_id, claim.text]));
-    return operation.failure_reason.claims.every((refused) => current.get(refused.claim_id) !== refused.text);
-  }, [draft, operation]);
   /* The posting's requirements against the facts, from the analysis the projection
      already carries - no read of its own. */
   const fit = useMemo(() => (detail === undefined ? null : draftFit(detail)), [detail]);
   const requirements = useMemo(() => (detail === undefined ? new Map() : claimRequirements(detail)), [detail]);
 
   /* The part of the CV on screen. Chosen once when the draft arrives - the line a link
-     asked for, else the first part holding a line to decide - and after that only by the
-     reader: resolving that line must not move the screen to another part under them. */
+     asked for, else the first section - and after that only by the reader. */
   const parts = useMemo(() => (draft === undefined ? [] : draftParts(draft)), [draft]);
   const [chosenPart, setChosenPart] = useState<string | null>(null);
   if (chosenPart === null && draft !== undefined) {
@@ -397,7 +379,6 @@ export const DraftEditorPage = () => {
     onValidate: () => {
       void checkAndOpenApproval();
     },
-    reviewBlocked: (detail?.review_reasons ?? []).length > 0,
     stale: check.stale,
     unavailable: approvalUnavailable,
     validationPending: check.isPending,
@@ -406,23 +387,18 @@ export const DraftEditorPage = () => {
         ? "לא ניתן להשלים את בדיקת הקובץ. פרטי השגיאה מופיעים בתצוגה המקדימה."
         : check.lastCheck === undefined
           ? undefined
-          : check.lastCheck.passed
-            ? approvalUnavailable
-              ? "הבדיקה עברה על הגרסה המוצגת. יש לפתור את החסמים לפני הכנת ה־PDF."
-              : "הבדיקה הושלמה בהצלחה. אפשר לאשר ולהכין את ה־PDF."
-            : "הבדיקה הושלמה ונדרשים תיקונים. הפרטים מופיעים כאן, לצד הטיוטה.",
+          : approvalUnavailable
+            ? "הבדיקה הושלמה על הגרסה המוצגת. יש להשלים את שמירת העריכות לפני הכנת ה־PDF."
+            : "הבדיקה הושלמה. אפשר לאשר ולהכין את ה־PDF.",
   };
   /* Approval is the step's command until the document is approved; from then on the
      render panel carries the step's next act. */
   const approvable = draft !== undefined && !renderStage;
-  /* What the check found, beside the lines while it asks for something - a failure, an
-     outdated result or a refused approval. A passing report has nothing to ask, and stays
+  /* What the check found, beside the lines while it asks for something - an outdated
+     result or a refused approval. A passing report has nothing to ask, and stays
      with the rendered document behind the preview button. */
   const checkNeedsReader =
-    check.stale ||
-    check.contentCheck === "failed" ||
-    check.contentCheck === "outdated" ||
-    (check.error !== null && check.error !== undefined);
+    check.stale || check.contentCheck === "outdated" || (check.error !== null && check.error !== undefined);
 
   return (
     <div
@@ -488,7 +464,7 @@ export const DraftEditorPage = () => {
               inline={renderState.inFlight || renderFinished}
               inlineNote="הגרסה אושרה. כשקובצי ה־HTML וה־PDF יהיו מוכנים, המסך יעבור לקורות החיים המוכנים למסירה."
               onQueued={watch}
-              operation={reviewSettled ? undefined : operation}
+              operation={operation}
               pending={pending}
               settled={settled}
             />
@@ -496,7 +472,7 @@ export const DraftEditorPage = () => {
             {/* The projection's own blockers and warnings, reported by the one region that
                 reports them - including a document built on an older analysis, which this
                 screen answers by linking back to where it is rebuilt. */}
-            <PreparationAlerts detail={detail} screen="draft" showReviewReasons={false} />
+            <PreparationAlerts detail={detail} screen="draft" />
             {resolutionError === null ? null : (
               <ErrorCallout
                 error={resolutionError}
@@ -526,14 +502,6 @@ export const DraftEditorPage = () => {
 
         {draft === undefined ? null : (
           <>
-            {detail === undefined ? null : (
-              <DraftAttentionPanel
-                detail={detail}
-                draft={draft}
-                onShowClaim={showClaim}
-                unsupportedClaims={unsupported}
-              />
-            )}
             <DraftWorkspace
               editor={
                 /* Three columns on a wide screen, as the design draws them: the parts of
@@ -568,6 +536,22 @@ export const DraftEditorPage = () => {
                       outline={(editing.visibleDraft ?? draft).outline}
                       target={regenerationDiff.target}
                     />
+
+                    {draft.page_fit == null ? null : (
+                      <DraftPageFitPanel
+                        applicationId={applicationId}
+                        documentHash={draft.document_hash}
+                        locked={operationLive || editing.dirty}
+                        onRemove={(claimIds) => {
+                          for (const claim of outlineClaims(draft.outline)) {
+                            if (claimIds.includes(claim.claim_id)) editing.claimActions.onRemove(claim);
+                          }
+                          editing.claimActions.onCommit();
+                        }}
+                        outline={(editing.visibleDraft ?? draft).outline}
+                        report={draft.page_fit}
+                      />
+                    )}
 
                     <DraftOutlineEditor
                       actions={claimActions}
@@ -670,7 +654,6 @@ export const DraftEditorPage = () => {
                 setApprovalOpen(false);
                 setRenderOnApproval(true);
               }}
-              onCheckFailed={() => setApprovalOpen(false)}
               onClose={() => setApprovalOpen(false)}
               onStale={() => {
                 setApprovalOpen(false);

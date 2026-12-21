@@ -39,7 +39,6 @@ from ..responses import accepted_operation, content_disposition
 from ..schemas.documents import (
     BuildFromAnalysisRequest,
     CreateDraftRequest,
-    DecisionExportResponse,
     DocumentActionRequest,
     DocumentCheckResponse,
     DocumentMutationResponse,
@@ -102,8 +101,7 @@ def update_document(
 ) -> DocumentMutationResponse:
     """`200` with the new hash; `409` when `If-Match` no longer describes the document.
 
-    Free text no fact authorizes is saved as a pending claim rather than refused (§14);
-    it blocks approval, not the save.
+    Free text is saved as written, whether or not a fact backs it (§14).
     """
     result = services.draft_editing.update_document(
         actor,
@@ -441,20 +439,4 @@ def download_pdf(application_id: str, services: Services, actor: CurrentActor) -
             "ETag": document_etag(delivery.document_hash),
             "Cache-Control": "no-store",
         },
-    )
-
-
-@router.get(
-    "/decision-markdown",
-    response_model=DecisionExportResponse,
-    summary="Export the document's provenance as Markdown",
-)
-def export_decision_markdown(
-    application_id: str, services: Services, actor: CurrentActor
-) -> DecisionExportResponse:
-    result = services.draft_history.export_decision_markdown(actor, application_id)
-    return DecisionExportResponse(
-        application_id=result.application_id,
-        document_id=result.document_id,
-        markdown=result.content,
     )

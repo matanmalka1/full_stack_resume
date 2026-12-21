@@ -6,7 +6,7 @@ import { changeState, regenerationChanges, revertEdit, takeSnapshot } from "./re
 
 const line = (claim_id: string, text: string, fact_ids: string[] = ["f1"]): DraftClaim => ({
   claim_id,
-  claim_type: "reviewed",
+  claim_type: "written",
   fact_ids,
   style: "bullet",
   text,

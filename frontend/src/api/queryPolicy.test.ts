@@ -11,7 +11,7 @@ import {
 } from "./applications";
 import { factsQueryKey, factsQueryPrefix } from "./facts";
 import { cancelOperation, operationQueryOptions, retryOperation } from "./operations";
-import { decisionExportQueryOptions, documentQueryOptions } from "./documents";
+import { documentQueryOptions } from "./documents";
 import { apiRequest } from "./client";
 import { MAX_QUERY_RETRIES, queryClient } from "../app/queryClient";
 
@@ -29,7 +29,7 @@ describe("query cache policy", () => {
       ...applicationDetailQueryPrefix,
       "application-1",
     ]);
-    expect(factsQueryKey("pending")).toEqual([...factsQueryPrefix, "pending"]);
+    expect(factsQueryKey("canonical")).toEqual([...factsQueryPrefix, "canonical"]);
   });
 
   it("uses one list key for equivalent requests and distinct keys for distinct filters", () => {
@@ -53,15 +53,9 @@ describe("query cache policy", () => {
     expect(differentFilter).not.toEqual(filtersFirst);
   });
 
-  /* One document per Application, so the Application names it; the provenance export
-     describes one exact document, so its hash is part of the key. */
-  it("keys the document by its Application and the decision export by every request argument", () => {
+  /* One document per Application, so the Application names it. */
+  it("keys the document by its Application", () => {
     expect(documentQueryOptions("application-1").queryKey).toEqual(["document", "application-1"]);
-    expect(decisionExportQueryOptions("application-1", "hash-1").queryKey).toEqual([
-      "decision-export",
-      "application-1",
-      "hash-1",
-    ]);
   });
 
   /* The board reads the same §9 projection the detail screen does, so a command that

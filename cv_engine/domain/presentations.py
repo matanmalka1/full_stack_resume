@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -8,7 +9,7 @@ from pydantic import Field, model_validator
 from ..util import canonical_json, sha256_text
 from .contracts.base import StrictModel
 from .contracts.drafts import ClaimStyle
-from .contracts.knowledge import Profile
+from .contracts.knowledge import FactStatus, Profile
 from .contracts.taxonomy import Emphasis, ProfileName
 from .facts import FactStore
 
@@ -58,15 +59,29 @@ class PresentedClaim:
 
 
 class PresentationStore:
-    def __init__(self, payload: PresentationRules, facts: FactStore):
+    """The rules that still speak for the facts they present.
+
+    A rule words its facts as they read when it was written, so it stops applying once
+    one of them is edited (`edited`) or deleted: the facts then appear in their own
+    words, as the user left them.
+    """
+
+    def __init__(self, payload: PresentationRules, facts: FactStore, edited: Collection[str] = ()):
         self.schema_version = payload.schema_version
-        self.rules = payload.rules
+        self.rules = [
+            rule
+            for rule in payload.rules
+            if not any(
+                fact_id in edited or facts.get(fact_id).status is FactStatus.DELETED
+                for fact_id in rule.fact_ids
+            )
+        ]
         self.version = sha256_text(canonical_json(payload.model_dump(mode="json")))
         self._rules = {(rule.rule_id, rule.version): rule for rule in self.rules}
         if len(self._rules) != len(self.rules):
             raise PresentationError("duplicate presentation rule identity")
         for rule in self.rules:
-            support = [facts.get(fact_id, canonical_only=True) for fact_id in rule.fact_ids]
+            support = [facts.get(fact_id) for fact_id in rule.fact_ids]
             invalid = sorted(
                 {fact.resume_style for fact in support if fact.resume_style != rule.style}
             )
@@ -77,7 +92,12 @@ class PresentationStore:
 
     @classmethod
     def from_payload(
-        cls, payload: dict[str, Any], facts: FactStore, *, origin: str = "presentation rules"
+        cls,
+        payload: dict[str, Any],
+        facts: FactStore,
+        *,
+        origin: str = "presentation rules",
+        edited: Collection[str] = (),
     ) -> PresentationStore:
         """Build the store from an already-read rules document.
 
@@ -88,7 +108,7 @@ class PresentationStore:
             rules = PresentationRules.model_validate(payload)
         except ValueError as exc:
             raise PresentationError(f"invalid presentation rules {origin}: {exc}") from exc
-        return cls(rules, facts)
+        return cls(rules, facts, edited)
 
     def render_rule(
         self,

@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 
 import { invalidateApplicationViews } from "@/api/applications";
 import type { DraftClaim } from "@/api/contracts";
-import { confirmAndUseFact, factHistoryQueryOptions, invalidateFactViews } from "@/api/facts";
+import { applyFactToDocument, factHistoryQueryOptions, invalidateFactViews } from "@/api/facts";
 import { documentQueryKey } from "@/api/documents";
 import type { EditableDocument } from "../model/drafts.types";
 import { routePaths } from "@/navigation/routePaths";
@@ -51,7 +51,7 @@ const captureServerFields = {
   tags: "tags",
 } as const satisfies Record<string, keyof FactFormFields>;
 
-/* Turning an unsupported line of the draft into a fact the CV is allowed to carry. The
+/* Turning a line the reader wrote into a fact other CVs can use too; optional. The
    claim's own text is copied into the fact verbatim - this flow never rewords it - and
    the person supplies what it means. The fact is saved ready to use, as every fact is;
    the second step attaches it to the Profile and selects it in the document. */
@@ -79,8 +79,8 @@ export const ClaimFactResolution = ({
 
   const historyQuery = useQuery(factHistoryQueryOptions);
   /* A fact captured for this claim on an earlier visit is found in the lifecycle log
-     rather than remembered locally, so reopening the panel resumes at the confirmation
-     step instead of offering to capture the same claim twice. */
+     rather than remembered locally, so reopening the panel resumes at the use step
+     instead of offering to capture the same claim twice. */
   const recoveredFactId = useMemo(
     () =>
       // The spread protects cached query data; the runtime target is ES2022.
@@ -117,10 +117,10 @@ export const ClaimFactResolution = ({
     onMutate: () => onResolvingChange?.(true),
     mutationFn: async () => {
       if (factId === null || analysisId === null || profile === null) {
-        throw new Error("Confirm and use requires the document's analysis and Profile");
+        throw new Error("Using a fact requires the document's analysis and Profile");
       }
       await beforeResolve?.();
-      return confirmAndUseFact(factId, {
+      return applyFactToDocument(factId, {
         application_id: applicationId,
         job_analysis_id: analysisId,
         profile,
@@ -128,8 +128,7 @@ export const ClaimFactResolution = ({
         reason: "used from the contextual draft claim flow",
       });
     },
-    /* Confirming reaches past the fact store: the document's review reasons and the
-       Profile's pool move with it, so the document and its projection are re-read too. */
+    /* Using a fact reaches past the fact store: the Profile's pool moves with it, so the document and its projection are re-read too. */
     onSuccess: async () => {
       invalidateFactViews(queryClient, factId);
       await refresh.mutateAsync().catch(() => {});

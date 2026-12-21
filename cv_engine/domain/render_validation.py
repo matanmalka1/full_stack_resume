@@ -10,7 +10,7 @@ from .contracts.drafts import DraftDocument
 from .contracts.knowledge import CandidateContext, Profile, filing_role
 from .contracts.validation import ValidationIssue, ValidationReport
 from .date_display import displayed_claim_text
-from .templates import section_columns
+from .templates import section_columns, without_empty_sections
 
 RENDER_VALIDATION_GROUPS = (
     "render",
@@ -79,6 +79,7 @@ def validate_render_evidence(
     candidate: CandidateContext,
     template: str | None = None,
 ) -> ValidationReport:
+    draft = without_empty_sections(draft)
     groups: dict[str, bool] = dict.fromkeys(RENDER_VALIDATION_GROUPS, True)
     issues: list[ValidationIssue] = []
     if not evidence.html_exists or evidence.html_size == 0:

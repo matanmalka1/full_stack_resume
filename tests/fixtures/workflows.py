@@ -98,7 +98,7 @@ def document_checked(drafted_application):
     def build(company="Checked Co", role="Account Manager", job_text=ACCOUNT_MANAGER_JOB):
         setup = drafted_application(company, role, job_text)
         checked = validate_active_draft(setup.services, setup.application_id)
-        assert checked.passed, checked.report
+        assert checked.report.passed, checked.report
         return replace(setup, draft_report=checked.report)
 
     return build
@@ -109,7 +109,7 @@ def approved_application(drafted_application):
     def build(company="Approved Co", role="Account Manager", job_text=ACCOUNT_MANAGER_JOB):
         setup = drafted_application(company, role, job_text)
         approved = approve_active_draft(setup.services, setup.application_id)
-        assert approved.passed, approved.report
+        assert approved.report.passed, approved.report
         return replace(setup, approved=approved)
 
     return build

@@ -6,8 +6,7 @@ import { routePaths } from "@/navigation/routePaths";
    It is a route table keyed by the backend's own action vocabulary, not a second
    workflow state machine: it decides nothing about availability, which stays the §9
    projection's answer through `available_actions`. It exists so that "this action now
-   has a screen" is one fact in one place - the context screen links to it and the review
-   reason stops promising it is coming - rather than two that drift apart.
+   has a screen" is one fact in one place.
 
    An action absent from the table has no screen yet, which is the honest default. */
 
@@ -25,14 +24,10 @@ const destinations: Record<string, (applicationId: string) => string> = {
   build_from_analysis: routePaths.analysis,
   create_draft: routePaths.analysis,
   /* The Draft Editor is where the patch is issued, so the commands it carries all lead
-     to it. The regeneration commands and the fact resolution are controls on that screen
-     rather than screens of their own: they act on the claim the user is looking at, and a
-     separate destination would ask them to find it twice. `confirm_and_use_fact` in
-     particular is the terminal state of an ordinary editing mistake - a claim that lost its
-     fact link - and its control is `ClaimFactResolution`, which is already on that screen
-     beside the claim it repairs. */
+     to it. The regeneration commands are controls on that screen rather than screens
+     of their own: they act on the claim the user is looking at, and a separate destination
+     would ask them to find it twice. */
   edit: routePaths.draft,
-  confirm_and_use_fact: routePaths.draft,
   regenerate_claim: routePaths.draft,
   regenerate_section: routePaths.draft,
   /* The writing review reads the document the editor holds, and its findings sit there. */
@@ -114,7 +109,7 @@ export const preparationResumeDestinationFromDetail = (applicationId: string, de
   });
 
 /* Which of the screens above the reader is on. An alert region is rendered on more than
-   one of them, and whether it offers a way to the control that resolves a reason depends
+   one of them, and whether it offers a way to the control that answers a warning depends
    on whether that control is already where the reader is standing - a question only the
    screen can answer, so it says which one it is rather than each caller re-deriving it. */
 export type PreparationScreen = "preparation" | "draft" | "ready";
