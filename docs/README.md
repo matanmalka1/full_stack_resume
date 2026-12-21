@@ -5,6 +5,7 @@
 | What the product does and does not do | [`spec/product-spec.md`](spec/product-spec.md) |
 | A state value, a command's preconditions, an error code, an HTTP route | [`spec/state-and-use-cases.md`](spec/state-and-use-cases.md) |
 | Layers, storage, runtime config, process model | [`spec/architecture.md`](spec/architecture.md) |
+| Infrastructure targets, gaps, and the hosting plan | [`spec/infrastructure.md`](spec/infrastructure.md) |
 | Which tests cover what, the golden matrix, the live AI smoke checklist | [`spec/test-and-acceptance-plan.md`](spec/test-and-acceptance-plan.md) |
 | Open frontend UX work | [`frontend-ux.md`](frontend-ux.md) |
 | How to run, build, and test the system | [`../README.md`](../README.md) |
