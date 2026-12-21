@@ -19,7 +19,6 @@ const JOB_TEXT_HASH = "c".repeat(64);
 export const detail = (overrides: Partial<ApplicationDetail> = {}): ApplicationDetail => ({
   preparation_state: "draft_in_progress",
   content_check: "passed",
-  review_reasons: [],
   warnings: [],
   blocked_actions: [],
   job_text_hash: JOB_TEXT_HASH,

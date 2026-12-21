@@ -114,7 +114,6 @@ def test_basis_moves_with_every_change_to_a_dependent_fact_and_no_other() -> Non
     affected = [
         facts | {"fact.claimed": _fact("fact.claimed", "Edited by hand")},
         facts | {"fact.claimed": _fact("fact.claimed", status=FactStatus.DELETED)},
-        facts | {"fact.claimed": _fact("fact.claimed", status=FactStatus.PENDING)},
         {key: value for key, value in facts.items() if key != "fact.claimed"},
     ]
     for changed in affected:

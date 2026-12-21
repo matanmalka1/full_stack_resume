@@ -189,7 +189,7 @@ def test_worker_reads_knowledge_for_the_operations_owner(
     other = Actor(user_id=other_user.id)
 
     def canonical_fact(actor: Actor, text: str) -> None:
-        created = ai_services.knowledge_lifecycle.create_pending_fact(
+        created = ai_services.knowledge_lifecycle.create_fact(
             actor,
             "situational_skills.json",
             {

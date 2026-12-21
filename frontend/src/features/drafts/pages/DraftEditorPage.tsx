@@ -22,7 +22,6 @@ import { useIsPhone } from "@/ui/useIsPhone";
 import { OperationOverlay, type PendingWork, isOperationLive, operationTypeLabels } from "@/features/operations";
 import { PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
 import { type DraftApprovalState, DraftApprovalNote, DraftApproveButton } from "../components/DraftApproval";
-import { DraftAttentionPanel } from "../components/DraftAttentionPanel";
 import { DraftApprovalDialog } from "../components/DraftApprovalDialog";
 import { DraftConflictDialog } from "../components/DraftConflictDialog";
 import { DraftEditorNotices } from "../components/DraftEditorNotices";
@@ -49,7 +48,6 @@ import { useDraftEditing } from "../hooks/useDraftEditing";
 import { useRegenerationDiff } from "../hooks/useRegenerationDiff";
 import { useRenderDocument } from "../hooks/useRenderDocument";
 import { claimRequirements, draftFit } from "../model/draftFit";
-import { unsupportedClaims } from "../model/draftOverview";
 import { defaultPart, draftParts, partOfClaim } from "../model/draftParts";
 import { isEditable } from "../model/drafts.types";
 import { revertEdit } from "../model/regenerationDiff";
@@ -330,7 +328,7 @@ export const DraftEditorPage = () => {
     return () => window.cancelAnimationFrame(frame);
   }, [requestedClaim, focusDocumentId]);
 
-  const approvalUnavailable = documentUnsettled || detail === undefined || detail.review_reasons.length > 0;
+  const approvalUnavailable = documentUnsettled || detail === undefined;
 
   // A blocker closes this explicit choice permanently; clearing it never reopens approval.
   if (approvalOpen && approvalUnavailable) setApprovalOpen(false);
@@ -354,8 +352,6 @@ export const DraftEditorPage = () => {
 
   const noContent = detail !== undefined && (!hasDocument || (document !== undefined && draft === undefined));
 
-  /* The lines nothing authorizes, read from the document's own outline. */
-  const unsupported = useMemo(() => (draft === undefined ? [] : unsupportedClaims(draft)), [draft]);
   /* A refused review is history once no line it refused still reads as it was refused -
      edited, undone, or removed. Its status row would otherwise stay red over a document
      that no longer holds the wording, until some later run happened to replace it. */
@@ -397,7 +393,6 @@ export const DraftEditorPage = () => {
     onValidate: () => {
       void checkAndOpenApproval();
     },
-    reviewBlocked: (detail?.review_reasons ?? []).length > 0,
     stale: check.stale,
     unavailable: approvalUnavailable,
     validationPending: check.isPending,
@@ -408,7 +403,7 @@ export const DraftEditorPage = () => {
           ? undefined
           : check.lastCheck.passed
             ? approvalUnavailable
-              ? "הבדיקה עברה על הגרסה המוצגת. יש לפתור את החסמים לפני הכנת ה־PDF."
+              ? "הבדיקה עברה על הגרסה המוצגת. יש להשלים את שמירת העריכות לפני הכנת ה־PDF."
               : "הבדיקה הושלמה בהצלחה. אפשר לאשר ולהכין את ה־PDF."
             : "הבדיקה הושלמה ונדרשים תיקונים. הפרטים מופיעים כאן, לצד הטיוטה.",
   };
@@ -496,7 +491,7 @@ export const DraftEditorPage = () => {
             {/* The projection's own blockers and warnings, reported by the one region that
                 reports them - including a document built on an older analysis, which this
                 screen answers by linking back to where it is rebuilt. */}
-            <PreparationAlerts detail={detail} screen="draft" showReviewReasons={false} />
+            <PreparationAlerts detail={detail} screen="draft" />
             {resolutionError === null ? null : (
               <ErrorCallout
                 error={resolutionError}
@@ -526,14 +521,6 @@ export const DraftEditorPage = () => {
 
         {draft === undefined ? null : (
           <>
-            {detail === undefined ? null : (
-              <DraftAttentionPanel
-                detail={detail}
-                draft={draft}
-                onShowClaim={showClaim}
-                unsupportedClaims={unsupported}
-              />
-            )}
             <DraftWorkspace
               editor={
                 /* Three columns on a wide screen, as the design draws them: the parts of

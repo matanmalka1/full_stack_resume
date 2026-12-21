@@ -112,8 +112,7 @@ First match wins, over one consistent read (§9):
 4. `approved_basis == basis` -> `approved`.
 5. Otherwise -> `draft_in_progress`.
 
-A review reason (§7) blocks actions but does not change the PreparationState. A newer
-analysis or edited job text does not change it either; it is the
+A newer analysis or edited job text does not change the PreparationState; it is the
 `DOCUMENT_ON_OLDER_ANALYSIS` warning.
 
 ## 5. Content check
@@ -136,42 +135,19 @@ with or without warnings.
   stamp.
 - A template change changes `document_hash` and `render_basis` only: the content check
   and approval stay, and Ready is outdated until the document is rendered again.
-- A change to a dependent fact changes `facts_hash`, outdating every stamp. An
+- Editing or deleting a dependent fact (§17) changes `facts_hash`, outdating every
+  stamp, and does nothing else to the document. An
   unrelated fact does not.
 - A newer analysis or edited job text is the `DOCUMENT_ON_OLDER_ANALYSIS` warning.
 - A Profile version change is the `PROFILE_CHANGED` warning; approval and rendering
   validate against current Knowledge regardless.
 
-## 7. Review reasons
-
-Computed over the dependent fact set (§3):
-
-```text
-PENDING_FACT_REQUIRES_RESOLUTION     a dependent fact is pending
-FACT_DELETED_REQUIRES_RESOLUTION     a dependent fact has status deleted
-```
-
-Each carries a message, `document_id`, the first offending `fact_id`, and resolution
-actions:
-
-| Reason | Resolution actions |
-| --- | --- |
-| `PENDING_FACT_REQUIRES_RESOLUTION` | `confirm_and_use_fact`, `edit` |
-| `FACT_DELETED_REQUIRES_RESOLUTION` | `edit`, `regenerate_section`, `regenerate_claim` |
-
-A review reason blocks `approve` and `render` (412, `code` = the first
-reason). It does not block editing or regeneration.
-
-*Decided, not built (U1, U14):* both review reasons go. A changed or deleted fact only
-moves the basis (§6).
-
-Analysis issues, Fit, and gaps are not review reasons and block nothing.
+## 7. *(removed)*
 
 ## 8. Warnings, blockers, and failures
 
 - A warning is shown and disables nothing.
 - A blocker disables actions (`blocked_actions`, §9).
-- A review reason is a blocker (§7).
 - An error is a refusal or Operation failure, not domain state.
 
 Warning codes:
@@ -179,8 +155,6 @@ Warning codes:
 - `DOCUMENT_ON_OLDER_ANALYSIS`: the document's analysis is not the newest, or it read a
   job text other than the current one.
 - `PROFILE_CHANGED`: `built_with` differs from the current Profile version.
-- `FACT_SUPERSEDED`: a canonical fact `replaces` a dependent fact. (Goes away once
-  `edit_fact` ships, §17; decided, U14.)
 - `REQUIREMENT_NOT_IN_DOCUMENT`: the document has content and is on the current
   analysis, and a requirement of that analysis that is `mandatory`, `matched` or
   `partial`, and lists supporting facts has none of them among the facts the content
@@ -197,7 +171,6 @@ Application detail and every list row return:
 {
   "preparation_state": "draft_in_progress",
   "content_check": "failed",
-  "review_reasons": [],
   "warnings": [],
   "active_operation": null,
   "latest_operation": null,
@@ -233,7 +206,6 @@ allows none.
 | `ask_gap_questions` | the newest JobAnalysis has an `unsupported` or `partial` requirement (§13a) |
 | `build_from_analysis` | a document exists and a newer analysis than its own exists |
 | `create_draft` | a document exists and `content IS NULL` |
-| `confirm_and_use_fact` | a review reason names it |
 | `edit`, `regenerate_section`, `regenerate_claim`, `review_writing` | `content IS NOT NULL` |
 
 `set_document_template` (§14) is not a projected action: like an edit it is guarded by
@@ -244,9 +216,6 @@ result.
 | `render` | `preparation_state = approved` |
 | `download_pdf` | `preparation_state = ready` |
 
-A review reason's resolution actions are allowed too (editing ones only while content
-exists).
-
 An allowed action is available unless a blocker withholds it:
 
 | Code | Withholds |
@@ -255,8 +224,7 @@ An allowed action is available unless a blocker withholds it:
 | `MATCHING_CONTEXT_OPERATION_IN_PROGRESS` | `edit_matching_configuration`, while an `analyze_job` is queued or running |
 | `GAP_QUESTIONS_IN_PROGRESS` | `ask_gap_questions`, while an `ask_gap_questions` is the active Operation |
 | `WRITING_REVIEW_IN_PROGRESS` | `review_writing`, while a `review_writing` is the active Operation |
-| `DOCUMENT_OPERATION_IN_PROGRESS` | `build_from_analysis`, `confirm_and_use_fact`, `create_draft`, `edit`, `regenerate_section`, `regenerate_claim`, `review_writing`, `check`, `approve`, `render`, while a `create_draft`, `regenerate_section`, `regenerate_claim`, or `render_document` is queued or running |
-| any review reason code (§7) | `approve`, `render` |
+| `DOCUMENT_OPERATION_IN_PROGRESS` | `build_from_analysis`, `create_draft`, `edit`, `regenerate_section`, `regenerate_claim`, `review_writing`, `check`, `approve`, `render`, while a `create_draft`, `regenerate_section`, `regenerate_claim`, or `render_document` is queued or running |
 | `VALIDATION_FAILED` | `approve`, while `content_check = failed` (*Decided, not built (U2):* goes) |
 | `JOB_TEXT_CHANGED` | `create_draft`, while the document's analysis read a job text other than the current one |
 
@@ -501,8 +469,8 @@ with `{answer, experience, finish}` (`answer` up to 2000 characters); Operation
   outcome and no turn past the one before (else `SOURCE_CHANGED`); records the turn
   (`gap_interview_turns`, immutable: ordinal, the `experience` on the first, the
   answer, and the follow-up asked after it or NULL). A follow-up turn outputs the
-  `gap_question`. A drafting turn also creates a `pending` fact in
-  `situational_skills.json` (§17 `create_pending_fact` rules, a `fact_created` event
+  `gap_question`. A drafting turn also creates a fact in
+  `situational_skills.json` (§17 `create_fact` rules, a `fact_created` event
   naming the Application) with tags `[track, "situational", ...known proposed tags]`;
   records the outcome `answered` with the answers joined and the fact ID; outputs the
   `fact`.
@@ -653,12 +621,9 @@ template (decisions.md U16).
 ## 17. Knowledge commands
 
 Facts are per user in PostgreSQL; each mutation is one transaction (architecture.md
-§7.2). Another user's fact is 404. Statuses: `pending`, `canonical`, `deleted`.
+§7.2). Another user's fact is 404. Statuses: `canonical`, `deleted`.
 
-*Decided, not built (U1, U14, U11):* `pending` goes with `confirm_fact`,
-`edit_pending_fact`, and the confirming half of `confirm_and_use_fact`; `edit_fact`
-applies to any fact that is not deleted, with no `confirm` flag; `delete_fact` stays.
-A new command returns AI fact proposals from text the user supplies; it writes nothing,
+*Decided, not built (U11):* a new command returns AI fact proposals from text the user supplies; it writes nothing,
 and the user creates each fact they keep with the ordinary create command.
 
 ### Reads
@@ -669,47 +634,35 @@ and the user creates each fact they keep with the ordinary create command.
 - `list_fact_attachment_targets(fact_id?)`: Profiles and sections, with whether the fact
   is attached or pinned there. A deleted `fact_id` is 404.
 
-### `create_pending_fact`
+### `create_fact`
 
 Creates a fact, canonical at once, with a generated ID (client IDs refused). Input: source file,
 meaning, renderings (`en` required, `he` optional), tags, `resume_style`,
-optional dates, optional `replaces`, reason. With `replaces` it is a pending correction.
+optional dates, reason.
 
-### `confirm_fact(fact_id)`
-
-`pending -> canonical`. Requires `confirm: true`. Sets `confirmed_at` and advances the
-source file's version. Confirming a replacement raises `FACT_SUPERSEDED` (§8) on
-documents using the original.
-
-### `edit_pending_fact(fact_id, changes)`
+### `edit_fact(fact_id, changes)`
 
 `PATCH /facts/{fact_id}` with any of `meaning`, `renderings` (`en` required), `tags`
-(non-empty), `effective_dates`, and an optional `reason`. Changes a `pending` fact in
-place and appends a `fact_edited` event carrying the fact as it now reads. Identity,
-source, style, and status are unchanged. A canonical or deleted fact, an
-empty edit, or an edit that changes nothing is `KNOWLEDGE_REJECTED` (412); another
-user's fact is 404. A document that links the fact sees its basis move (§6).
-
-### `edit_fact(fact_id, changes, confirm)`
-
-*Not built* for a canonical fact. Changes meaning, renderings, tags,
-dates, `resume_style`, or link target in place; not the ID or source. A
-canonical fact needs `confirm: true` and stays canonical. Deleted facts and empty edits
-are refused. Appends a `fact_edited` event; dependent documents' basis moves.
+(non-empty), `effective_dates`, `resume_style`, `link_target` (`null` clears the dates or
+the link), and an optional `reason`. Changes any fact that is not deleted, in place, and
+appends a `fact_edited` event carrying the fact as it now reads. Identity, source, and
+status are unchanged. A deleted fact, an empty edit, or an edit that changes nothing is
+`KNOWLEDGE_REJECTED` (412). A document that links the fact sees its basis move (§6).
 
 ### `delete_fact(fact_id)`
 
-Confirmed, one-way move to `deleted` from `pending` or `canonical`. Always allowed;
-dependent documents report `FACT_DELETED_REQUIRES_RESOLUTION` (§7). A deleted fact is refused by `confirm_fact`, `attach_fact`, and
-`confirm_and_use_fact`.
+`confirm: true`, one-way move to `deleted`. Allowed whatever uses the fact, except the
+candidate's name (`KNOWLEDGE_REJECTED`). In the same transaction the fact leaves the
+contact lists; a Profile section stops offering it. Dependent documents see their basis move (§6). A
+deleted fact is refused by `edit_fact`, `attach_fact`, and `use_fact`.
 
 ### `attach_fact(fact_id, profile, section, pin=false)`
 
 Adds a canonical fact to a Profile section's pool, optionally pinned.
 
-### `confirm_and_use_fact(fact_id, application_id, job_analysis_id, profile, section)`
+### `use_fact(fact_id, application_id, job_analysis_id, profile, section)`
 
-One transaction: `pending -> canonical`, then attach to the section. Requires the
+Attaches the fact to the section and pins it there. Requires the
 document to be built on `job_analysis_id`, whose Profile is `profile`. Writes no
 document; the next `create_draft` can use the fact.
 
@@ -778,7 +731,7 @@ repairs. `passed` is the conjunction of all parts.
 ## 20. Queries
 
 - **Application list** (`GET /applications`): filters `stage`, `preset`
-  (`needs_attention` = any review reason; `ready_to_send` = `ready`),
+  (`ready_to_send` = `ready`),
   `search`; `sort` (`updated` | `created` | `company` | `stage`); `limit` (1–200),
   `offset`. Rows carry the §9 projection. The response carries `matched`, `total`,
   `stage_counts` (before any narrowing), and `preset_counts` (every other filter
@@ -840,10 +793,9 @@ response, or secret.
 DOCUMENT_CHANGED                    DOCUMENT_NOT_APPROVED
 DOCUMENT_NOT_READY                  MISSING_FACT_RENDERING
 DUPLICATE_ACKNOWLEDGEMENT_REQUIRED  IDEMPOTENCY_KEY_REUSED
-PENDING_FACT_REQUIRES_RESOLUTION    FACT_DELETED_REQUIRES_RESOLUTION
 ```
 
-Review reasons, warnings, and validation issues are projection data; they become a
+Warnings and validation issues are projection data; they become a
 refusal only when a blocked command is attempted.
 
 ## 23. Account commands

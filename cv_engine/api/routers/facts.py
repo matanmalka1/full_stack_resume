@@ -1,13 +1,10 @@
-"""The contextual fact lifecycle: inspect, capture, confirm, attach.
+"""The fact lifecycle: create, edit, delete, attach (product-spec.md §17).
 
-The Web flow this serves is contextual rather than a general Knowledge
-Manager (product-spec.md §17): facts are reached from the claim that needs
-them, created as `pending`, made canonical only on explicit confirmation, and
-attached to a Profile section before a plan can select them.
+A fact is active from the moment it is created, and is attached to a Profile section
+before a draft can choose it.
 
 Creating a fact with a caller-chosen ID deliberately has no route: identity is
-generated. That is a refusal the specification makes, not a gap. A canonical
-correction is an ordinary create carrying `replaces`.
+generated. That is a refusal the specification makes, not a gap.
 """
 
 from __future__ import annotations
@@ -16,13 +13,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
+from ...application.commands import FactAttachmentResult
 from ..dependencies import Services
 from ..schemas.facts import (
     AttachFactRequest,
     CaptureClaimFactRequest,
-    ConfirmAndUseFactRequest,
-    ConfirmAndUseFactResponse,
-    EditPendingFactRequest,
+    DeleteFactRequest,
+    EditFactRequest,
     FactAttachmentProfileTargetResponse,
     FactAttachmentResponse,
     FactAttachmentSectionTargetResponse,
@@ -35,12 +32,25 @@ from ..schemas.facts import (
     FactMutationResponse,
     FactResponse,
     FactStatusFilter,
-    FactTransitionRequest,
+    UseFactRequest,
     fact_event_response,
 )
 from ..session_cookie import CurrentActor
 
 router = APIRouter(prefix="/facts", tags=["facts"])
+
+
+def _attachment_response(result: FactAttachmentResult) -> FactAttachmentResponse:
+    return FactAttachmentResponse(
+        fact=FactResponse.of(result.fact),
+        event_id=result.event_id,
+        facts_version=result.facts_version,
+        lifecycle_version=result.lifecycle_version,
+        profile=result.profile,
+        section=result.section,
+        pinned=result.pinned,
+        profile_store_version=result.profile_store_version,
+    )
 
 
 @router.get("", response_model=FactListResponse, summary="List facts and their lifecycle status")
@@ -130,18 +140,18 @@ def read_one_fact_history(
     "",
     response_model=FactMutationResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Create a pending fact",
+    summary="Create a fact",
 )
 def create_fact(
     request: FactContentRequest, services: Services, actor: CurrentActor
 ) -> FactMutationResponse:
-    """`201`: a new fact always enters at `pending`, whoever asked for it.
+    """`201`: a new fact is active at once.
 
     The application layer generates the identity and refuses a supplied one, so
     the payload carries content only.
     """
     payload = request.model_dump(mode="json", exclude={"source", "reason"})
-    result = services.knowledge.create_pending_fact(
+    result = services.knowledge.create_fact(
         actor,
         request.source,
         payload,
@@ -159,7 +169,7 @@ def create_fact(
     "/from-claim",
     response_model=FactMutationResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Create a pending fact from an unsupported manual claim",
+    summary="Create a fact from a line of the document",
 )
 def create_fact_from_claim(
     request: CaptureClaimFactRequest,
@@ -177,7 +187,6 @@ def create_fact_from_claim(
         english=request.english,
         hebrew=request.hebrew,
         effective_dates=request.effective_dates,
-        replaces=request.replaces,
         reason=request.reason,
     )
     return FactMutationResponse(
@@ -191,50 +200,17 @@ def create_fact_from_claim(
 @router.patch(
     "/{fact_id}",
     response_model=FactMutationResponse,
-    summary="Edit a pending fact before it is confirmed",
+    summary="Edit a fact in place",
 )
-def edit_pending_fact(
+def edit_fact(
     fact_id: str,
-    request: EditPendingFactRequest,
+    request: EditFactRequest,
     services: Services,
     actor: CurrentActor,
 ) -> FactMutationResponse:
-    """Pending facts only (`412` otherwise); a canonical one is corrected by a replacement."""
-    result = services.knowledge.edit_pending_fact(
-        actor,
-        fact_id,
-        meaning=request.meaning,
-        renderings=request.renderings,
-        tags=request.tags,
-        effective_dates=request.effective_dates,
-        reason=request.reason,
-    )
-    return FactMutationResponse(
-        fact=FactResponse.of(result.fact),
-        event_id=result.event_id,
-        facts_version=result.facts_version,
-        lifecycle_version=result.lifecycle_version,
-    )
-
-
-@router.post(
-    "/{fact_id}/confirm",
-    response_model=FactMutationResponse,
-    summary="Confirm a pending fact as canonical",
-)
-def confirm_fact(
-    fact_id: str,
-    request: FactTransitionRequest,
-    services: Services,
-    actor: CurrentActor,
-) -> FactMutationResponse:
-    """`confirm: false` is refused, not interpreted: see `FactTransitionRequest`."""
-    result = services.knowledge.confirm_fact(
-        actor,
-        fact_id,
-        explicitly_confirmed=request.confirm,
-        reason=request.reason,
-    )
+    """Any fact that is not deleted; a document that links it goes outdated."""
+    changes = request.model_dump(mode="json", exclude_unset=True, exclude={"reason"})
+    result = services.knowledge.edit_fact(actor, fact_id, changes, reason=request.reason)
     return FactMutationResponse(
         fact=FactResponse.of(result.fact),
         event_id=result.event_id,
@@ -250,16 +226,14 @@ def confirm_fact(
 )
 def delete_fact(
     fact_id: str,
-    request: FactTransitionRequest,
+    request: DeleteFactRequest,
     services: Services,
     actor: CurrentActor,
 ) -> FactMutationResponse:
     """One-way; `confirm: false` is refused rather than interpreted.
 
-        Always permitted, even for a fact attached to a Profile section or
-        referenced by a claim or gap resolution: this command
-    does not pre-check those, the review reason and warning it produces do
-    (state-and-use-cases.md §17).
+    Permitted even for a fact a Profile or a document uses; the document goes outdated
+    (state-and-use-cases.md §17). Only the candidate's name cannot be deleted.
     """
     result = services.knowledge.delete_fact(
         actor,
@@ -279,7 +253,7 @@ def delete_fact(
     "/{fact_id}/attachments",
     response_model=FactAttachmentResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Offer a canonical fact to a Profile section",
+    summary="Offer a fact to a Profile section",
 )
 def attach_fact(
     fact_id: str,
@@ -295,35 +269,23 @@ def attach_fact(
         request.section,
         pin=request.pin,
     )
-    return FactAttachmentResponse(
-        fact=FactResponse.of(result.fact),
-        event_id=result.event_id,
-        facts_version=result.facts_version,
-        lifecycle_version=result.lifecycle_version,
-        profile=result.profile,
-        section=result.section,
-        pinned=result.pinned,
-        profile_store_version=result.profile_store_version,
-    )
+    return _attachment_response(result)
 
 
 @router.post(
-    "/{fact_id}/confirm-and-use",
-    response_model=ConfirmAndUseFactResponse,
+    "/{fact_id}/use",
+    response_model=FactAttachmentResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Confirm one fact and attach it to a Profile section as one command",
+    summary="Attach a fact to a section of the document's Profile",
 )
-def confirm_and_use_fact(
+def use_fact(
     fact_id: str,
-    request: ConfirmAndUseFactRequest,
+    request: UseFactRequest,
     services: Services,
     actor: CurrentActor,
-) -> ConfirmAndUseFactResponse:
-    """One logical command: it confirms the fact and attaches it to the Profile
-    section, or it reports a complete failure. There is no partial outcome to report, so
-    there is no partial success status. The document is not written.
-    """
-    result = services.knowledge.confirm_and_use_fact(
+) -> FactAttachmentResponse:
+    """The next draft can choose the fact. The document is not written."""
+    result = services.knowledge.use_fact(
         actor,
         fact_id,
         application_id=request.application_id,
@@ -332,12 +294,4 @@ def confirm_and_use_fact(
         section=request.section,
         reason=request.reason,
     )
-    return ConfirmAndUseFactResponse(
-        fact=FactResponse.of(result.fact),
-        event_ids=result.event_ids,
-        document_id=result.document_id,
-        document_hash=result.document_hash,
-        facts_version=result.facts_version,
-        lifecycle_version=result.lifecycle_version,
-        profile_store_version=result.profile_store_version,
-    )
+    return _attachment_response(result)

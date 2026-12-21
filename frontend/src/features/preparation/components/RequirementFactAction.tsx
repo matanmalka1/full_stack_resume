@@ -7,7 +7,7 @@ import { Button } from "@/ui/Button";
 import { showToast } from "@/ui/toast";
 
 /* A requirement the analysis found no fact for, and the way to record real experience
-   for it: the ordinary fact creation dialog, which writes a pending fact. No AI writes
+   for it: the ordinary fact creation dialog, which writes the fact. No AI writes
    anything here.
 
    The requirement is shown as the hint the reader is answering, never seeded as the

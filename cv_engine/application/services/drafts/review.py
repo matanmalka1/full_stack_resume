@@ -24,7 +24,6 @@ from ..documents import (
     load_knowledge,
     read_document_source,
     refuse_deleted,
-    refuse_review_reasons,
     require_hash,
     validate_document,
 )
@@ -146,7 +145,6 @@ class DraftReviewService:
         existing = self._existing_approval(document, approval_basis)
         if existing is not None:
             return existing
-        refuse_review_reasons(document, knowledge)
         report = validate_document(source, knowledge)
         now = utc_now()
         with self.transactions.write() as tx:

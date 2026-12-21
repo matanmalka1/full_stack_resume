@@ -282,7 +282,6 @@ def test_a_deleted_fact_before_drafting_blocks_nothing(services: Services) -> No
     services.knowledge_lifecycle.delete_fact(actor_of(services), fact_id, explicitly_confirmed=True)
 
     detail = _detail(services, application_id)
-    assert detail.review_reasons == []
     assert "create_draft" in detail.available_actions
     assert not {"edit", "regenerate_section", "regenerate_claim"} & set(detail.available_actions)
 
@@ -403,7 +402,6 @@ def test_a_dropped_mandatory_requirement_warns_and_blocks_nothing(
     }
     assert "Hands-on Priority ERP" in warning.message
     assert "Advanced Excel" not in warning.message
-    assert detail.review_reasons == []
     assert all(
         "REQUIREMENT_NOT_IN_DOCUMENT" not in blocked.reasons for blocked in detail.blocked_actions
     )

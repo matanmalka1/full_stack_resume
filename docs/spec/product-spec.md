@@ -100,10 +100,9 @@ without a provider.
   autosave, reordering within a section, undo/redo, section and claim regeneration,
   review of a user-written line, and HTML and draft-PDF previews.
 - Content check, explicit approval, rendering with PDF/ATS validation, and Ready.
-- Facts screen ("מאגר העובדות"): list, inspect, create, correct, delete, attach to
-  Profile sections; create a fact from a claim; `Confirm and use` (attach in one step).
-  *Not built:* editing a canonical fact in place (§17). *Decided, not built (U14):*
-  edit and delete any fact at any time.
+- Facts screen ("מאגר העובדות"): list, inspect, create, edit, delete, attach to
+  Profile sections; create a fact from a claim; `Use` (attach and pin in one step). Any
+  fact can be edited or deleted at any time, used or not (§17).
 - CV library (in preparation and Ready, with preview and search). An Application has no
   screen of its own: it opens on the step its CV waits on, and every step's ⋮ menu holds
   its details, the posting edit, and soft delete.
@@ -254,9 +253,8 @@ requirement whose supporting facts the content no longer links - dropped while d
 by the page-fit trim (§10), or by editing - is reported as `REQUIREMENT_NOT_IN_DOCUMENT`, a warning that
 blocks nothing.
 
-Review reasons — a fact the document uses that is pending or deleted
-(state-and-use-cases.md §7) — block approve and render. *Decided, not built (U1,
-U14):* both go; a changed or deleted fact only outdates the document's stamps.
+A fact edited or deleted after the document used it blocks nothing: it only outdates the
+document's stamps (state-and-use-cases.md §6).
 
 When automatic generation is on (off by default), the analysis that creates the
 document also queues `create_draft`, with the model and effort fixed when it is queued.
@@ -299,8 +297,7 @@ immutable record.
 A passing draft is saved as a `canonical` fact in `situational_skills.json`, tagged
 with the track and `situational` plus the known tags it chose; the user's answers are
 kept, verbatim, on the question, together with the fact's ID. The user can
-`Confirm and use` it into a Profile section from the question; a correction is a new
-fact that replaces it (§17).
+edit it in place, or use it in a Profile section, from the question (§17).
 
 ## 10. Drafting and editing
 
@@ -636,29 +633,31 @@ emails the operator on failure.
 Facts belong to a user and live in PostgreSQL. Each fact mutation is one transaction
 covering fact rows, bindings, the fact-store version, and fact events.
 
-Fact statuses are `canonical` and `deleted` (`pending` survives only on legacy facts):
+Fact statuses are `canonical` and `deleted`:
 
 - **Create.** A new fact gets a generated ID and is `canonical` at once: the
   application is personal, and what the user enters is the only source, so there is
-  no promotion step. Two events are recorded, `fact_created` and `fact_confirmed`
-  ("confirmed on creation"). `en` rendering is required, `he` optional.
-- **Legacy pending facts.** Facts created `pending` before this rule are confirmed by
-  the worker's periodic maintenance, one `fact_confirmed` event each; nothing is
-  rewritten or deleted. Until then `confirm` and `edit_pending_fact` still apply to them.
-- **Correct.** *Not built:* editing a canonical fact in place. A correction is a new
-  fact with `replaces`; it raises `FACT_SUPERSEDED` on documents using the original.
-- **Delete.** Confirmed soft delete, allowed even when in use; affected documents
-  report `FACT_DELETED_REQUIRES_RESOLUTION`.
+  no pending status and no confirmation. One event, `fact_created`, is recorded. `en`
+  rendering is required, `he` optional. Pending facts from before this rule were
+  confirmed by migration `0020`, one `fact_confirmed` event each.
+- **Edit.** Any fact that is not deleted, in place: meaning, renderings, tags, style,
+  dates, and link target, not its ID or source. The `fact_edited` event keeps the fact
+  as it then reads.
+- **Delete.** Confirmed soft delete, allowed even when in use: the fact leaves the
+  contact line and is no longer offered to a section or a new draft; its trail stays. The one fact that
+  can only be edited is the candidate's name, which every CV opens with.
 
-*Decided, not built (U14, U1):* any fact can be edited in place or deleted at any time,
-each change appending a fact event. Lines linked to it are neither changed nor flagged;
-the documents that use it only go outdated through their basis. `FACT_SUPERSEDED`,
-`FACT_DELETED_REQUIRES_RESOLUTION`, the pending status, and confirmation go.
+A document's lines are neither changed nor flagged by either; the documents that use the
+fact go outdated through their basis. A presentation rule (a fixed wording over given
+facts) stops applying once one of its facts is edited or deleted, because its wording was
+written for the original. `replaces` remains only on old records, as history.
+
 *Decided, not built (U11):* the AI proposes facts from text the user gives it; proposals
 live only on screen until the user saves one.
+
 - **Attach.** Adds a canonical fact to a Profile section's pool, optionally pinned.
-- **Confirm and use.** Attaches in one command (confirming a legacy pending fact
-  first); the next draft can use it.
+- **Use.** Attaches and pins the fact in the section of a document's Profile, in one
+  command; the next draft can use it.
 - **From a claim.** Creates a fact from a claim's exact text.
 - **From a gap answer.** AI drafts a fact from the user's answer to a gap
   question; the answer stays on the question (§9.1).

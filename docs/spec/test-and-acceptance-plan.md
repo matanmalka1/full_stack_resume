@@ -12,7 +12,7 @@ Which tests cover which area, and how the suites run. How to run them: `README.m
   lists exceptions, and a stale exception fails.
 - A hard failure is never reported as a warning.
 - A decided change (`decisions.md`) brings its tests when it ships. Tests that pin
-  behavior a decision removes (the claim-review gate, pending facts, review reasons,
+  behavior a decision removes (the claim-review gate,
   the page-fit trim, operator user commands) change in the same work, never before.
 
 ## 2. Suites
@@ -87,8 +87,9 @@ retry as new work.
 
 ### 3.6 Knowledge lifecycle
 
-`pending → canonical`; refused transitions; immutable events with owner;
-`create_fact_from_claim` keeps exact text; `confirm_and_use_fact` all-or-nothing;
+A fact is canonical on creation; any fact is edited and deleted, a used one included;
+refused transitions; immutable events with owner;
+`create_fact_from_claim` keeps exact text; `use_fact` all-or-nothing;
 stale-read mutations refused; a direct fact change moves the basis; import reads back
 correctly; IDs unique and stable.
 

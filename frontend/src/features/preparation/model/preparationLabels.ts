@@ -13,15 +13,13 @@ export const preparationStateLabels: Record<PreparationState, string> = {
 
 /* Hebrew names for the actions the projection reports. Deliberately a partial map over
    an open set of strings rather than a Record over an enum this layer invented: the
-   action vocabulary is the backend's, `available_actions` mixes preparation commands
-   with review-reason resolution actions, and an action with no name here is reported as
+   action vocabulary is the backend's, and an action with no name here is reported as
    itself rather than guessed at. */
 const actionLabels: Record<string, string> = {
   analyze: "ניתוח המשרה",
   edit_matching_configuration: "עריכת הגדרות ההתאמה",
   ask_gap_questions: "שאלות על פערים",
   build_from_analysis: "בנייה מחדש מהניתוח החדש",
-  confirm_and_use_fact: "שימוש בעובדה",
   create_draft: "יצירת טיוטה",
   edit: "עריכת הטיוטה",
   regenerate_section: "יצירה מחדש של פרק",
@@ -44,7 +42,6 @@ const actionDescriptions: Record<string, string> = {
   edit_matching_configuration: "עדכון הגדרות ההתאמה לפני יצירת הטיוטה.",
   ask_gap_questions: "שאלות על דרישות שלא כוסו, כדי לתעד ניסיון אמיתי שלא נרשם עדיין כעובדה.",
   build_from_analysis: "קיים ניתוח חדש יותר מזה שהמסמך בנוי עליו, ואפשר לבנות ממנו את המסמך מחדש.",
-  confirm_and_use_fact: "צירוף עובדה לפרופיל כדי שהטיוטה תוכל להשתמש בה.",
   create_draft: "יצירת טיוטה ראשונה: ה־AI בוחר עובדות ומנסח אותן.",
   edit: "הטיוטה פתוחה לעריכה ועדיין לא אושרה.",
   regenerate_section: "יצירה מחדש של פרק בטיוטה מאותן עובדות.",
@@ -61,46 +58,23 @@ export const actionDescription = (action: string): string | null => actionDescri
 /* Why a control is disabled, as the one short sentence its tooltip carries.
 
    The server reports only blockers that do not follow from the stage: content that
-   failed its check, a review reason that shuts approval, or live work. An action the
+   failed its check, or live work. An action the
    workflow has not reached is not in `blocked_actions` at all. A code with no sentence here disables
    the control without a tooltip rather than showing the reader a `SCREAMING_SNAKE`
    identifier. */
 const blockedReasonLabels: Record<string, string> = {
   VALIDATION_FAILED: "הבדיקה נכשלה. צריך לתקן ולבדוק מחדש.",
-  PENDING_FACT_REQUIRES_RESOLUTION: "יש טענה בלי עובדה מאושרת מאחוריה.",
-  FACT_DELETED_REQUIRES_RESOLUTION: "הטיוטה נשענת על עובדה שנמחקה.",
-  DUPLICATE_ACKNOWLEDGEMENT_REQUIRED: "צריך לאשר שזו מועמדות כפולה.",
   GAP_QUESTIONS_IN_PROGRESS: "השאלות על הפערים מנוסחות כרגע.",
   WRITING_REVIEW_IN_PROGRESS: "בדיקת הניסוח רצה כרגע.",
 };
 
 export const blockedReasonLabel = (reason: string): string | null => blockedReasonLabels[reason] ?? null;
 
-/* The title a review reason is shown under, replacing the backend's own `message`
-   paragraph.
-
-   The server's sentence stays in the payload - it is still what telemetry and a bug
-   report need - but it is not what the screen renders: it is written to be complete
-   rather than short, and five of them at once was the wall this map exists to remove.
-
-   Unmapped falls back to a general title rather than to the code, for the same reason
-   `blockedReasonLabel` answers null: a `SCREAMING_SNAKE` identifier on screen is a
-   missing translation shown to the wrong audience. */
-const reasonTitles: Record<string, string> = {
-  PENDING_FACT_REQUIRES_RESOLUTION: "טענה בלי עובדה מאושרת",
-  FACT_DELETED_REQUIRES_RESOLUTION: "הטיוטה נשענת על עובדה שנמחקה",
-  DUPLICATE_ACKNOWLEDGEMENT_REQUIRED: "מועמדות כפולה",
-};
-
-export const reasonTitle = (code: string, fallback: string): string => reasonTitles[code] ?? fallback;
-
-/* Warnings carry the same problem and the same answer (§8). None of them disables
+/* Warnings (§8), by the short title each is shown under. None of them disables
    approval; each says what moved and leaves the document as it is. */
 const warningTitles: Record<string, string> = {
   DOCUMENT_ON_OLDER_ANALYSIS: "המסמך בנוי על ניתוח ישן יותר",
   PROFILE_CHANGED: "הפרופיל השתנה מאז שהמסמך נבנה",
-  FACT_SUPERSEDED: "עובדה בטיוטה הוחלפה בגרסה חדשה יותר",
-  FACT_KNOWN_INCORRECT: "עובדה בטיוטה סומנה כשגויה",
   REQUIREMENT_NOT_IN_DOCUMENT: "דרישת חובה מהמשרה לא מופיעה בקורות החיים",
 };
 

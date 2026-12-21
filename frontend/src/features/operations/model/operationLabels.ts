@@ -52,7 +52,7 @@ export const operationRunNotes: Record<OperationType, string> = {
   regenerate_claim: "מנסחים ובודקים את השורה…",
   render_document: "יוצרים את קובץ קורות החיים…",
   ask_gap_questions: "מנסחים שאלה לכל דרישה שלא כוסתה…",
-  draft_gap_fact: "מנסחים עובדה ממתינה מתוך התשובה שלך…",
+  draft_gap_fact: "מנסחים עובדה מתוך התשובה שלך…",
   review_writing: "קוראים את השורות ומחפשים ניסוח חלש…",
 };
 
@@ -79,7 +79,7 @@ const outputTypeLabels: Record<OperationOutput["output_type"], string> = {
   job_analysis: "ניתוח המשרה",
   cv_document: "קורות החיים",
   gap_question: "שאלה על פער",
-  fact: "עובדה ממתינה",
+  fact: "עובדה",
 };
 
 /* What a succeeded Operation activated (§11); a failed or cancelled one has no outputs. */

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { Fact } from "@/api/contracts";
-import { defaultFactSource, emptyFactForm, factFieldRules, parseFactTags, replacementFactForm } from "./factForm";
+import {
+  defaultFactSource,
+  emptyFactForm,
+  factFieldRules,
+  parseFactTags,
+  factEditForm,
+  factEditRequest,
+} from "./factForm";
 
 describe("where a new fact is filed", () => {
   it("files it under the active Profile's own track", () => {
@@ -34,7 +41,7 @@ describe("the fact form's starting state", () => {
     expect(emptyFactForm(null).meaning).toBe("");
   });
 
-  it("copies a fact into a replacement draft without changing its meaning", () => {
+  it("opens an edit on what the fact says now", () => {
     const fact = {
       fact_id: "fact.original",
       meaning: "Built APIs",
@@ -44,13 +51,24 @@ describe("the fact form's starting state", () => {
       status: "canonical",
       tags: ["backend", "api"],
     } satisfies Fact;
-    expect(replacementFactForm(fact)).toEqual({
+    const form = factEditForm(fact);
+    expect(form).toEqual({
+      dates: "",
       english: "Built APIs",
       hebrew: "בניית ממשקים",
+      link: "",
       meaning: "Built APIs",
       source: "development.json",
       style: "bullet",
       tags: "backend, api",
+    });
+    /* A cleared field is sent as cleared; a fact that is no link is sent no link. */
+    expect(factEditRequest(fact, { ...form, hebrew: " ", dates: "2024" })).toEqual({
+      effective_dates: "2024",
+      meaning: "Built APIs",
+      renderings: { en: "Built APIs" },
+      resume_style: "bullet",
+      tags: ["backend", "api"],
     });
   });
 });

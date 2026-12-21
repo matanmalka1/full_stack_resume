@@ -8,10 +8,8 @@ from pathlib import Path
 from .. import __version__
 from ..api import ApiLimits, ApiServices, InstanceIdentity
 from ..api.app import API_VERSION
-from ..application.actor import Actor
 from ..application.ai_configuration import AIProviderName
 from ..application.commands import RegenerateClaimCommand, RegenerateSectionCommand
-from ..application.errors import InfrastructureFailure, KnowledgeRejected
 from ..application.operation_runner import OperationRunner
 from ..application.operations import OperationType
 from ..application.ports import (
@@ -347,29 +345,11 @@ def build_services(
         operation_event_logger=failure_logger.record_event,
     )
 
-    def worker_maintenance() -> None:
-        """The worker's periodic upkeep, run at startup and on an interval.
-
-        Besides the rate-limit cleanup it confirms facts left `pending` from before new
-        facts were confirmed on creation - per user, as that user, and a no-op once
-        none are left."""
-        account_service.cleanup_rate_limits()
-        with transactions.read() as tx:
-            user_ids = maintenance_inspection.user_ids(tx)
-        for user_id in user_ids:
-            try:
-                confirmed = knowledge_service.confirm_pending_facts(Actor(user_id=user_id))
-            except (KnowledgeRejected, InfrastructureFailure):
-                logger.exception("confirming pending facts failed user_id=%s", user_id)
-                continue
-            if confirmed:
-                logger.info("confirmed pending facts user_id=%s count=%s", user_id, confirmed)
-
     worker = OperationWorker(
         runner,
         exclusive=lambda: worker_exclusivity(engine),
         concurrency=int(resolved_config.get("worker_concurrency")),
-        maintenance=worker_maintenance,
+        maintenance=account_service.cleanup_rate_limits,
         wake=worker_wake.consume,
     )
     settings_service = SettingsService(

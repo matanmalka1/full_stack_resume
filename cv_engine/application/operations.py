@@ -79,7 +79,7 @@ class OperationType(StrEnum):
     RENDER_DOCUMENT = "render_document"
     #: Ask one question per unsupported or partial requirement of one analysis.
     ASK_GAP_QUESTIONS = "ask_gap_questions"
-    #: Draft one pending fact from the user's answer to one gap question.
+    #: Draft one fact from the user's answer to one gap question.
     DRAFT_GAP_FACT = "draft_gap_fact"
     #: Read the document's prose lines and report weak writing; writes nothing.
     REVIEW_WRITING = "review_writing"
@@ -233,7 +233,7 @@ class CreateOperation(OperationModel):
 
 #: What an Operation can own as an output. Closed: analysis activates a JobAnalysis,
 #: document-mutating operations name the CVDocument they changed, `ask_gap_questions`
-#: names each question it asked, and `draft_gap_fact` the pending fact it created.
+#: names each question it asked, and `draft_gap_fact` the fact it created.
 #: Provider calls are not outputs: they are in the AI call log, keyed by the Operation.
 OperationOutputType = Literal["job_analysis", "cv_document", "gap_question", "fact"]
 

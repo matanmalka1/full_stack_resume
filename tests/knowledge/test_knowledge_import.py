@@ -36,7 +36,7 @@ from cv_engine.util import new_id
 
 EMAIL = "candidate@example.com"
 PASSWORD = "test password, long enough"
-PENDING_FACT = {
+NEW_FACT = {
     "fact_id": "situational.postgres",
     "meaning": "Used PostgreSQL for local application state in a personal project.",
     "renderings": {"en": "Used PostgreSQL for local application state in a personal project."},

@@ -71,7 +71,7 @@ def test_every_record_route_hides_foreign_records_and_writes_nothing(
     assert setup.analysis_id is not None
     assert setup.document_hash is not None
 
-    private_fact = services.knowledge_lifecycle.create_pending_fact(
+    private_fact = services.knowledge_lifecycle.create_fact(
         owner,
         "situational_skills.json",
         {
@@ -296,12 +296,9 @@ def test_every_record_route_hides_foreign_records_and_writes_nothing(
                 f"{API_PREFIX}/facts/{private_fact.fact_id}/attachments",
                 {"profile": "account-manager", "section": "Experience", "pin": False},
             ),
-            ("POST", "/api/v1/facts/{fact_id}/confirm"): ForeignRequest(
-                "POST", f"{API_PREFIX}/facts/{private_fact.fact_id}/confirm", {"confirm": True}
-            ),
-            ("POST", "/api/v1/facts/{fact_id}/confirm-and-use"): ForeignRequest(
+            ("POST", "/api/v1/facts/{fact_id}/use"): ForeignRequest(
                 "POST",
-                f"{API_PREFIX}/facts/{private_fact.fact_id}/confirm-and-use",
+                f"{API_PREFIX}/facts/{private_fact.fact_id}/use",
                 {
                     "application_id": setup.application_id,
                     "job_analysis_id": setup.analysis_id,

@@ -23,7 +23,6 @@ from cv_engine.application.commands import (
     IngestCommand,
 )
 from cv_engine.application.errors import (
-    KnowledgeRejected,
     PreconditionFailed,
     StateConflict,
 )
@@ -321,9 +320,9 @@ def test_an_answer_becomes_a_usable_fact_with_the_answer_as_its_evidence(
     with pytest.raises(StateConflict):
         ai_services.gap_questions.skip(actor, application_id, question.id)
 
-    # The answer's fact is usable at once: there is no pending step to edit or confirm.
-    with pytest.raises(KnowledgeRejected):
-        ai_services.knowledge_lifecycle.edit_pending_fact(actor, fact.fact_id, meaning="later")
+    # The answer's fact is a fact like any other: active at once, and editable.
+    edited = ai_services.knowledge_lifecycle.edit_fact(actor, fact.fact_id, {"meaning": "later"})
+    assert edited.fact.meaning == "later"
 
 
 @pytest.mark.parametrize(
@@ -485,8 +484,9 @@ def test_the_routes_ask_read_answer_skip_and_edit(ai_api_worker, fake_openai: Fa
         json={"meaning": "Owned the whole sales cycle."},
         headers=MUTATION_HEADERS,
     )
-    # The fact is already in use; changing it goes through a correction, not an edit.
-    assert edited.status_code == 412, edited.text
+    # The fact is already in use, and is edited in place all the same.
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["fact"]["meaning"] == "Owned the whole sales cycle."
 
 
 # The interview.

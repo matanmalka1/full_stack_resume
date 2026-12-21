@@ -305,7 +305,6 @@ def test_the_review_journey_resolves_once_and_reaches_ready(
     # The posting demands SaaS sales the candidate cannot show. The gap is found and
     # marked hard; it is shown, and drafting is open without a decision.
     state = _get(ai_api_worker, f"/applications/{application_id}").json()
-    assert state["review_reasons"] == []
     assert state["preparation_state"] == "ready_to_draft"
     assert state["latest_analysis"]["fit_level"] == "low"
     assert [gap["severity"] for gap in state["latest_analysis"]["gaps"]] == ["hard"]

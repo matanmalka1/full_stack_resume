@@ -37,7 +37,6 @@ const listItem = (overrides: Partial<ApplicationListItem>): ApplicationListItem 
   updated_at: "2026-08-24T07:00:00Z",
   preparation_state: "needs_analysis",
   content_check: "none",
-  review_reasons: [],
   warnings: [],
   job_text_hash: "c".repeat(64),
   available_actions: ["analyze"],
@@ -66,7 +65,7 @@ const board = (): ApplicationListResponse => {
     total: items.length,
     limit: 200,
     offset: 0,
-    preset_counts: { all: 2, ready_to_send: 1, needs_attention: 0 },
+    preset_counts: { all: 2, ready_to_send: 1 },
     stage_counts: { needs_analysis: 1, ready: 1 },
   };
 };

@@ -491,7 +491,7 @@ class GapQuestionsOperationHandler(AITaskHandler):
 
 
 class GapFactOperationHandler(AITaskHandler):
-    """`draft_gap_fact`: one interview turn, and the pending fact when one is drafted.
+    """`draft_gap_fact`: one interview turn, and the fact when one is drafted.
 
     A turn that asks a follow-up names its question as the output; one that drafts
     names the fact. A refused draft writes nothing, not even the turn.

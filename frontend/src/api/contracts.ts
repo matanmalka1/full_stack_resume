@@ -47,7 +47,6 @@ export type DuplicateMatchReason = DuplicateMatch["matched_on"][number];
    `string` at the boundary and are treated as open here on purpose. */
 export type PreparationState = ApiSchemas["PreparationState"];
 export type ContentCheck = ApiSchemas["ContentCheck"];
-export type Reason = ApiSchemas["ReasonResponse"];
 
 /* §3/§14-§16 the one CV document per Application. `document_hash` is its token: the
    read returns it as the ETag, the autosave PATCH sends it as If-Match, and every action
@@ -100,11 +99,10 @@ export type FactAttachment = ApiSchemas["FactAttachmentResponse"];
 export type FactAttachmentTargets = ApiSchemas["FactAttachmentTargetsResponse"];
 export type CreateFactRequest = ApiSchemas["FactContentRequest"];
 export type CaptureClaimFactRequest = ApiSchemas["CaptureClaimFactRequest"];
-export type FactTransitionRequest = ApiSchemas["FactTransitionRequest"];
+export type DeleteFactRequest = ApiSchemas["DeleteFactRequest"];
 export type AttachFactRequest = ApiSchemas["AttachFactRequest"];
-export type ConfirmAndUseFactRequest = ApiSchemas["ConfirmAndUseFactRequest"];
-export type ConfirmAndUseFact = ApiSchemas["ConfirmAndUseFactResponse"];
-export type EditPendingFactRequest = ApiSchemas["EditPendingFactRequest"];
+export type UseFactRequest = ApiSchemas["UseFactRequest"];
+export type EditFactRequest = ApiSchemas["EditFactRequest"];
 /* §13a: the newest question set asked about the Application's newest analysis, each
    question with its outcome. */
 export type GapQuestionSet = ApiSchemas["GapQuestionSetResponse"];

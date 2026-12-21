@@ -473,12 +473,13 @@ command, and writes one anonymous audit record.
   `filename_name`, `contact_fact_ids`, `track_contact_fact_ids`, `link_schemes`,
   `filename_language`,
   `locale`, `timezone`, `context_version`, `fact_store_version`, `updated_at`.
-  Referenced facts must be the user's canonical facts. Written only by
-  `import-knowledge`.
+  Referenced facts must be the user's canonical facts. Written by
+  `import-knowledge`, and by `delete_fact` when it drops a contact.
 - **`profile_bindings`** (mutable, key `(user_id, profile_id)`): `sections` (section →
   ordered fact references with `pinned`), `safe_headlines`, `omitted_roles`,
   `binding_version`. Written by `import-knowledge`, `attach_fact`, and
-  `confirm_and_use_fact`.
+  `use_fact`; an edited or deleted fact that is no longer a dated role also leaves
+  `omitted_roles`. A section keeps its reference to a deleted fact and stops offering it.
 
 Each fact mutation increments `fact_store_version`. Documents reference
 facts by `fact_id`, always resolved as `(application.user_id, fact_id)`.

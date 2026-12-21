@@ -39,7 +39,6 @@ from ..errors import (
 from ..ports.analysis_plans import AnalysisContextSourceReader, AnalysisKnowledgeSource
 from ..ports.documents import DocumentStore
 from ..ports.transactions import ReadTransaction, WriteTransaction
-from ..state import document_review_reasons
 
 
 def load_knowledge(
@@ -143,15 +142,6 @@ def current_basis(document: CVDocument, knowledge: Knowledge) -> str:
 
 def built_with(knowledge: Knowledge) -> BuiltWith:
     return BuiltWith(profile_version=knowledge.profiles.version)
-
-
-def refuse_review_reasons(document: CVDocument, knowledge: Knowledge) -> None:
-    """A review reason blocks approve, render and submit (§7); name the first."""
-    reasons = document_review_reasons(document, knowledge)
-    if reasons:
-        raise PreconditionFailed(
-            f"blocked by {reasons[0].code}: {reasons[0].message}", code=reasons[0].code
-        )
 
 
 def compose_content(

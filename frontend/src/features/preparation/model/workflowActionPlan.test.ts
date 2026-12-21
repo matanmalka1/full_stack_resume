@@ -50,9 +50,9 @@ describe("rebuilding from a newer analysis", () => {
 
 describe("recommended action destinations", () => {
   /* The claim-level commands are controls in the editor, so a recommendation naming one of
-     them is not unbuilt: a screen exists and the reason callouts beside this one link to it. */
+     them is not unbuilt: a screen exists. */
   it("does not call a claim-level recommendation unbuilt", () => {
-    for (const recommended of ["confirm_and_use_fact", "regenerate_claim", "regenerate_section"]) {
+    for (const recommended of ["regenerate_claim", "regenerate_section"]) {
       const plan = workflowActionPlan(
         detail({ available_actions: ["edit", recommended], recommended_action: recommended }),
       );

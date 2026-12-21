@@ -29,7 +29,7 @@ describe("query cache policy", () => {
       ...applicationDetailQueryPrefix,
       "application-1",
     ]);
-    expect(factsQueryKey("pending")).toEqual([...factsQueryPrefix, "pending"]);
+    expect(factsQueryKey("canonical")).toEqual([...factsQueryPrefix, "canonical"]);
   });
 
   it("uses one list key for equivalent requests and distinct keys for distinct filters", () => {

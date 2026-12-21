@@ -1,9 +1,7 @@
 import type { Fact } from "@/api/contracts";
 import type { FactPoolEntry } from "./factPool";
 
-/* The pool narrows three ways, as the design draws it: the search field, one knowledge
-   file from the chip row, and the pending banner's "only what waits for me". Status and
-   tag selects are gone with the filter panel that held them. */
+/* The pool narrows two ways: the search field, and one knowledge file from the chip row. */
 export interface FactFilters {
   query: string;
   source: string;

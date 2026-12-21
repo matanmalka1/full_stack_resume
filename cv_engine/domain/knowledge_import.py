@@ -68,7 +68,7 @@ def fact_store_from_rows(rows: list[dict[str, Any]]) -> FactStore:
 
     There are no per-file source versions any more: `fact_store_version` replaces them
     (architecture §18.2) and is not hashed here, because it advances on every mutation
-    and `version` must stay blind to a `pending` fact, as a source version was.
+    and `version` must stay blind to a deleted fact.
     """
     ordered = sorted(rows, key=lambda row: (FACT_SOURCES.index(row["source"]), row["ordinal"]))
     return FactStore({row["fact_id"]: fact_from_row(row) for row in ordered}, source_versions={})

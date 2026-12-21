@@ -178,16 +178,6 @@ const stubReads = (
   return fetchMock;
 };
 
-const reviewDetail = (codes = ["PENDING_FACT_REQUIRES_RESOLUTION"]): ApplicationDetail =>
-  detail({
-    review_reasons: codes.map((code) => ({
-      code,
-      message: `Reason: ${code}`,
-      entity_references: {},
-      allowed_resolution_actions: code === "PENDING_FACT_REQUIRES_RESOLUTION" ? ["confirm_and_use_fact", "edit"] : [],
-    })),
-  });
-
 const renderPage = (aiEnabled = true, search = "") => {
   const client = new QueryClient({
     defaultOptions: {
@@ -533,7 +523,7 @@ describe("DraftEditorPage", () => {
       "href",
       "/facts?fact=f-captured",
     );
-    expect(screen.getByText("ממתינה לאישור ← פעילה · explicit confirmation")).toBeInTheDocument();
+    expect(screen.getByText("אושרה · explicit confirmation")).toBeInTheDocument();
     expect(screen.queryByText(/\bpending\b|\bcanonical\b/)).not.toBeInTheDocument();
   }, 10_000);
 
@@ -587,76 +577,8 @@ describe("DraftEditorPage", () => {
     expect(((patchCalls[1]![1] as RequestInit).headers as Headers).get("If-Match")).toBe(`"${OTHER_HASH}"`);
   });
 
-  it("presents the projection's own review reason rather than inventing an approval rule", async () => {
-    stubReads({
-      detail: () =>
-        jsonResponse(
-          detail({
-            review_reasons: [
-              {
-                code: "PENDING_FACT_REQUIRES_RESOLUTION",
-                message: "A claim in the active draft depends on a pending fact.",
-                entity_references: {},
-                allowed_resolution_actions: ["confirm_and_use_fact", "edit"],
-              },
-            ],
-          }),
-        ),
-    });
-
-    renderPage();
-
-    expect(await screen.findByText("טענה בלי עובדה מאושרת")).toBeInTheDocument();
-    // The server's English sentence is evidence, folded behind its disclosure.
-    expect(screen.getByText("A claim in the active draft depends on a pending fact.")).not.toBeVisible();
-    expect(screen.getByText("פרטי הסיבה")).toBeVisible();
-    expect(screen.queryByRole("link", { name: "עריכת הטיוטה" })).toBeNull();
-  });
-
-  it("takes pending facts to their own row with focus", async () => {
-    stubReads({
-      detail: () => jsonResponse(reviewDetail()),
-      document: () =>
-        jsonResponse(
-          draft({
-            sections: [{ name: "Core Skills", claims: [{ ...firstClaim(), claim_type: "pending", fact_ids: [] }] }],
-          }),
-        ),
-    });
-    renderPage();
-    expect(await screen.findByText("טענה בלי עובדה מאושרת")).toBeVisible();
-    /* From another part: the jump opens the line's own part first. */
-    fireEvent.click(screen.getByRole("button", { name: "פרטים" }));
-    fireEvent.click(screen.getByRole("button", { name: "מעבר לפתרון השורה" }));
-    await waitFor(() => expect(document.activeElement?.id).toBe("draft-claim-c-1"));
-    expect(screen.getByRole("button", { name: "השארה" })).toBeVisible();
-  });
-
-  it("takes a deleted dependency to its row and withholds unrelated fact confirmation", async () => {
-    stubReads({
-      detail: () =>
-        jsonResponse(
-          detail({
-            review_reasons: [
-              {
-                code: "FACT_DELETED_REQUIRES_RESOLUTION",
-                message: "A selected fact was deleted.",
-                entity_references: { fact_id: "f-1" },
-                allowed_resolution_actions: ["edit"],
-              },
-            ],
-          }),
-        ),
-    });
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "מעבר לשורה להסרת התלות בעובדה" }));
-    await waitFor(() => expect(document.activeElement?.id).toBe("draft-claim-c-1"));
-    expect(screen.queryByText("הפיכת הטקסט לעובדה")).toBeNull();
-    expect(screen.queryByRole("button", { name: "שמירת ההחלטות" })).toBeNull();
-  });
-
-  it.each(["blocked", "passed", "failed", "refresh-error", "check-error", "edit-during-confirmation"])(
-    "updates document state after fact confirmation: %s",
+  it.each(["passed", "failed", "refresh-error", "check-error", "edit-during-confirmation"])(
+    "updates document state after a fact is used: %s",
     async (outcome) => {
       let confirmed = false;
       let retry = false;
@@ -671,7 +593,7 @@ describe("DraftEditorPage", () => {
         outcome === "failed" ? [{ code: "UNSUPPORTED", group: "facts", hard: true, message: "Still unsupported" }] : [];
       const fetchMock = vi.fn((input: unknown, init?: RequestInit) => {
         const url = String(input);
-        if (url.endsWith("/confirm-and-use")) {
+        if (url.endsWith("/use")) {
           confirmed = true;
           if (outcome === "edit-during-confirmation") return confirmation;
           return Promise.resolve(jsonResponse({ fact_id: "f-captured" }));
@@ -690,7 +612,7 @@ describe("DraftEditorPage", () => {
                 meaning: "Owned the CRM migration.",
                 renderings: { en: "Owned the CRM migration." },
                 resume_style: "bullet",
-                status: confirmed ? "canonical" : "pending",
+                status: "canonical",
                 tags: [],
                 source: "sales.json",
               },
@@ -731,23 +653,12 @@ describe("DraftEditorPage", () => {
             ),
           );
         }
-        const blocked = confirmed && outcome === "blocked";
         return Promise.resolve(
           jsonResponse(
             detail({
               application: { ...detail().application, profile: "account-manager" },
               document_hash: hashAt(version),
-              available_actions: blocked ? [] : ["edit", "check"],
-              review_reasons: blocked
-                ? [
-                    {
-                      code: "FACT_DELETED_REQUIRES_RESOLUTION",
-                      message: "The document depends on a fact that has been deleted.",
-                      entity_references: { fact_id: "f-gone" },
-                      allowed_resolution_actions: ["edit"],
-                    },
-                  ]
-                : [],
+              available_actions: ["edit", "check"],
             }),
           ),
         );
@@ -777,30 +688,20 @@ describe("DraftEditorPage", () => {
         fireEvent.click(retryButton);
         await waitFor(() => expect(screen.queryByRole("button", { name: "ניסיון נוסף לעדכון מצב הטיוטה" })).toBeNull());
       }
-      if (outcome === "blocked") {
-        /* The projection no longer offers the check, so none is sent: the blocker is the
-           answer, reported where the editor reports blockers. */
-        expect(
-          await screen.findByText("אין בעורך פעולה שסוגרת את הסיבה הזו. יש לפתור את התלות במקור לפני המשך."),
-        ).toBeInTheDocument();
-        expect(fetchMock.mock.calls.some((call) => String(call[0]) === `${DOC_PATH}/check`)).toBe(false);
-        expect(screen.getByRole("button", { name: "אישור הטיוטה ויצירת הקובץ" })).toBeDisabled();
-      } else {
-        /* A failed check is reported beside the lines; a passing one says so where the
-           approval waits. */
-        if (outcome === "failed") await screen.findByRole("heading", { name: "נדרשים תיקונים בקובץ" });
-        else await screen.findByText(/^הבדיקה (הושלמה בהצלחה|עברה על הגרסה המוצגת)/);
-        const request = fetchMock.mock.calls.find((call) => String(call[0]) === `${DOC_PATH}/check`);
-        expect(JSON.parse(String(request![1]!.body))).toEqual({
-          expected_document_hash: hashAt(outcome === "edit-during-confirmation" ? 6 : 4),
-        });
-        if (outcome === "edit-during-confirmation")
-          expect(screen.getByDisplayValue("Edited during confirmation.")).toBeInTheDocument();
-        if (outcome === "failed") expect(screen.getByText("Still unsupported")).toBeInTheDocument();
-      }
-      // Confirmation alone never relinks or authorizes this pending claim.
+      /* A failed check is reported beside the lines; a passing one says so where the
+         approval waits. */
+      if (outcome === "failed") await screen.findByRole("heading", { name: "נדרשים תיקונים בקובץ" });
+      else await screen.findByText(/^הבדיקה (הושלמה בהצלחה|עברה על הגרסה המוצגת)/);
+      const request = fetchMock.mock.calls.find((call) => String(call[0]) === `${DOC_PATH}/check`);
+      expect(JSON.parse(String(request![1]!.body))).toEqual({
+        expected_document_hash: hashAt(outcome === "edit-during-confirmation" ? 6 : 4),
+      });
+      if (outcome === "edit-during-confirmation")
+        expect(screen.getByDisplayValue("Edited during confirmation.")).toBeInTheDocument();
+      if (outcome === "failed") expect(screen.getByText("Still unsupported")).toBeInTheDocument();
+      // Using the fact alone never relinks or authorizes this pending claim.
       expect(screen.getByText("ללא ביסוס")).toBeInTheDocument();
-      expect(fetchMock.mock.calls.filter((call) => String(call[0]).endsWith("/confirm-and-use"))).toHaveLength(1);
+      expect(fetchMock.mock.calls.filter((call) => String(call[0]).endsWith("/use"))).toHaveLength(1);
       expect(
         fetchMock.mock.calls.some(
           (call) => String(call[0]).endsWith("/approve") || String(call[0]).endsWith("/document/draft"),

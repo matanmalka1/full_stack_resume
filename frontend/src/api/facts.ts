@@ -4,10 +4,9 @@ import { type ApiPath, apiRequest } from "./client";
 import type {
   AttachFactRequest,
   CaptureClaimFactRequest,
-  ConfirmAndUseFact,
-  ConfirmAndUseFactRequest,
   CreateFactRequest,
-  EditPendingFactRequest,
+  DeleteFactRequest,
+  EditFactRequest,
   FactAttachment,
   FactAttachmentTargets,
   FactDetail,
@@ -15,7 +14,7 @@ import type {
   FactList,
   FactMutation,
   FactStatus,
-  FactTransitionRequest,
+  UseFactRequest,
 } from "./contracts";
 
 const factsPath: ApiPath = "/api/v1/facts";
@@ -72,20 +71,19 @@ export const factAttachmentTargetsQueryOptions = (factId?: string) =>
     },
   });
 
-export const createPendingFact = async (body: CreateFactRequest): Promise<FactMutation> =>
+export const createFact = async (body: CreateFactRequest): Promise<FactMutation> =>
   (await apiRequest<FactMutation>(factsPath, { method: "POST", body })).data;
 
 export const captureClaimFact = async (body: CaptureClaimFactRequest): Promise<FactMutation> =>
   (await apiRequest<FactMutation>(`${factsPath}/from-claim` as ApiPath, { method: "POST", body })).data;
 
-/* §17 `edit_pending_fact`: a pending fact's meaning, renderings, tags, and dates,
-   changed in place before it is confirmed. Only the fields sent change. */
-export const editPendingFact = async (factId: string, body: EditPendingFactRequest): Promise<FactMutation> =>
+/* §17 `edit_fact`: what any fact says, changed in place whatever already uses it. Only
+   the fields sent change. */
+export const editFact = async (factId: string, body: EditFactRequest): Promise<FactMutation> =>
   (await apiRequest<FactMutation>(factPath(factId), { method: "PATCH", body })).data;
 
-/* One-way: pending/canonical -> deleted. `confirm: false` is refused rather
-   than interpreted, the same as `confirmFact`. */
-export const deleteFact = async (factId: string, body: FactTransitionRequest): Promise<FactMutation> =>
+/* One-way: canonical -> deleted. `confirm: false` is refused rather than interpreted. */
+export const deleteFact = async (factId: string, body: DeleteFactRequest): Promise<FactMutation> =>
   (
     await apiRequest<FactMutation>(`${factPath(factId)}/delete` as ApiPath, {
       method: "POST",
@@ -101,9 +99,11 @@ export const attachFact = async (factId: string, body: AttachFactRequest): Promi
     })
   ).data;
 
-export const confirmAndUseFact = async (factId: string, body: ConfirmAndUseFactRequest): Promise<ConfirmAndUseFact> =>
+/* Offers the fact to one section of the document's Profile and pins it there, so the next
+   draft uses it. */
+export const applyFactToDocument = async (factId: string, body: UseFactRequest): Promise<FactAttachment> =>
   (
-    await apiRequest<ConfirmAndUseFact>(`${factPath(factId)}/confirm-and-use` as ApiPath, {
+    await apiRequest<FactAttachment>(`${factPath(factId)}/use` as ApiPath, {
       method: "POST",
       body,
     })

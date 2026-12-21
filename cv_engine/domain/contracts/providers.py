@@ -85,8 +85,8 @@ class GapQuestionsProposal(StrictModel):
     """`propose_gap_questions`: one targeted question per requirement it was sent.
 
     A question is a request for the user's own experience, never a statement about
-    it: it becomes nothing until the user answers, and the answer becomes only a
-    pending fact the user confirms (product-spec §17).
+    it: it becomes nothing until the user answers, and the answer becomes
+    a fact the user can edit or delete (product-spec §17).
     """
 
     questions: list[ProposedGapQuestion]
@@ -110,7 +110,7 @@ class FactDraftProposal(StrictModel):
     `english` is required because every fact carries an English rendering; `hebrew`
     is the Hebrew rendering, null when the answer gives no reason to write one for an
     English CV. The engine checks the wording against the answer before it saves
-    anything, and saves it only as a pending fact.
+    anything.
     """
 
     meaning: str

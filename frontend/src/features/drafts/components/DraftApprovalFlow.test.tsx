@@ -117,7 +117,6 @@ describe("DraftValidationPanel", () => {
             onApprove: vi.fn(),
             onValidate: vi.fn(),
             passing: false,
-            reviewBlocked: false,
             stale: true,
             unavailable: false,
             validationPending: false,

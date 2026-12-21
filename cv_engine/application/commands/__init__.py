@@ -17,7 +17,6 @@ from .gap_questions import (
     GapQuestionView,
 )
 from .knowledge import (
-    ConfirmAndUseFactResult,
     FactAttachmentProfileTarget,
     FactAttachmentResult,
     FactAttachmentSectionTarget,
@@ -119,7 +118,6 @@ __all__ = [
     "FactAttachmentProfileTarget",
     "FactAttachmentTargetsResult",
     "FactAttachmentResult",
-    "ConfirmAndUseFactResult",
     "FactReconciliationResult",
     "ReconciliationResult",
     "fact_event_view",

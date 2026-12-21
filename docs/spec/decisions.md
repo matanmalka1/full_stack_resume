@@ -18,7 +18,7 @@ Every decision is **not built** unless it says otherwise.
 
 | # | Decision | Status |
 | --- | --- | --- |
-| U1 | No pending facts | partly built |
+| U1 | No pending facts | built |
 | U2 | No proof gate on wording | not built |
 | U4 | No provenance screens | built |
 | U5 | No `.txt` posting upload | built |
@@ -30,7 +30,7 @@ Every decision is **not built** unless it says otherwise.
 | U11 | AI proposes facts from the user's own text | not built |
 | U12 | AI cleans an imported posting | not built |
 | U13 | Page fit is a proposal | not built |
-| U14 | Edit and delete any fact | not built |
+| U14 | Edit and delete any fact | built |
 | U15 | No operator CLI for users | not built |
 | U16 | Always awake on the free tier | partly built |
 | F1–F7 | Follow-up decisions (§3) | not built |
@@ -55,10 +55,9 @@ U3 was withdrawn.
 ### U1. No pending facts
 
 Every fact the user enters is valid at once. There is no pending status, no
-confirmation step, and no `confirm_pending_facts`. *Partly built:* new facts are already
-canonical on creation (product-spec §17); `pending` survives on legacy facts, with
-`confirm_fact`, `edit_pending_fact`, and the `PENDING_FACT_REQUIRES_RESOLUTION` review
-reason. Once no pending fact remains, all of them go.
+confirmation step, and no `confirm_pending_facts`. Migration `0020` confirmed the pending
+facts that remained, each with its own fact event. Review reasons went with the last two
+codes they carried (U1, U14).
 
 The word *canonical* then means only "not deleted"; specs may keep it.
 
@@ -167,8 +166,9 @@ appends a fact event.
 
 A document line linked to an edited or deleted fact is neither changed nor flagged. The
 document as a whole still goes outdated through its basis (U4), without blocking
-anything. `FACT_DELETED_REQUIRES_RESOLUTION` and `FACT_SUPERSEDED` go; `replaces`
-remains only on old records.
+anything. `FACT_DELETED_REQUIRES_RESOLUTION` and `FACT_SUPERSEDED` are gone; `replaces`
+remains only on old records. The candidate's name is edited, not deleted: a CV cannot be
+built without one.
 
 ### U15. No operator CLI for users
 

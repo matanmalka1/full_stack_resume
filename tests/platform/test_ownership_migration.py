@@ -5,6 +5,7 @@ from uuid import UUID
 
 import pytest
 from alembic.config import Config
+from helpers import actor_of
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import DBAPIError
 
@@ -162,3 +163,39 @@ def test_multi_user_migration_refuses_unowned_fact_history(database_engine, data
             )
     finally:
         _migrate(database_url, "head")
+
+
+def test_pending_facts_are_confirmed_with_an_appended_event_each(
+    services, database_engine, database_url
+) -> None:
+    """0020: what was `pending` becomes active; the recorded trail is only added to."""
+    owner = actor_of(services)
+    fact_id = services.knowledge_lifecycle.create_fact(
+        owner,
+        "situational_skills.json",
+        {
+            "meaning": "Legacy",
+            "renderings": {"en": "Legacy"},
+            "tags": ["situational"],
+            "resume_style": "bullet",
+        },
+    ).fact.fact_id
+    before = services.knowledge_queries.fact_history(owner).events
+    active = services.knowledge.load(owner.user_id).facts
+    _migrate(database_url, "0019")
+    try:
+        with database_engine.begin() as connection:
+            connection.execute(
+                text("UPDATE facts SET status = 'pending' WHERE fact_id = :id"), {"id": fact_id}
+            )
+    finally:
+        _migrate(database_url, "head")
+
+    assert services.knowledge.load(owner.user_id).facts.facts == active.facts
+    *earlier, confirmed = services.knowledge_queries.fact_history(owner).events
+    assert earlier == before
+    assert (confirmed.fact_id, confirmed.event_type) == (fact_id, "fact_confirmed")
+    assert (confirmed.from_status, confirmed.to_status) == ("pending", "canonical")
+    assert confirmed.facts_version == active.version
+    assert confirmed.lifecycle_version == active.lifecycle_version
+    assert services.maintenance.reconcile().passed

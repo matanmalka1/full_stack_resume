@@ -16,8 +16,7 @@ import { Button } from "@/ui/Button";
 import { IconButton } from "@/ui/IconButton";
 import { Callout } from "@/ui/Callout";
 import { Dialog } from "@/ui/Dialog";
-import { ReasonDetails } from "@/features/preparation";
-import { DisclosureChevron } from "@/ui/Disclosure";
+import { Disclosure, DisclosureChevron } from "@/ui/Disclosure";
 import { Textarea } from "@/ui/Input";
 import { Tooltip } from "@/ui/Tooltip";
 import { cx } from "@/ui/cx";
@@ -416,7 +415,11 @@ export const DraftClaimRow = ({
                     ? "אין עובדה שמאשרת את השורה הזו, והיא חוסמת את אישור הטיוטה עד שתוכרע."
                     : "הבדיקה מצאה טענה שאינה נתמכת בעובדות. ניסוח חדש ייבדק שוב."}
                 </p>
-                {claim.pending_reason == null ? null : <ReasonDetails message={claim.pending_reason} />}
+                {claim.pending_reason == null ? null : (
+                  <Disclosure summary="פרטי הסיבה">
+                    <p dir="auto">{claim.pending_reason}</p>
+                  </Disclosure>
+                )}
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">

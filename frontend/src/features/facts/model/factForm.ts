@@ -1,10 +1,10 @@
-import type { Fact } from "@/api/contracts";
+import type { EditFactRequest, Fact } from "@/api/contracts";
 import type { FactSource, FactStyle } from "./factLabels";
 
-/* The one shape both fact-writing forms bind to. The two call sites send different
-   requests from it - a free-standing pending fact, and a fact captured from a draft
-   claim - but a person fills in the same seven things either way, so the fields, their
-   defaults and their validation rules live here rather than being restated per form. */
+/* The one shape every fact-writing form binds to. The call sites send different requests
+   from it - a new fact, a fact captured from a draft claim, an edit of a fact - but a
+   person fills in the same things each time, so the fields, their defaults and their
+   validation rules live here rather than being restated per form. */
 export interface FactFormFields {
   english: string;
   hebrew: string;
@@ -29,13 +29,36 @@ export const emptyFactForm = (profile: string | null, meaning = ""): FactFormFie
   tags: "",
 });
 
-export const replacementFactForm = (fact: Fact): FactFormFields => ({
+/* An edit reaches two more things than a new fact does: when it was true, and - on a fact
+   that is a link - where the link leads. A fact's knowledge file is not among them. */
+export interface FactEditFields extends FactFormFields {
+  dates: string;
+  link: string;
+}
+
+export const factEditForm = (fact: Fact): FactEditFields => ({
+  dates: fact.effective_dates ?? "",
   english: fact.renderings.en ?? "",
   hebrew: fact.renderings.he ?? "",
+  link: fact.link_target ?? "",
   meaning: fact.meaning,
   source: fact.source as FactSource,
   style: fact.resume_style as FactStyle,
   tags: fact.tags.join(", "),
+});
+
+/* The edit as the API takes it. A field left empty that the fact may live without -
+   Hebrew, dates, the link - is cleared. */
+export const factEditRequest = (fact: Fact, fields: FactEditFields): Omit<EditFactRequest, "reason"> => ({
+  meaning: fields.meaning.trim(),
+  renderings: {
+    en: fields.english.trim(),
+    ...(fields.hebrew.trim() === "" ? {} : { he: fields.hebrew.trim() }),
+  },
+  tags: parseFactTags(fields.tags),
+  resume_style: fields.style,
+  effective_dates: fields.dates.trim() === "" ? null : fields.dates.trim(),
+  ...(fact.link_target == null ? {} : { link_target: fields.link.trim() === "" ? null : fields.link.trim() }),
 });
 
 export const parseFactTags = (value: string): string[] =>

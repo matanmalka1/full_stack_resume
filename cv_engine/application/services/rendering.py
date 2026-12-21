@@ -49,7 +49,6 @@ from .documents import (
     lock_document_source,
     read_document_source,
     refuse_deleted,
-    refuse_review_reasons,
     require_hash,
     validate_document,
 )
@@ -112,7 +111,6 @@ class RenderingService:
                 f"only an approved document can be rendered; it is {state.value}",
                 code=DOCUMENT_NOT_APPROVED,
             )
-        refuse_review_reasons(source.document, knowledge)
 
     def _files_lost(self, document: CVDocument, state: DocumentState) -> bool:
         """A Ready document whose PDF the disk no longer holds renders again.
