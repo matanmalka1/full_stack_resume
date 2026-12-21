@@ -2,7 +2,8 @@
 
 Layers, storage, transactions, the Operation runner, security, and runtime. Product
 behavior: `product-spec.md`. States, commands, and HTTP: `state-and-use-cases.md`.
-Section numbers are cited from code; keep them stable.
+Section numbers are cited from code; keep them stable. A decided change not yet built
+is marked *Decided, not built (Uxx)*: [`decisions.md`](decisions.md).
 
 ## 1. Architecture objective
 
@@ -106,6 +107,12 @@ Two processes over one database, neither supervising the other:
 - `python -m cv_engine.worker` recovers startup state, then claims Operations until
   SIGINT/SIGTERM. One worker at a time (advisory lock, §10).
 
+Hosted, both run in one container (`scripts/serve.sh`): it runs `alembic upgrade head`,
+then the worker (restarted after 5 s if it exits uncleanly, for instance when a
+zero-downtime deploy still holds the worker lock) beside uvicorn; if either ends, the
+container exits and the platform restarts both. It takes `CV_DATABASE_URL`, or a plain
+`postgresql://` `DATABASE_URL` as Render and Neon provide it, and `PORT`.
+
 ## 4. Application paths
 
 The root is the installed repository root, computed from the code location
@@ -163,6 +170,9 @@ The only files the system writes are render output:
 the next render supersedes. The database stores them as project-relative strings; the
 file store refuses traversal, absolute paths, empty segments, backslashes, and drive
 prefixes.
+
+The disk of a hosted instance does not survive a deploy. A lost Ready PDF is rendered
+again through the worker, never in the API process (state-and-use-cases.md §16).
 
 Not on disk:
 
@@ -236,6 +246,13 @@ Types, statuses, phases, and failure codes: state-and-use-cases.md §11, §19.
 A waiting Operation stays `queued`; its phase is derived on read. The worker's thread
 count (`CV_WORKER_CONCURRENCY`, default 2) is the only overall limit.
 
+*Decided, not built (U16):* with an empty queue the worker stops touching the database,
+so Neon's free compute can suspend (100 CU-hours a month, suspended after 5 idle
+minutes). The API wakes it with a local signal when it queues an Operation, both being
+in one container; a backstop poll runs once an hour; the lock check and maintenance
+pause while there is no work. An Operation found `interrupted` at startup is queued
+again once.
+
 **Claiming.** The worker (`runtime/execution.py`) polls every 0.25 s with its threads. A
 claim walks queued Operations oldest first, skipping ones whose Application or render
 slot is busy, and in a savepoint locks the row (`FOR UPDATE SKIP LOCKED`) and sets
@@ -268,10 +285,18 @@ a failed browser start once, both only while `execution_still_owned`.
 
 Task semantics: product-spec §12.
 
-`AIProvider` (`application/ports/outbound.py`) is provider-neutral. The OpenAI adapter
-(`infrastructure/providers.py`) uses the Responses API with strict Structured Outputs
-and returns Proposal DTOs plus provenance; it cannot write state. Without a configured
-key no adapter is built.
+`AIProvider` (`application/ports/outbound.py`) is provider-neutral. Two adapters
+implement it: OpenAI (`infrastructure/providers.py`, Responses API with strict
+Structured Outputs) and Anthropic (`infrastructure/anthropic_provider.py`, the official
+SDK with structured outputs, `max_retries=0`). `ModelRoutedProvider` sends each call to
+the adapter that serves its model; an adapter whose key is not configured is absent,
+and a call for its model is `ProviderNotConfigured`, naming the missing key. Adapters
+return Proposal DTOs plus provenance and cannot write state.
+
+*Decided, not built (F1):* a user's own key, stored encrypted and never returned, is
+used for that user's calls instead of the system's; calls on the system's keys check a
+cost estimate against the user's monthly cap before they are sent, from a price table
+per model.
 
 Provider output passes schema validation and engine checks before becoming state. The
 claim-review evidence check (`domain/claim_review.py`) runs at activation and again at
@@ -346,8 +371,9 @@ development adds the Vite origin (`CV_API_DEV_ORIGIN`), and a deployed instance 
 public HTTPS origin (`CV_PUBLIC_ORIGIN`, §18.5). An allowed `Origin` plus `SameSite=Lax`
 cookies is the CSRF defence.
 
-`OPENAI_API_KEY` is environment-only; React sees only whether it is set. Logs and
-payloads never contain keys or secrets. No endpoint accepts paths or arbitrary uploads.
+`OPENAI_API_KEY` and `ANTHROPIC_API_KEY` are environment-only; React sees only whether
+they are set. Logs and payloads never contain keys or secrets. No endpoint accepts
+paths or arbitrary uploads.
 
 ## 15. Runtime behavior
 
@@ -374,13 +400,18 @@ Rotating JSON logs under `logs_root`: `server.jsonl` (API) and `operations.jsonl
 `process environment > project .env > project cv.config.json > default`
 
 Only the repository-root `.env` is read (`KEY=value`; malformed lines skipped).
-`database_url` is secret. `OPENAI_API_KEY` is secret and environment-only. Secrets display as `***`. `.env*` is
-Git-ignored.
+`database_url` is secret. `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` are secret and
+environment-only. Secrets display as `***`. `.env*` is Git-ignored.
+
+*Decided, not built:* the Gmail SMTP app password (U7) and the Google and LinkedIn
+OAuth client secrets (U9) are environment-only secrets too.
 
 ## 16. Database lifecycle and upgrade
 
 `alembic upgrade head` upgrades explicitly. `/health` reports the schema revision. No
-hidden data migrations; backups are external.
+hidden data migrations; backups are external (Neon's own retention; no scheduled
+backup, decisions.md F4). `/health` touches no database, so an external pinger can keep
+the service awake without waking Neon (U16).
 
 ## 17. Version surfaces
 
@@ -407,6 +438,15 @@ Mutable: `users`, `user_sessions`, `rate_limit_buckets`, `user_settings`.
 
 Only aggregate roots carry `user_id`; everything else reaches its user through its
 Application.
+
+*Decided, not built (U7, U9, F1, F2):* `users` gains a verified-email time, a role
+(`user` | `admin`), a blocked flag, and a monthly AI cap; `password_hash` becomes
+nullable for an account that signs in only through a provider. New tables: linked
+provider identities (provider, subject, verified email), single-use email tokens
+(verification, reset, email change; stored hashed, short-lived), and the user's own
+provider key (encrypted). Deleting an account deletes the user's rows in every table,
+the immutable ones included, through a path the guard triggers allow only for that
+command, and writes one anonymous audit record.
 
 ### 18.2 Knowledge schema
 
@@ -474,6 +514,8 @@ analysis = analyses.get_for_application(tx, analysis_id, application.id)
 - A deployed instance names its one public origin in `CV_PUBLIC_ORIGIN`: exactly
   `https://host[:port]`, refused at startup otherwise, never a wildcard or a list.
 - *Not built:* a Host allowlist and HSTS.
+- *Decided, not built (F3, U7):* sign-up is rate limited per IP and per day, and
+  password-reset and verification requests per email, in the same buckets. No CAPTCHA.
 
 ### 18.6 Renderer isolation
 
@@ -507,3 +549,9 @@ from a non-echoing prompt (entered twice) or `--password-stdin`, never an argume
   files), into a directory that does not exist yet. Verifies by loading the files back.
   This is how a user's Knowledge reaches another installation.
 - `reconcile` (state-and-use-cases.md §19b).
+
+*Decided, not built (U15):* `create-user`, `set-password`, `import-knowledge`, and
+`export-knowledge` go once sign-up and reset ship; there is no import or export of a
+user's facts. `reconcile` moves into the worker as a scheduled check that emails the
+operator on failure. A self-registered user still needs a CandidateContext and Profile
+bindings, which only `import-knowledge` writes today (decisions.md §4).
