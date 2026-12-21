@@ -51,7 +51,7 @@ const captureServerFields = {
   tags: "tags",
 } as const satisfies Record<string, keyof FactFormFields>;
 
-/* Turning an unsupported line of the draft into a fact the CV is allowed to carry. The
+/* Turning a line the reader wrote into a fact other CVs can use too; optional. The
    claim's own text is copied into the fact verbatim - this flow never rewords it - and
    the person supplies what it means. The fact is saved ready to use, as every fact is;
    the second step attaches it to the Profile and selects it in the document. */

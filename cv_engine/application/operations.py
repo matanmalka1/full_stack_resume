@@ -12,7 +12,6 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ..domain.claim_review import ReviewProblemCode
 from ..domain.gap_questions import FactDraftProblem
 from ..domain.writing_review import WritingReviewFinding
 from ..util import canonical_json, sha256_text
@@ -123,6 +122,8 @@ class OperationFailureCode(StrEnum):
     PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
     PROVIDER_REFUSED = "PROVIDER_REFUSED"
     INVALID_OUTPUT = "INVALID_OUTPUT"
+    #: Written only while a semantic review could refuse wording. Operations that failed
+    #: then keep their code; nothing writes these any more.
     CLAIM_REVIEW_UNCERTAIN = "CLAIM_REVIEW_UNCERTAIN"
     CLAIM_REVIEW_UNSUPPORTED = "CLAIM_REVIEW_UNSUPPORTED"
     RENDER_FAILED = "RENDER_FAILED"
@@ -293,40 +294,6 @@ class FactDraftReason(OperationModel):
     unsupported: list[str] = Field(default_factory=list)
 
 
-class ClaimReviewSource(OperationModel):
-    """The canonical source as it was read for this failed review, not a live fact."""
-
-    fact_id: str
-    meaning: str
-    rendering: str
-
-
-class RejectedClaimReview(OperationModel):
-    claim_id: str
-    section: str
-    heading: str | None = None
-    text: str
-    #: `unattested`: the reviewer answered `supported`, but its evidence failed the
-    #: deterministic check (`problems` says which), so the line is not authorized.
-    #: `refused`: the engine refused the writer's wording or links before any review -
-    #: a fact outside the pool, no linked fact, or wording the edit path rejects.
-    verdict: Literal["uncertain", "unsupported", "unattested", "refused"]
-    sources: list[ClaimReviewSource]
-    #: The deterministic checks an `unattested` line's evidence failed; empty otherwise.
-    problems: list[ReviewProblemCode] = Field(default_factory=list)
-    #: The reviewer's own explanation for this line, as it answered. An opinion that
-    #: helps the user find what to fix, never evidence; failures recorded before it
-    #: was kept carry none.
-    rationale: str | None = None
-
-
-class ClaimReviewReason(OperationModel):
-    """Inactive proposed wording and exact sources; never approval evidence."""
-
-    code: Literal["claim_review"] = "claim_review"
-    claims: list[RejectedClaimReview]
-
-
 class TrimmedClaim(OperationModel):
     """One line the page-fit step dropped, as it read in the document it left."""
 
@@ -373,11 +340,7 @@ class WritingReviewReport(OperationModel):
 #: failures; this structured value lets a client explain supported failures in
 #: its own words without parsing that sentence. Both are written with the failure.
 FailureReason = Annotated[
-    PdfPageLimitReason
-    | MissingFactRenderingReason
-    | RenderCheckReason
-    | ClaimReviewReason
-    | FactDraftReason,
+    PdfPageLimitReason | MissingFactRenderingReason | RenderCheckReason | FactDraftReason,
     Field(discriminator="code"),
 ]
 
@@ -396,9 +359,6 @@ class OperationView(OperationModel):
     failure_code: OperationFailureCode | None = None
     safe_failure_detail: str | None = None
     failure_reason: FailureReason | None = None
-    #: A succeeded writer Operation's proposed lines that were withheld: each kept the
-    #: wording it had before the Operation, and the refused wording is listed here.
-    withheld_claims: ClaimReviewReason | None = None
     #: How a succeeded `create_draft` was fitted to its Profile's page limit.
     page_fit: PageFitReport | None = None
     #: What a succeeded `review_writing` found.

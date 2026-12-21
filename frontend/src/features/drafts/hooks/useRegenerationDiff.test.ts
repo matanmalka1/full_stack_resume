@@ -8,7 +8,7 @@ import { useRegenerationDiff } from "./useRegenerationDiff";
 
 const line = (claim_id: string, text: string): DraftClaim => ({
   claim_id,
-  claim_type: "reviewed",
+  claim_type: "written",
   fact_ids: ["f1"],
   style: "bullet",
   text,

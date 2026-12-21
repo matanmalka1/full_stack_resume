@@ -33,10 +33,7 @@ export const operationTypeLabels: Record<OperationType, string> = {
   analyze_job: "ניתוח המשרה",
   create_draft: "יצירת הטיוטה",
   regenerate_section: "יצירה מחדש של פרק",
-  /* One Operation type for two commands: rewording a line, and reviewing the user's own
-     wording as written (`keep_text`). The record does not say which, so the label names
-     both rather than calling a review a rewrite. */
-  regenerate_claim: "ניסוח או בדיקה של שורה",
+  regenerate_claim: "ניסוח מחדש של שורה",
   render_document: "יצירת קובץ קורות החיים",
   ask_gap_questions: "ניסוח שאלות על פערים",
   draft_gap_fact: "ניסוח עובדה מתשובה",
@@ -49,7 +46,7 @@ export const operationRunNotes: Record<OperationType, string> = {
   analyze_job: "מנתחים את המשרה ומשווים את דרישותיה לעובדות שלך…",
   create_draft: "בוחרים עובדות ומנסחים מהן את הטיוטה…",
   regenerate_section: "מנסחים את הפרק מחדש…",
-  regenerate_claim: "מנסחים ובודקים את השורה…",
+  regenerate_claim: "מנסחים את השורה מחדש…",
   render_document: "יוצרים את קובץ קורות החיים…",
   ask_gap_questions: "מנסחים שאלה לכל דרישה שלא כוסתה…",
   draft_gap_fact: "מנסחים עובדה מתוך התשובה שלך…",
@@ -93,10 +90,6 @@ export const outputLabels = (operation: Operation): string[] =>
    string, and a one-item list has no conjunction at all. */
 export const joinHebrewList = (labels: string[]): string =>
   labels.length <= 1 ? (labels[0] ?? "") : `${labels.slice(0, -1).join(", ")} ו${labels[labels.length - 1]}`;
-
-/* How many proposed lines a succeeded run withheld, as its status and callout say it. */
-export const withheldLabel = (count: number): string =>
-  count === 1 ? "שורה אחת לא עודכנה" : `${count} שורות לא עודכנו`;
 
 /* "עמוד אחד" or "N עמודים": a page limit in the reader's words. */
 export const pagesLabel = (count: number): string => (count === 1 ? "עמוד אחד" : `${count} עמודים`);
@@ -172,7 +165,6 @@ type FailureReason = NonNullable<Operation["failure_reason"]>;
    an English sentence, and matching that sentence broke silently whenever it was reworded.
    A record from before the field existed has no reason, and gets its code's guidance. */
 const reasonDetails: Record<FailureReason["code"], string | null> = {
-  claim_review: null,
   pdf_page_limit: null,
   missing_fact_rendering: null,
   fact_draft: "העובדה שנוסחה הוסיפה פרטים שלא הופיעו בתשובה, ולכן לא נשמרה. אפשר לענות שוב במילים שלך.",

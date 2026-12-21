@@ -69,7 +69,7 @@ def _ready(services: Services, company: str) -> tuple[str, str]:
     ingested, _analysis = seed_document(services, company)
     application_id = ingested.application_id
     document_hash = _draft(services, application_id)
-    assert _approve(services, application_id, document_hash).passed
+    assert _approve(services, application_id, document_hash).report.passed
     _render(services, application_id, document_hash)
     return application_id, document_hash
 
@@ -115,12 +115,12 @@ def test_document_journey_from_analysis_to_ready(
         actor_of(services),
         CheckDocumentCommand(application_id=application_id, expected_document_hash=document_hash),
     )
-    assert checked.passed and checked.content_check is ContentCheck.PASSED
+    assert checked.report.passed and checked.content_check is ContentCheck.PASSED
     assert checked.document_hash == document_hash
     assert _detail(services, application_id).recommended_action == "approve"
 
     approved = _approve(services, application_id, document_hash)
-    assert approved.passed and approved.preparation_state is PreparationState.APPROVED
+    assert approved.report.passed and approved.preparation_state is PreparationState.APPROVED
     assert approved.approved_at is not None
     before = persisted_counts(database_engine)
     again = _approve(services, application_id, document_hash)
@@ -157,7 +157,7 @@ def test_edits_outdate_stamps_on_read_and_approval_follows_the_current_check(
 ) -> None:
     """§5.3, §5.6 and §7 race rows: an edit changes the basis, so nothing is reopened.
 
-    An unsupported free-text line is saved as pending, returns the approved document
+    A free-text line is saved as written, returns the approved document
     to draft and outdates its check without any invalidating write, and blocks
     approval through the fresh check approve runs itself. A stale token writes
     nothing. Removing the line lets the document be approved again.
@@ -165,7 +165,7 @@ def test_edits_outdate_stamps_on_read_and_approval_follows_the_current_check(
     ingested, _analysis = seed_document(services, "Editor Co")
     application_id = ingested.application_id
     document_hash = _draft(services, application_id)
-    assert _approve(services, application_id, document_hash).passed
+    assert _approve(services, application_id, document_hash).report.passed
     content = stored_document(services, application_id).content
     assert content is not None
     section = content.sections[0].name
@@ -181,7 +181,14 @@ def test_edits_outdate_stamps_on_read_and_approval_follows_the_current_check(
     assert edited.document_hash != document_hash
     assert edited.preparation_state is PreparationState.DRAFT_IN_PROGRESS
     assert edited.content_check is ContentCheck.OUTDATED
-    assert len(edited.pending_claim_ids) == 1
+    content = stored_document(services, application_id).content
+    assert content is not None
+    [added] = [
+        claim.claim_id
+        for item in content.sections
+        for claim in item.claims
+        if claim.text == "Invented a claim nobody made."
+    ]
     detail = _detail(services, application_id)
     assert detail.preparation_state is PreparationState.DRAFT_IN_PROGRESS
     assert detail.recommended_action == "check"
@@ -190,7 +197,7 @@ def test_edits_outdate_stamps_on_read_and_approval_follows_the_current_check(
     stale = UpdateDocumentCommand(
         application_id=application_id,
         expected_document_hash=document_hash,
-        claim_removals=edited.pending_claim_ids,
+        claim_removals=[added],
     )
     with pytest.raises(StateConflict) as conflict:
         services.draft_editing.update_document(actor_of(services), stale)
@@ -199,13 +206,18 @@ def test_edits_outdate_stamps_on_read_and_approval_follows_the_current_check(
     assert persisted_counts(database_engine) == before
     assert stored_document(services, application_id) == current
 
-    blocked = _approve(services, application_id, edited.document_hash)
-    assert not blocked.passed and blocked.approved_at is None
-    assert blocked.preparation_state is PreparationState.DRAFT_IN_PROGRESS
-    assert blocked.content_check is ContentCheck.FAILED
-    detail = _detail(services, application_id)
-    assert "approve" not in detail.available_actions
-    assert detail.recommended_action is None
+    # A line no fact stands behind is a warning: the document is approved and renders.
+    warned = _approve(services, application_id, edited.document_hash)
+    assert "unlinked-claim" in {issue.code for issue in warned.report.issues}
+    assert warned.approved_at is not None
+    assert warned.preparation_state is PreparationState.APPROVED
+    assert warned.content_check is ContentCheck.PASSED
+    rendered = services.rendering.render(
+        actor_of(services),
+        RenderCommand(application_id=application_id, expected_document_hash=edited.document_hash),
+    )
+    assert rendered.validation.passed
+    assert _detail(services, application_id).preparation_state is PreparationState.READY
 
     resolved = services.draft_editing.update_document(
         actor_of(services),
@@ -213,7 +225,7 @@ def test_edits_outdate_stamps_on_read_and_approval_follows_the_current_check(
     )
     assert resolved.content_check is ContentCheck.OUTDATED
     approved = _approve(services, application_id, resolved.document_hash)
-    assert approved.passed and approved.preparation_state is PreparationState.APPROVED
+    assert approved.report.passed and approved.preparation_state is PreparationState.APPROVED
 
 
 def test_a_fact_edit_by_hand_moves_the_basis_without_a_write(
@@ -228,7 +240,7 @@ def test_a_fact_edit_by_hand_moves_the_basis_without_a_write(
     ingested, _analysis = seed_document(services, "Basis Co")
     application_id = ingested.application_id
     document_hash = _draft(services, application_id)
-    assert _approve(services, application_id, document_hash).passed
+    assert _approve(services, application_id, document_hash).report.passed
     document = stored_document(services, application_id)
     assert document.content is not None
     fact_id = next(
@@ -406,7 +418,7 @@ def test_a_dropped_mandatory_requirement_warns_and_blocks_nothing(
         "REQUIREMENT_NOT_IN_DOCUMENT" not in blocked.reasons for blocked in detail.blocked_actions
     )
 
-    assert _approve(services, application_id, document_hash).passed
+    assert _approve(services, application_id, document_hash).report.passed
     assert "render" in _detail(services, application_id).available_actions
     rendered = _render(services, application_id, document_hash)
     assert rendered.validation.passed

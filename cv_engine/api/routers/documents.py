@@ -101,8 +101,7 @@ def update_document(
 ) -> DocumentMutationResponse:
     """`200` with the new hash; `409` when `If-Match` no longer describes the document.
 
-    Free text no fact authorizes is saved as a pending claim rather than refused (§14);
-    it blocks approval, not the save.
+    Free text is saved as written, whether or not a fact backs it (§14).
     """
     result = services.draft_editing.update_document(
         actor,

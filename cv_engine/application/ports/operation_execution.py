@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Protocol
 
 from ..operations import (
-    ClaimReviewReason,
     FailureReason,
     InterruptedClaim,
     OperationFailureCode,
@@ -57,7 +56,6 @@ class OperationExecutionStore(Protocol):
         operation_id: str,
         *,
         runner_id: str,
-        withheld_claims: ClaimReviewReason | None = None,
         page_fit: PageFitReport | None = None,
         writing_review: WritingReviewReport | None = None,
         now: str | None = None,

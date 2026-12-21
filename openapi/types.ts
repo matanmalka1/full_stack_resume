@@ -193,8 +193,7 @@ export interface paths {
          * Save a structured content patch
          * @description `200` with the new hash; `409` when `If-Match` no longer describes the document.
          *
-         *     Free text no fact authorizes is saved as a pending claim rather than refused (§14);
-         *     it blocks approval, not the save.
+         *     Free text is saved as written, whether or not a fact backs it (§14).
          */
         patch: operations["update_document_api_v1_applications__application_id__document_patch"];
         trace?: never;
@@ -1335,7 +1334,7 @@ export interface components {
         };
         /**
          * CaptureClaimFactRequest
-         * @description A fact created from an unsupported manual claim in the document.
+         * @description A fact created from a line the user wrote in the document.
          *
          *     The claim's exact text is copied without AI rewriting, so `renderings` is
          *     absent: the English rendering comes from the claim itself. Everything the
@@ -1378,9 +1377,7 @@ export interface components {
          * ClaimAdditionRequest
          * @description One manually written line to append to a named section.
          *
-         *     It is saved as a `pending` claim, exactly like free text an edit could not
-         *     authorize: resolved by linking it to a fact, editing it into wording a
-         *     fact does authorize, or removing it.
+         *     It is saved as written, linked to no fact, and blocks nothing.
          */
         ClaimAdditionRequest: {
             /** Section */
@@ -1392,8 +1389,8 @@ export interface components {
          * ClaimPatchRequest
          * @description One claim's replacement content.
          *
-         *     Free text with no fact behind it is accepted and saved as a pending claim
-         *     carrying the reason it could not be authorized; it is never discarded.
+         *     Free text is saved as written, with the facts named here linked to it - or none.
+         *     It blocks nothing.
          */
         ClaimPatchRequest: {
             /** Claim Id */
@@ -1410,55 +1407,11 @@ export interface components {
             /** Text */
             text?: string | null;
         };
-        /** ClaimReviewAssertionResponse */
-        ClaimReviewAssertionResponse: {
-            /** Claim Quote */
-            claim_quote: string;
-            /** Fact Ids */
-            fact_ids: string[];
-            /** Source Quotes */
-            source_quotes: string[];
-        };
-        /**
-         * ClaimReviewEvidenceResponse
-         * @description User-facing proof excerpts, without provider artifact IDs or input hashes.
-         */
-        ClaimReviewEvidenceResponse: {
-            /** Assertions */
-            assertions: components["schemas"]["ClaimReviewAssertionResponse"][];
-            /** Policy Version */
-            policy_version: string;
-        };
-        /**
-         * ClaimReviewReason
-         * @description Inactive proposed wording and exact sources; never approval evidence.
-         */
-        ClaimReviewReason: {
-            /** Claims */
-            claims: components["schemas"]["RejectedClaimReview"][];
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "claim_review";
-        };
-        /**
-         * ClaimReviewSource
-         * @description The canonical source as it was read for this failed review, not a live fact.
-         */
-        ClaimReviewSource: {
-            /** Fact Id */
-            fact_id: string;
-            /** Meaning */
-            meaning: string;
-            /** Rendering */
-            rendering: string;
-        };
         /**
          * ContentCheck
          * @enum {string}
          */
-        ContentCheck: "none" | "outdated" | "failed" | "passed";
+        ContentCheck: "none" | "outdated" | "passed";
         /**
          * CreateAnalysisRequest
          * @description What `POST /applications/{id}/analyses` accepts.
@@ -1553,7 +1506,7 @@ export interface components {
         };
         /**
          * DocumentCheckResponse
-         * @description `check` and `approve`. A failed check is `200` with `passed=false` (§22).
+         * @description `check` and `approve`: the stored report, whose findings are warnings (§22).
          */
         DocumentCheckResponse: {
             /** Application Id */
@@ -1565,13 +1518,6 @@ export interface components {
             document_hash: string;
             /** Document Id */
             document_id: string;
-            /** Passed */
-            passed: boolean;
-            /**
-             * Pending Claim Ids
-             * @default []
-             */
-            pending_claim_ids: string[];
             preparation_state: components["schemas"]["PreparationState"];
             report: components["schemas"]["ValidationReportResponse"];
         };
@@ -1587,11 +1533,6 @@ export interface components {
             document_hash: string;
             /** Document Id */
             document_id: string;
-            /**
-             * Pending Claim Ids
-             * @default []
-             */
-            pending_claim_ids: string[];
             preparation_state: components["schemas"]["PreparationState"];
         };
         /**
@@ -1673,12 +1614,9 @@ export interface components {
              * Claim Type
              * @enum {string}
              */
-            claim_type: "canonical" | "composite" | "derived" | "reviewed" | "pending" | "headline";
+            claim_type: "canonical" | "composite" | "derived" | "written" | "headline";
             /** Fact Ids */
             fact_ids: string[];
-            /** Pending Reason */
-            pending_reason?: string | null;
-            review_evidence?: components["schemas"]["ClaimReviewEvidenceResponse"] | null;
             /**
              * Style
              * @enum {string}
@@ -2311,7 +2249,7 @@ export interface components {
             created_at: string;
             failure_code?: components["schemas"]["OperationFailureCode"] | null;
             /** Failure Reason */
-            failure_reason?: (components["schemas"]["PdfPageLimitReason"] | components["schemas"]["MissingFactRenderingReason"] | components["schemas"]["RenderCheckReason"] | components["schemas"]["ClaimReviewReason"] | components["schemas"]["FactDraftReason"]) | null;
+            failure_reason?: (components["schemas"]["PdfPageLimitReason"] | components["schemas"]["MissingFactRenderingReason"] | components["schemas"]["RenderCheckReason"] | components["schemas"]["FactDraftReason"]) | null;
             /** Finished At */
             finished_at?: string | null;
             /** Id */
@@ -2347,7 +2285,6 @@ export interface components {
             status: components["schemas"]["OperationStatus"];
             /** Total Tokens */
             total_tokens?: number | null;
-            withheld_claims?: components["schemas"]["ClaimReviewReason"] | null;
             writing_review?: components["schemas"]["WritingReviewReport"] | null;
         };
         /**
@@ -2436,12 +2373,6 @@ export interface components {
              * @default
              */
             instruction: string;
-            /**
-             * Keep Text
-             * @description Keep the claim's current wording and only run semantic review of it against its own linked facts. The claim must be pending and linked to at least one fact.
-             * @default false
-             */
-            keep_text: boolean;
         };
         /** RegenerateDocumentSectionRequest */
         RegenerateDocumentSectionRequest: {
@@ -2454,28 +2385,6 @@ export interface components {
             instruction: string;
             /** Section */
             section: string;
-        };
-        /** RejectedClaimReview */
-        RejectedClaimReview: {
-            /** Claim Id */
-            claim_id: string;
-            /** Heading */
-            heading?: string | null;
-            /** Problems */
-            problems?: ("invalid-review-evidence" | "incomplete-review-coverage" | "invalid-review-claim-quote" | "invalid-review-source-quote" | "stale-review-source" | "review-fact-coverage-mismatch" | "unsupported-review-number")[];
-            /** Rationale */
-            rationale?: string | null;
-            /** Section */
-            section: string;
-            /** Sources */
-            sources: components["schemas"]["ClaimReviewSource"][];
-            /** Text */
-            text: string;
-            /**
-             * Verdict
-             * @enum {string}
-             */
-            verdict: "uncertain" | "unsupported" | "unattested" | "refused";
         };
         /**
          * RenderCheckReason

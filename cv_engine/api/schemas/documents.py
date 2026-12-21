@@ -68,13 +68,6 @@ class RegenerateDocumentSectionRequest(DocumentActionRequest):
 class RegenerateDocumentClaimRequest(DocumentActionRequest):
     claim_id: str = Field(max_length=200)
     instruction: str = Field(default="", max_length=2000)
-    keep_text: bool = Field(
-        default=False,
-        description=(
-            "Keep the claim's current wording and only run semantic review of it against "
-            "its own linked facts. The claim must be pending and linked to at least one fact."
-        ),
-    )
 
 
 class BuiltWithResponse(HttpSchema):
@@ -116,13 +109,11 @@ class DocumentMutationResponse(HttpSchema):
     document_hash: str
     preparation_state: PreparationState
     content_check: ContentCheck
-    pending_claim_ids: list[str] = []
 
 
 class DocumentCheckResponse(DocumentMutationResponse):
-    """`check` and `approve`. A failed check is `200` with `passed=false` (§22)."""
+    """`check` and `approve`: the stored report, whose findings are warnings (§22)."""
 
-    passed: bool
     report: ValidationReportResponse
     approved_at: str | None = None
 

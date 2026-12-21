@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from .operations import (
-    ClaimReviewReason,
     FailureReason,
     InterruptedClaim,
     OperationFailureCode,
@@ -62,8 +61,6 @@ class SourceChanged(OperationExecutionError):
 @dataclass(frozen=True)
 class PreparedOperation:
     value: Any = None
-    #: Proposed lines the execution withheld; recorded only if the Operation succeeds.
-    withheld_claims: ClaimReviewReason | None = None
     #: How a new draft was fitted to its page limit; recorded only if it succeeds.
     page_fit: PageFitReport | None = None
     #: What a writing review found; recorded only if it succeeds.
@@ -337,7 +334,6 @@ class OperationRunner:
                     tx,
                     operation.id,
                     runner_id=self.runner_id,
-                    withheld_claims=prepared.withheld_claims,
                     page_fit=prepared.page_fit,
                     writing_review=prepared.writing_review,
                 )

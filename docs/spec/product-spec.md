@@ -162,17 +162,15 @@ Items struck by a decision stay listed until it ships.
 7. The basis covers the document content, its analysis pin, and the current state of
    every fact it uses. Changing any of them outdates every stamp. The render basis adds
    the template, so changing the template outdates only Ready.
-8. Approval requires a passing content check of the exact current basis.
-9. Unsupported, pending, unlinked, or unreviewed claims can be saved but block approval.
-10. Wording is supported only by a deterministic proof or a passing review (§10.1).
-
-    *Decided, not built (U2):* 9 and 10 go, and 8 becomes a check that reports warnings
-    only. The user is the last editor; AI wording is still written only from the
-    user's facts and linked to them.
+8. Approval runs the content check on the exact current basis. The check reports
+   warnings only.
+9. The user is the last editor: any text they write is saved as written, linked to a
+   fact or not, and blocks nothing.
+10. AI wording is written only from the user's facts, and every line the AI writes is
+    linked to the facts it was written from.
 11. AI output is a proposal; validation and an application commit decide what becomes
     state.
-12. AI failure never falls back silently. A withheld line (§10.1) keeps its previous
-    wording and is reported.
+12. AI failure never falls back silently.
 13. Provider, cancelled, or stale output becomes state only through a successful commit
     against its original preconditions. Every provider call is logged either way.
 14. *(removed)*
@@ -294,6 +292,12 @@ not checked; that, and everything else the answers do not say, is the prompt's r
 and the user's confirmation. Every answer, and the question asked after it, is an
 immutable record.
 
+Numbers are compared by what they state, not how they are written: thousands
+separators, a scale word or suffix (K, M, B, thousand, million, billion, אלף, מיליון,
+מיליארד), a percent word (`%`, percent, אחוז, אחוזים), and a currency mark do not make a
+number new, so `1,000` and `1000`, `40%` and `40 אחוז`, `$2M` and `2,000,000` agree. A
+changed value or scale, or a plain number turned into a percentage, is a new number.
+
 A passing draft is saved as a `canonical` fact in `situational_skills.json`, tagged
 with the track and `situational` plus the known tags it chose; the user's answers are
 kept, verbatim, on the question, together with the fact's ID. The user can
@@ -311,8 +315,8 @@ claim budget, per-role minimums and ceiling, tags and weights, and Profile pins.
 `draft_resume` chooses and words the facts. A fact outside the pool or not canonical is
 refused; a chosen fact with no rendering in the document language fails the draft
 (`MISSING_FACT_RENDERING`). Guidance is not enforced. Chosen facts are laid out in pool
-order so each role keeps its title, dates, and bullets together. New wording goes
-through §10.1.
+order so each role keeps its title, dates, and bullets together. Each
+line is linked to the facts it was written from.
 
 The page limit (two pages when the Profile sets `allow_two_pages`, otherwise one) is
 enforced on the new draft before it is written, so an overflow is not first discovered
@@ -342,9 +346,8 @@ measurements ran out before any trim fit; the most trimmed draft measured is wri
 and rendering will fail until the user shortens it), or `unavailable` (the pages could
 not be measured, for example no browser; the draft is written untrimmed and the draft
 never fails for this). A measurement that fails after a trim was found to fit keeps that
-trim, reported `trimmed`. A dropped line leaves
-the Operation's withheld lines too. The UI lists the dropped lines; a line the user adds back
-by editing is a new pending line (§10.1). `regenerate_section` and `regenerate_claim` are not fitted.
+trim, reported `trimmed`. The UI
+lists the dropped lines; a line the user adds back by editing is a new line. `regenerate_section` and `regenerate_claim` are not fitted.
 
 *Decided, not built (U13):* the draft is written untrimmed, and the lines this rule
 would drop are offered as a proposal the user accepts, changes, or ignores. Rendering
@@ -355,22 +358,23 @@ warnings, and edit, regenerate, and remove controls. Section order comes from th
 Profile; claims can be reordered within a section. Undo/redo is client-side. The
 headline must be one of the Profile's safe headlines.
 
-Any claim can be removed. Free-text edits are always saved; unsupported ones are marked
-unsafe and block approval until they are supported (§10.1), resolved through the fact
-lifecycle (§17), or removed. Unlinked text needs fact links before review. AI never
-turns edited text into a fact.
+Any claim can be removed. Free text is always saved as written and never blocks
+approval. An edited line keeps the facts it linked; a new line links none, and the user
+may turn it into a fact (§17). AI never turns edited text into a fact.
 
-*Decided, not built:* free text, linked or not, is saved and never blocks approval
-(U2). The AI proposes facts from an edited line when the user asks, and the user saves
+*Decided, not built:* the AI proposes facts from an edited line when the user asks, and the user saves
 each one (U11). `regenerate_section` and `regenerate_claim` take a short user
 instruction, and a document chat proposes changes through them (U10).
 
-`regenerate_section` and `regenerate_claim` rewrite through the same writer-and-reviewer
-path. `regenerate_claim` with `keep_text` sends the user's own line to review as
-written.
+`regenerate_section` and `regenerate_claim` reword lines from the facts they link. A line
+that links no fact cannot be regenerated, and a section regeneration leaves it as it is.
 
-For reviewed wording the editor shows the review's assertion-to-source excerpts,
-labeled as AI review, and warns that editing the wording invalidates it.
+The engine applies an AI line only when it can be written as one: it cites at least one
+fact, every fact it cites was given to the task, and it has text. A line that fails keeps
+the wording it had before (for a first draft, its frame line built from canonical facts);
+the answer stays in the AI call log. An answer with no usable line fails the Operation with
+`INVALID_OUTPUT` and leaves the document unchanged. Nothing judges whether the wording
+overstates a fact: that is the user's to read, with the line's facts beside it.
 
 Autosave uses the document hash as ETag. A stale save is a conflict: the UI shows both
 versions and the user chooses.
@@ -383,55 +387,16 @@ while editing rather than when rendering fails. Each count starts a browser, so 
 asked once per saved version, after the saves settle; a count that cannot be measured
 shows nothing.
 
-### 10.1 Reviewed wording
-
-Wording may paraphrase, shorten, or combine canonical facts without changing their
-meaning, and may not add a relationship, cause, employer, time period, or experience
-level.
-
-Canonical, extractive, and presentation wording is proven deterministically. Any other
-wording passes the hard checks (numbers, dates, sources) and a separate AI review
-(`assess_claim_support`) that must account for every factual assertion. A line is
-accepted only when every assertion is `supported` and the evidence passes the
-deterministic check (`cv_engine/domain/claim_review.py`). Accepted wording needs no
-per-line user confirmation.
-
-The number check compares what a number states, not how it is written: thousands
-separators, a scale word or suffix (K, M, B, thousand, million, billion, אלף, מיליון,
-מיליארד), a percent word (`%`, percent, אחוז, אחוזים), and a currency mark do not make a
-number new, so `1,000` and `1000`, `40%` and `40 אחוז`, `$2M` and `2,000,000` agree. A
-changed value, a changed scale, or a plain number turned into a percentage still fails
-(`unsupported-review-number`). A currency is not compared; the review judges it.
-
-Writer and reviewer run in one Operation, judged line by line. A line that fails is
-*withheld*: it keeps the wording it had before (for a first draft, its frame line built
-from canonical facts). Passing lines are written and the Operation lists the withheld
-ones. If every line is withheld the Operation fails with `CLAIM_REVIEW_UNSUPPORTED`,
-`CLAIM_REVIEW_UNCERTAIN`, or `INVALID_OUTPUT`, and the document is unchanged.
-
-A withheld or rejected line opens a clarification panel: the sentence, its section, the
-facts the review read, and the reviewer's explanation, as recorded at the time. The user
-can keep the document, edit or remove the line, retry, or add facts. There is no manual
-override that accepts a rejected line.
-
-*Decided, not built (U2):* this whole section goes. Wording is written from the user's
-facts and linked to them, with no support review, no withheld lines, and no
-clarification panel.
-
 ## 11. Validation, approval, rendering, and Ready
 
-Editing runs light checks. `check_document` runs the full content check;
-`approve_document` runs the same check and approves if it passes. Neither calls AI.
+`check_document` runs the content check; `approve_document` runs the same check and
+approves. Neither calls AI.
 
-The content check verifies each claim's proof or review evidence against current facts
-and policy versions, plus section placement and fact eligibility. A failed check returns
-`passed = false` with issues. Only the latest report is kept, marked outdated once the
-basis moves.
-
-Warnings never block. Anything that needs a decision is a blocker or review reason.
-
-*Decided, not built (U2):* the content check reports warnings only and never fails;
-approval needs only a check of the current basis.
+The content check reports warnings and never fails: `unlinked-claim` (a line that links no
+fact), `role-block-empty` (a role heading with nothing under it), `role-claim-misplaced` (a
+line under a role its facts do not belong to), and `unsafe-headline` (a headline the
+Profile does not list). Only the latest report is kept, marked outdated once the basis
+moves. The approval dialog shows the warnings, and the user confirms having read them.
 
 The content check also reports writing-style warnings, deterministically
 (`cv_engine/domain/writing_style.py`): `em-dash` (an em dash or `--` in a paragraph,
@@ -519,7 +484,6 @@ configured is refused as `PROVIDER_NOT_CONFIGURED`. Tasks are defined in
 - `propose_analysis` — requirements, coverage, shortfall, and classification.
 - `draft_resume` — facts chosen per section and their wording.
 - `regenerate_section`, `regenerate_claim` — targeted rewording.
-- `assess_claim_support` — the reviewer for every writing Operation.
 - `propose_gap_questions` — one opening question per unmet requirement (§9.1).
 - `follow_up_gap_answer` — one more interview question, or enough was said (§9.1).
 - `draft_fact_from_answer` — one fact worded from the user's answers only (§9.1).

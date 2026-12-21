@@ -19,7 +19,7 @@ Every decision is **not built** unless it says otherwise.
 | # | Decision | Status |
 | --- | --- | --- |
 | U1 | No pending facts | built |
-| U2 | No proof gate on wording | not built |
+| U2 | No proof gate on wording | built |
 | U4 | No provenance screens | built |
 | U5 | No `.txt` posting upload | built |
 | U6 | PDF only, no HTML download | built |
@@ -66,10 +66,10 @@ The word *canonical* then means only "not deleted"; specs may keep it.
 The user knows their own experience and is the last editor. There is no deterministic
 proof and no support gate:
 
-- `assess_claim_support` no longer gates AI wording, and no line is *withheld*.
+- `assess_claim_support` is gone, and no line is *withheld*.
 - Free text that links no fact is saved and never blocks approval.
-- The content check reports warnings only. Its states become `none`, `outdated`, and
-  `passed` (with or without warnings); `failed` and the `VALIDATION_FAILED` blocker go.
+- The content check reports warnings only. Its states are `none`, `outdated`, and
+  `passed` (with or without warnings); `failed` and the `VALIDATION_FAILED` blocker went.
 - `review_writing` stays as an optional check the user starts. Its findings are
   suggestions and block nothing (as today).
 

@@ -156,10 +156,10 @@ the same application services the API exposes.
 **Create → analyze → draft → review → approve → render → Ready.** A job posting is
 stored as text on the Application and never fetched, and stays editable. Drafting stops
 for review
-and never renders by default; unsupported wording is retained as `pending` rather than
-discarded, and cannot be approved. Approval stamps the current document basis after its
-content check passes, and rendering then runs the same content, claim, PDF, ATS, link,
-direction, filename, and visual gates every time. Low fit and requirement gaps are
+and never renders by default; text the user writes is kept as written and blocks nothing.
+Approval runs the content check, which reports warnings only, and stamps the current
+document basis. Rendering then runs the page-limit, PDF, ATS, link, direction, filename, and
+visual gates every time. Low fit and requirement gaps are
 diagnostic information, not workflow blockers.
 
 ## Fact lifecycle
@@ -189,10 +189,9 @@ configured provider, with no rules-based fallback (`docs/spec/product-spec.md` �
 "Semantic analysis authority"). Everything downstream of existing content — editing,
 validation, approval, rendering, Ready, and export — runs with no key at all.
 
-A configured key enables five structured OpenAI tasks: `propose_analysis`,
-`draft_resume` (which chooses the facts and words them), `regenerate_section`,
-`regenerate_claim`, and `assess_claim_support`, the separate reviewer every writing
-Operation runs after the writer.
+A configured key enables the structured AI tasks, among them `propose_analysis`,
+`draft_resume` (which chooses the facts and words them), `regenerate_section`, and
+`regenerate_claim`.
 The Web settings page offers a closed model catalog and low/medium/high reasoning
 effort, frozen onto each queued AI Operation:
 

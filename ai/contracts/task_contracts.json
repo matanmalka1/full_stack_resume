@@ -1,6 +1,6 @@
 {
   "prompt": {
-    "version": "system-v21",
+    "version": "system-v22",
     "file": "ai/prompts/system.md"
   },
   "tasks": {
@@ -17,13 +17,6 @@
       "input_schema_version": "4.0.0",
       "output": "DraftProposal",
       "output_schema_version": "2.0.0"
-    },
-    "assess_claim_support": {
-      "version": "1.0.0",
-      "input": "AssessClaimSupportContext",
-      "input_schema_version": "1.0.0",
-      "output": "ClaimSupportProposal",
-      "output_schema_version": "1.0.0"
     },
     "regenerate_section": {
       "version": "2.0.0",

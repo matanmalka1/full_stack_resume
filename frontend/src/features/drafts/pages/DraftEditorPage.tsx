@@ -3,13 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { applicationDetailQueryOptions, invalidateApplicationViews } from "@/api/applications";
-import {
-  documentQueryKey,
-  documentQueryOptions,
-  invalidateDocumentViews,
-  outlineClaims,
-  setDocumentTemplate,
-} from "@/api/documents";
+import { documentQueryKey, documentQueryOptions, invalidateDocumentViews, setDocumentTemplate } from "@/api/documents";
 import type { TemplateName } from "@/api/templates";
 import { CommitBar } from "@/ui/CommitBar";
 import { ErrorCallout } from "@/ui/ErrorCallout";
@@ -201,10 +195,6 @@ export const DraftEditorPage = () => {
       regenerationDiff.capture({ kind: "claim", claimId: claim.claim_id });
       editing.claimActions.onRegenerate(claim);
     },
-    onReview: (claim: Parameters<typeof editing.claimActions.onReview>[0]) => {
-      regenerationDiff.capture({ kind: "claim", claimId: claim.claim_id });
-      editing.claimActions.onReview(claim);
-    },
   };
   const regenerateSection = (section: string) => {
     regenerationDiff.capture({ kind: "section", section });
@@ -334,8 +324,8 @@ export const DraftEditorPage = () => {
   if (approvalOpen && approvalUnavailable) setApprovalOpen(false);
 
   /* One press starts the finish flow. The check remains its own exact backend boundary;
-     once it passes, the event that requested it opens the explicit approval dialog. A
-     check that already passed against this exact document is not run again. */
+     once it has run, the event that requested it opens the explicit approval dialog, which
+     lists the warnings it found. A check that already ran against this exact document is not run again. */
   const checkAndOpenApproval = async () => {
     if (draft === undefined || approvalUnavailable) return;
     if (check.passing) {
@@ -343,8 +333,8 @@ export const DraftEditorPage = () => {
       return;
     }
     try {
-      const result = await check.checkExact(draft);
-      if (result.passed) setApprovalOpen(true);
+      await check.checkExact(draft);
+      setApprovalOpen(true);
     } catch {
       // useDocumentCheck exposes the mutation error beside the draft.
     }
@@ -352,24 +342,13 @@ export const DraftEditorPage = () => {
 
   const noContent = detail !== undefined && (!hasDocument || (document !== undefined && draft === undefined));
 
-  /* A refused review is history once no line it refused still reads as it was refused -
-     edited, undone, or removed. Its status row would otherwise stay red over a document
-     that no longer holds the wording, until some later run happened to replace it. */
-  const reviewSettled = useMemo(() => {
-    if (draft === undefined || operation?.status !== "failed" || operation.failure_reason?.code !== "claim_review") {
-      return false;
-    }
-    const current = new Map(outlineClaims(draft.outline).map((claim) => [claim.claim_id, claim.text]));
-    return operation.failure_reason.claims.every((refused) => current.get(refused.claim_id) !== refused.text);
-  }, [draft, operation]);
   /* The posting's requirements against the facts, from the analysis the projection
      already carries - no read of its own. */
   const fit = useMemo(() => (detail === undefined ? null : draftFit(detail)), [detail]);
   const requirements = useMemo(() => (detail === undefined ? new Map() : claimRequirements(detail)), [detail]);
 
   /* The part of the CV on screen. Chosen once when the draft arrives - the line a link
-     asked for, else the first part holding a line to decide - and after that only by the
-     reader: resolving that line must not move the screen to another part under them. */
+     asked for, else the first section - and after that only by the reader. */
   const parts = useMemo(() => (draft === undefined ? [] : draftParts(draft)), [draft]);
   const [chosenPart, setChosenPart] = useState<string | null>(null);
   if (chosenPart === null && draft !== undefined) {
@@ -401,23 +380,18 @@ export const DraftEditorPage = () => {
         ? "לא ניתן להשלים את בדיקת הקובץ. פרטי השגיאה מופיעים בתצוגה המקדימה."
         : check.lastCheck === undefined
           ? undefined
-          : check.lastCheck.passed
-            ? approvalUnavailable
-              ? "הבדיקה עברה על הגרסה המוצגת. יש להשלים את שמירת העריכות לפני הכנת ה־PDF."
-              : "הבדיקה הושלמה בהצלחה. אפשר לאשר ולהכין את ה־PDF."
-            : "הבדיקה הושלמה ונדרשים תיקונים. הפרטים מופיעים כאן, לצד הטיוטה.",
+          : approvalUnavailable
+            ? "הבדיקה הושלמה על הגרסה המוצגת. יש להשלים את שמירת העריכות לפני הכנת ה־PDF."
+            : "הבדיקה הושלמה. אפשר לאשר ולהכין את ה־PDF.",
   };
   /* Approval is the step's command until the document is approved; from then on the
      render panel carries the step's next act. */
   const approvable = draft !== undefined && !renderStage;
-  /* What the check found, beside the lines while it asks for something - a failure, an
-     outdated result or a refused approval. A passing report has nothing to ask, and stays
+  /* What the check found, beside the lines while it asks for something - an outdated
+     result or a refused approval. A passing report has nothing to ask, and stays
      with the rendered document behind the preview button. */
   const checkNeedsReader =
-    check.stale ||
-    check.contentCheck === "failed" ||
-    check.contentCheck === "outdated" ||
-    (check.error !== null && check.error !== undefined);
+    check.stale || check.contentCheck === "outdated" || (check.error !== null && check.error !== undefined);
 
   return (
     <div
@@ -483,7 +457,7 @@ export const DraftEditorPage = () => {
               inline={renderState.inFlight || renderFinished}
               inlineNote="הגרסה אושרה. כשקובצי ה־HTML וה־PDF יהיו מוכנים, המסך יעבור לקורות החיים המוכנים למסירה."
               onQueued={watch}
-              operation={reviewSettled ? undefined : operation}
+              operation={operation}
               pending={pending}
               settled={settled}
             />
@@ -657,7 +631,6 @@ export const DraftEditorPage = () => {
                 setApprovalOpen(false);
                 setRenderOnApproval(true);
               }}
-              onCheckFailed={() => setApprovalOpen(false)}
               onClose={() => setApprovalOpen(false)}
               onStale={() => {
                 setApprovalOpen(false);

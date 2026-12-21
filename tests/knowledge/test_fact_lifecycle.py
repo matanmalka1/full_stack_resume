@@ -7,6 +7,7 @@ import pytest
 from helpers import (
     actor_of,
     approve_active_draft,
+    claim_by_id,
     edit_document_claim,
     persisted_counts,
     seed_analysis_for_command,
@@ -360,7 +361,7 @@ def test_an_unrelated_fact_change_leaves_a_document_approvable(drafted_applicati
     assert _reload(services).version != before.version
 
     approved = approve_active_draft(services, application_id)
-    assert approved.passed, approved.report
+    assert approved.report.passed, approved.report
 
 
 def test_lifecycle_refuses_duplicate_unconfirmed_and_repeated_deletion(
@@ -502,20 +503,19 @@ def test_lifecycle_events_are_immutable_and_carry_their_owner(services: Services
 def test_captured_claim_becomes_a_usable_fact_end_to_end(drafted_application) -> None:
     """The full product path a new fact has to travel.
 
-    An unsupported manual edit becomes a `pending` claim that blocks approval;
-    the claim's own wording is captured as a fact, offered to the Profile section,
-    and only then may a claim link to it and validate.
+    The user's own line blocks nothing; its exact wording is captured as a fact, the
+    line links it and is that fact's canonical wording, and the fact is offered to the
+    Profile section.
     """
     setup = drafted_application("Lifecycle Co")
     services, app_id = setup
     claim = _working_claim(services, app_id, "sales.cycle.account_management")
     text = "Introduced a weekly pipeline review with the Sales team."
 
-    edited = edit_document_claim(
+    edit_document_claim(
         services, app_id, claim.claim_id, ["sales.cycle.account_management"], text=text
     )
-    assert claim.claim_id in edited.pending_claim_ids
-    assert not validate_active_draft(services, app_id).passed
+    assert validate_active_draft(services, app_id).report.passed
 
     captured = services.knowledge_lifecycle.create_fact_from_claim(
         actor_of(services),
@@ -531,9 +531,9 @@ def test_captured_claim_becomes_a_usable_fact_end_to_end(drafted_application) ->
     fact_id = captured.fact.fact_id
 
     edit_document_claim(services, app_id, claim.claim_id, [fact_id], text=text)
-    checked = validate_active_draft(services, app_id)
-    assert not checked.passed
-    assert any(issue.code == "fact-outside-profile-section" for issue in checked.report.issues)
+    content = stored_document(services, app_id).content
+    assert content is not None
+    assert claim_by_id(content, claim.claim_id).claim_type == "canonical"
 
     services.knowledge_lifecycle.attach_fact(
         actor_of(services),
@@ -558,7 +558,7 @@ def test_captured_claim_becomes_a_usable_fact_end_to_end(drafted_application) ->
         ),
     )
     seed_draft(services, app_id)
-    assert validate_active_draft(services, app_id).passed
+    assert validate_active_draft(services, app_id).report.passed
     selected = _working_claim(services, app_id, fact_id)
     assert selected.claim_type == "canonical"
     assert selected.text == text

@@ -36,6 +36,6 @@ def test_exact_undo_restores_approval_and_reapproval_refreshes_only_the_check(ap
     assert restored.preparation_state is PreparationState.APPROVED
     assert restored.content_check is ContentCheck.OUTDATED
     approved = approve_active_draft(services, app_id)
-    assert approved.passed and approved.approved_at == original.approved_at
+    assert approved.report.passed and approved.approved_at == original.approved_at
     checked = stored_document(services, app_id)
     assert checked.checked_basis == original.approved_basis == checked.approved_basis

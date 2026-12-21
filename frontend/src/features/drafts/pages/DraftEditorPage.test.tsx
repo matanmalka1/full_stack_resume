@@ -53,7 +53,6 @@ const baseOutline = (): DocumentOutline => ({
     text: "Account Manager",
     claim_type: "headline",
     fact_ids: [],
-    pending_reason: null,
   },
   contacts: [
     {
@@ -62,7 +61,6 @@ const baseOutline = (): DocumentOutline => ({
       text: "matan@example.com",
       claim_type: "canonical",
       fact_ids: ["f-mail"],
-      pending_reason: null,
     },
   ],
   sections: [
@@ -75,7 +73,6 @@ const baseOutline = (): DocumentOutline => ({
           text: "Owned the CRM migration.",
           claim_type: "canonical",
           fact_ids: ["f-1"],
-          pending_reason: null,
         },
       ],
     },
@@ -123,16 +120,14 @@ const updateResponse = (version: number): Response =>
     `"${hashAt(version)}"`,
   );
 
-const checkResponse = (documentHash: string, passed: boolean, issues: unknown[] = []): Response =>
+const checkResponse = (documentHash: string, issues: unknown[] = []): Response =>
   jsonResponse({
     application_id: "app-1",
     document_id: "doc-1",
     document_hash: documentHash,
     preparation_state: "draft_in_progress",
-    content_check: passed ? "passed" : "failed",
-    pending_claim_ids: [],
-    passed,
-    report: { passed, groups: {}, evidence: {}, issues },
+    content_check: "passed",
+    report: { passed: true, groups: {}, evidence: {}, issues },
     approved_at: null,
   });
 
@@ -222,10 +217,6 @@ const editRow = async (index = 0) => {
 };
 
 /* A line waiting on the reader is opened through its "עריכה" pill instead. */
-const editPendingRow = async () => {
-  fireEvent.click(await screen.findByRole("button", { name: "עריכה" }));
-};
-
 // Failure scenarios deliberately retain buffers; a new test represents a fresh session.
 beforeEach(() => {
   window.sessionStorage.clear();
@@ -259,21 +250,22 @@ describe("DraftEditorPage", () => {
     expect(screen.queryByRole("button", { name: "עריכת השורה" })).not.toBeInTheDocument();
   });
 
-  it("reports a requested check beside the lines, with what it found", async () => {
+  it("opens approval whatever the check found, and says the check ran", async () => {
     stubReads({
       check: () =>
-        checkResponse(HASH, false, [{ code: "MISSING_FACT", group: "facts", hard: true, message: "Missing fact" }]),
+        checkResponse(HASH, [{ code: "unlinked-claim", group: "content", hard: false, message: "claim is unlinked" }]),
     });
 
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "אישור הטיוטה ויצירת הקובץ" }));
 
-    const result = await screen.findByText("הבדיקה הושלמה ונדרשים תיקונים. הפרטים מופיעים כאן, לצד הטיוטה.");
+    expect(await screen.findByRole("dialog", { name: "אישור והכנת PDF" })).toBeInTheDocument();
+    const result = await screen.findByText("הבדיקה הושלמה. אפשר לאשר ולהכין את ה־PDF.");
     expect(result.closest('[role="status"]')).not.toBeNull();
   });
 
   it("opens explicit approval immediately after the finish check passes", async () => {
-    const fetchMock = stubReads({ check: () => checkResponse(HASH, true) });
+    const fetchMock = stubReads({ check: () => checkResponse(HASH) });
 
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "אישור הטיוטה ויצירת הקובץ" }));
@@ -408,7 +400,7 @@ describe("DraftEditorPage", () => {
     expect(screen.queryByText(/f-1/)).not.toBeInTheDocument();
   });
 
-  it("marks free text nothing authorized as a blocker and keeps the text", async () => {
+  it("keeps free text as written and asks for no decision about it", async () => {
     stubReads({
       document: () =>
         jsonResponse(
@@ -421,9 +413,8 @@ describe("DraftEditorPage", () => {
                     claim_id: "c-1",
                     style: "bullet",
                     text: "Delivered 30% growth.",
-                    claim_type: "pending",
+                    claim_type: "written",
                     fact_ids: [],
-                    pending_reason: "no canonical fact authorizes this wording",
                   },
                 ],
               },
@@ -433,19 +424,16 @@ describe("DraftEditorPage", () => {
     });
 
     renderPage();
-    /* The unsupported line itself, opened through its pill: it shows the same text twice
+    /* The hand-written line itself, opened for editing: it shows the same text twice
        - once in the row, once copied verbatim into the fact the resolution flow would
        capture from it. */
-    await editPendingRow();
+    await editRow();
 
     expect(await screen.findAllByDisplayValue("Delivered 30% growth.")).toHaveLength(2);
-    expect(screen.getByText("ללא ביסוס")).toBeInTheDocument();
-    expect(screen.getByText("no canonical fact authorizes this wording")).toBeInTheDocument();
-    /* Keeping it opens the way to make it a fact. */
-    fireEvent.click(screen.getByRole("button", { name: "השארה" }));
+    /* Making it a fact is offered with its source, and is optional. */
+    fireEvent.click(screen.getByRole("button", { name: "נכתב ידנית" }));
     expect(screen.getByText("הפיכת הטקסט לעובדה")).toBeVisible();
-    /* Its part is marked in the navigation as holding a line to decide. */
-    expect(screen.getByRole("button", { name: /^Core Skills.*שורה ממתינה להחלטה/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "אישור הטיוטה ויצירת הקובץ" })).toBeEnabled();
   });
 
   it("uses the canonical Hebrew lifecycle labels for a claim fact and its history", async () => {
@@ -458,9 +446,8 @@ describe("DraftEditorPage", () => {
               claim_id: "c-1",
               style: "bullet",
               text: "Delivered 30% growth.",
-              claim_type: "pending",
+              claim_type: "written",
               fact_ids: [],
-              pending_reason: "הטענה עדיין אינה מבוססת.",
             },
           ],
         },
@@ -517,7 +504,7 @@ describe("DraftEditorPage", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "השארה" }));
+    fireEvent.click(await screen.findByRole("button", { name: "נכתב ידנית" }));
 
     expect(await screen.findByRole("link", { name: "פתיחת העובדה במאגר העובדות" }, { timeout: 5_000 })).toHaveAttribute(
       "href",
@@ -577,7 +564,7 @@ describe("DraftEditorPage", () => {
     expect(((patchCalls[1]![1] as RequestInit).headers as Headers).get("If-Match")).toBe(`"${OTHER_HASH}"`);
   });
 
-  it.each(["passed", "failed", "refresh-error", "check-error", "edit-during-confirmation"])(
+  it.each(["passed", "refresh-error", "check-error", "edit-during-confirmation"])(
     "updates document state after a fact is used: %s",
     async (outcome) => {
       let confirmed = false;
@@ -589,8 +576,6 @@ describe("DraftEditorPage", () => {
       const confirmation = new Promise<Response>((resolve) => {
         finishConfirmation = resolve;
       });
-      const issues =
-        outcome === "failed" ? [{ code: "UNSUPPORTED", group: "facts", hard: true, message: "Still unsupported" }] : [];
       const fetchMock = vi.fn((input: unknown, init?: RequestInit) => {
         const url = String(input);
         if (url.endsWith("/use")) {
@@ -627,7 +612,7 @@ describe("DraftEditorPage", () => {
         if (url === `${DOC_PATH}/check`) {
           if (outcome === "check-error" && !retry) return Promise.resolve(jsonResponse({}, 503));
           checked = true;
-          return Promise.resolve(checkResponse(hashAt(version), outcome !== "failed", issues));
+          return Promise.resolve(checkResponse(hashAt(version)));
         }
         if (url === DOC_PATH) {
           if (confirmed && outcome === "refresh-error" && !retry) return Promise.resolve(jsonResponse({}, 503));
@@ -638,14 +623,14 @@ describe("DraftEditorPage", () => {
                   sections: [
                     {
                       name: "Core Skills",
-                      claims: [{ ...firstClaim(), claim_type: "pending", fact_ids: [], text: wording }],
+                      claims: [{ ...firstClaim(), claim_type: "written", fact_ids: [], text: wording }],
                     },
                   ],
                 },
                 {
                   document_hash: hashAt(version),
-                  content_check: checked ? (outcome === "failed" ? "failed" : "passed") : "none",
-                  content_report: checked ? { passed: outcome !== "failed", groups: {}, evidence: {}, issues } : null,
+                  content_check: checked ? "passed" : "none",
+                  content_report: checked ? { passed: true, groups: {}, evidence: {}, issues: [] } : null,
                 },
               ),
               200,
@@ -665,10 +650,10 @@ describe("DraftEditorPage", () => {
       });
       vi.stubGlobal("fetch", fetchMock);
       renderPage();
-      fireEvent.click(await screen.findByRole("button", { name: "השארה" }));
+      fireEvent.click(await screen.findByRole("button", { name: "נכתב ידנית" }));
       fireEvent.click(await screen.findByText("הפיכת הטקסט לעובדה"));
       if (outcome === "edit-during-confirmation") {
-        fireEvent.click(screen.getByRole("button", { name: "עריכה" }));
+        fireEvent.click(screen.getByRole("button", { name: "עריכת השורה" }));
         fireEvent.change(await screen.findByDisplayValue(wording), { target: { value: "Saved before confirmation." } });
       }
       fireEvent.click(await screen.findByRole("button", { name: "שימוש בעובדה בשורה" }));
@@ -688,19 +673,15 @@ describe("DraftEditorPage", () => {
         fireEvent.click(retryButton);
         await waitFor(() => expect(screen.queryByRole("button", { name: "ניסיון נוסף לעדכון מצב הטיוטה" })).toBeNull());
       }
-      /* A failed check is reported beside the lines; a passing one says so where the
-         approval waits. */
-      if (outcome === "failed") await screen.findByRole("heading", { name: "נדרשים תיקונים בקובץ" });
-      else await screen.findByText(/^הבדיקה (הושלמה בהצלחה|עברה על הגרסה המוצגת)/);
+      await screen.findByText(/^הבדיקה הושלמה/);
       const request = fetchMock.mock.calls.find((call) => String(call[0]) === `${DOC_PATH}/check`);
       expect(JSON.parse(String(request![1]!.body))).toEqual({
         expected_document_hash: hashAt(outcome === "edit-during-confirmation" ? 6 : 4),
       });
       if (outcome === "edit-during-confirmation")
         expect(screen.getByDisplayValue("Edited during confirmation.")).toBeInTheDocument();
-      if (outcome === "failed") expect(screen.getByText("Still unsupported")).toBeInTheDocument();
-      // Using the fact alone never relinks or authorizes this pending claim.
-      expect(screen.getByText("ללא ביסוס")).toBeInTheDocument();
+      // Using the fact alone never relinks this line.
+      expect(screen.getByText("נכתב ידנית")).toBeInTheDocument();
       expect(fetchMock.mock.calls.filter((call) => String(call[0]).endsWith("/use"))).toHaveLength(1);
       expect(
         fetchMock.mock.calls.some(
@@ -958,7 +939,7 @@ describe("DraftEditorPage regeneration", () => {
     fireEvent.click(screen.getByRole("button", { name: "יצירה מחדש של השורה" }));
 
     /* The overlay, not the route: the editor's own heading is still on screen under it. */
-    expect(await screen.findByRole("heading", { name: "הרצת ניסוח או בדיקה של שורה" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "הרצת ניסוח מחדש של שורה" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "טיוטת קורות החיים" })).toBeInTheDocument();
     const call = fetchMock.mock.calls.find((entry) => String(entry[0]).endsWith("/regenerate-claim"));
     /* The document's hash is its whole identity: a save landing mid flight changes it, so
@@ -967,7 +948,6 @@ describe("DraftEditorPage regeneration", () => {
     expect(JSON.parse(String((call?.[1] as RequestInit | undefined)?.body))).toEqual({
       expected_document_hash: HASH,
       claim_id: "c-1",
-      keep_text: false,
     });
     expect(((call?.[1] as RequestInit | undefined)?.headers as Headers | undefined)?.get("Idempotency-Key")).toBe(
       `${HASH}:c-1`,
@@ -1019,51 +999,6 @@ describe("DraftEditorPage regeneration", () => {
     await screen.findByText("Owned the CRM migration.");
     finishOperation(jsonResponse(completed));
     await waitFor(() => expect(documentReads).toBeGreaterThanOrEqual(2));
-  });
-
-  it.each([
-    ["still holds the refused wording", "Claimed ten years of CRM work.", true],
-    ["no longer holds it", "Owned the CRM migration.", false],
-  ])("keeps a refused review's status row only while the line %s", async (_case, refusedText, shown) => {
-    const refused: Operation = {
-      id: "op-review",
-      application_id: "app-1",
-      operation_type: "regenerate_claim",
-      status: "failed",
-      phase: "completed",
-      is_terminal: true,
-      available_actions: ["retry"],
-      outputs: [],
-      message: "",
-      created_at: "2026-08-24T07:00:00Z",
-      failure_code: "CLAIM_REVIEW_UNSUPPORTED",
-      failure_reason: {
-        code: "claim_review",
-        claims: [
-          {
-            claim_id: "c-1",
-            section: "Core Skills",
-            text: refusedText,
-            verdict: "unsupported",
-            sources: [{ fact_id: "f-1", meaning: "Owned the CRM migration.", rendering: "Owned the CRM migration." }],
-          },
-        ],
-      },
-    };
-    const outline = baseOutline();
-    outline.sections[0]!.claims[0] = { ...outline.sections[0]!.claims[0]!, text: "Claimed ten years of CRM work." };
-    stubReads({
-      detail: () => jsonResponse(detail({ latest_operation: refused })),
-      operation: () => jsonResponse(refused),
-      document: () => jsonResponse(draft(outline)),
-    });
-
-    renderPage();
-
-    await screen.findByText("Claimed ten years of CRM work.");
-    const row = screen.queryByRole("button", { name: /· נכשלה.*פירוט ההרצה/ });
-    if (shown) expect(row).toBeInTheDocument();
-    else expect(row).not.toBeInTheDocument();
   });
 
   it("withholds regeneration while an edit is still unsaved, and says why", async () => {

@@ -1,7 +1,7 @@
-"""§15 `check_document` and `approve_document`: validate, then stamp.
+"""§15 `check_document` and `approve_document`: check, then stamp.
 
 Approval is the check plus a stamp, so both commands share one service: the same
-inputs, the same validation, and the same result.
+inputs, the same report, and the same result.
 """
 
 from __future__ import annotations
@@ -20,21 +20,21 @@ from ...ports.analysis_plans import AnalysisContextSourceReader, AnalysisKnowled
 from ...ports.application_intake import AuditLogWriter
 from ...ports.documents import DocumentStore
 from ..documents import (
+    check_content,
     current_basis,
     load_knowledge,
     read_document_source,
     refuse_deleted,
     require_hash,
-    validate_document,
 )
 
 
 class DraftReviewService:
     """§15: the content check, and approval on top of it.
 
-    `check_document` runs the validation contract and stores its report whether or
-    not it passed. `approve_document` runs the same validation and, when it passes,
-    stamps the approval in the same write, under the document row lock.
+    `check_document` stores the report. `approve_document` runs the same check and
+    stamps the approval in the same write, under the document row lock. The report holds
+    warnings only, so no finding withholds an approval.
     """
 
     def __init__(
@@ -62,7 +62,6 @@ class DraftReviewService:
             document_hash=document.document_hash,
             preparation_state=preparation_state(document, knowledge_basis),
             content_check=content_check(document, knowledge_basis),
-            passed=report.passed,
             report=report,
             approved_at=(
                 document.approved_at if document.approved_basis == knowledge_basis else None
@@ -90,12 +89,10 @@ class DraftReviewService:
         return cls._result(document, approval_basis, report)
 
     def check_document(self, actor: Actor, command: CheckDocumentCommand) -> DocumentCheckResult:
-        """§15: run the validation contract and store `content_report`, `passed`, basis.
+        """§15: run the content check and store its report and basis.
 
-        `passed=false` is an outcome, not an error: the report is stored either way,
-        because a failed check is exactly the evidence the user needs. A validator
-        that could not execute is an application/infrastructure error and stores
-        nothing. No provider is called.
+        A check that could not execute is an application/infrastructure error and
+        stores nothing. No provider is called.
         """
         with self.transactions.read() as tx:
             source = read_document_source(
@@ -106,7 +103,7 @@ class DraftReviewService:
         if source.document.content is None:
             raise PreconditionFailed("the document has no content to check yet")
         knowledge = load_knowledge(self.knowledge, actor)
-        report = validate_document(source, knowledge)
+        report = check_content(source, knowledge)
         checked = current_basis(source.document, knowledge)
         with self.transactions.write() as tx:
             updated = self.documents.stamp_check(
@@ -122,12 +119,9 @@ class DraftReviewService:
     def approve_document(
         self, actor: Actor, command: ApproveDocumentCommand
     ) -> DocumentCheckResult:
-        """§15: run `check_document`'s validation and approve in one action.
+        """§15: run `check_document`'s check and approve in one action.
 
-        The report and `checked_basis` are always stored when the check runs;
-        `approved_basis` and `approved_at` only when the report passed. A review
-        reason or other blocker is refused with a precondition naming it, before
-        anything is written. Approving a document already approved at its current
+        Whatever the report warns about, the document is approved. Approving a document already approved at its current
         basis returns that approval: `approved_at` is not rewritten and no audit
         record is appended.
         """
@@ -145,7 +139,7 @@ class DraftReviewService:
         existing = self._existing_approval(document, approval_basis)
         if existing is not None:
             return existing
-        report = validate_document(source, knowledge)
+        report = check_content(source, knowledge)
         now = utc_now()
         with self.transactions.write() as tx:
             locked = self.documents.lock_document(tx, command.application_id)
@@ -164,7 +158,7 @@ class DraftReviewService:
                 approval_basis,
                 updated_at=now,
             )
-            if report.passed and locked.approved_basis != approval_basis:
+            if locked.approved_basis != approval_basis:
                 updated = self.documents.stamp_approval(
                     tx,
                     command.application_id,

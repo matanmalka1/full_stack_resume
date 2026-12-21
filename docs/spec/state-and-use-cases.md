@@ -119,15 +119,14 @@ A newer analysis or edited job text does not change the PreparationState; it is 
 
 ```text
 none        no document, content IS NULL, or checked_basis IS NULL
-outdated    checked_basis != basis
-failed      checked_basis == basis AND passed = false
-passed      checked_basis == basis AND passed = true
+outdated    checked_basis != basis, or passed = false
+passed      checked_basis == basis
 ```
 
-An outdated report is still returned for display; it authorizes nothing.
-
-*Decided, not built (U2):* `failed` goes. A check of the current basis is `passed`,
-with or without warnings.
+A check of the current basis is `passed`, with or without warnings. `passed = false`
+remains only on documents checked while a check could fail; it reads as `outdated`, and its
+report is not returned. Any other outdated report is still returned for display; it
+authorizes nothing.
 
 ## 6. Why nothing goes stale
 
@@ -182,7 +181,7 @@ Application detail and every list row return:
   "approved_at": null,
   "last_render_error": null,
   "available_actions": ["edit", "regenerate_section", "regenerate_claim", "check"],
-  "blocked_actions": [{"action": "approve", "reasons": ["VALIDATION_FAILED"]}],
+  "blocked_actions": [],
   "recommended_action": "check"
 }
 ```
@@ -225,7 +224,6 @@ An allowed action is available unless a blocker withholds it:
 | `GAP_QUESTIONS_IN_PROGRESS` | `ask_gap_questions`, while an `ask_gap_questions` is the active Operation |
 | `WRITING_REVIEW_IN_PROGRESS` | `review_writing`, while a `review_writing` is the active Operation |
 | `DOCUMENT_OPERATION_IN_PROGRESS` | `build_from_analysis`, `create_draft`, `edit`, `regenerate_section`, `regenerate_claim`, `review_writing`, `check`, `approve`, `render`, while a `create_draft`, `regenerate_section`, `regenerate_claim`, or `render_document` is queued or running |
-| `VALIDATION_FAILED` | `approve`, while `content_check = failed` (*Decided, not built (U2):* goes) |
 | `JOB_TEXT_CHANGED` | `create_draft`, while the document's analysis read a job text other than the current one |
 
 `download_pdf` has no blocker.
@@ -297,10 +295,10 @@ call, and nothing else is blocked.
 - `PRECONDITION_FAILED`: the document, Application, or Knowledge is not in an accepted
   state. `INFRASTRUCTURE_FAILED`: database, file storage, or policy files failed.
   `VALIDATION_EXECUTION_FAILED`: unexpected engine error.
-- `CLAIM_REVIEW_UNCERTAIN` / `CLAIM_REVIEW_UNSUPPORTED`: the reviewer could not
-  establish support, or found the wording exceeds the facts. `INVALID_OUTPUT`: output
-  the schema refuses. A writing Operation fails with these only when every line was
-  withheld; otherwise it succeeds with `withheld_claims`.
+- `INVALID_OUTPUT`: output the schema refuses, or a writing answer with no usable line
+  (product-spec §10).
+- `CLAIM_REVIEW_UNCERTAIN` / `CLAIM_REVIEW_UNSUPPORTED`: history only. Operations recorded
+  them while AI wording had to pass a support review; no Operation fails with them now.
 
 An Operation's output is what it activated (`job_analysis`, `cv_document`, one
 `gap_question` per question asked or per interview turn that asked a follow-up, or
@@ -309,20 +307,10 @@ cancelled Operations have none. Every provider attempt is in the AI call log, ke
 by Operation.
 
 The Operation read returns status, phase, message, timestamps, failure code, failure
-detail, structured `failure_reason`, `withheld_claims`, `page_fit`, retry reference, cancellation
+detail, structured `failure_reason`, `page_fit`, retry reference, cancellation
 state, outputs, provider/model/effort, summed usage and cost (NULL if any attempt's
 value is unknown, except attempts never delivered), and `available_actions` (`cancel`,
 `retry`). Clients explain failures from `failure_reason`, not the text.
-
-**Claim review reason.** For `CLAIM_REVIEW_*` failures, for `INVALID_OUTPUT` where a
-`supported` answer failed the deterministic evidence check, and for `withheld_claims` on
-a success, `failure_reason` has `code=claim_review` and `claims`, one per refused line:
-claim ID, section, preceding heading, proposed text, verdict, each cited fact's ID,
-meaning, and rendering as read, the reviewer's `rationale` (nullable), and `problems`
-(failed check codes, for verdict `unattested`). A line refused before review (fact
-outside the pool, no linked fact, edit-path refusal) has verdict `refused`. This is
-recorded at the time and never reconstructed. `withheld_claims` is NULL except on
-succeeded writing Operations.
 
 **Fact draft reason.** A `draft_gap_fact` whose wording adds to the answers fails with
 `INVALID_OUTPUT` and `failure_reason` `code=fact_draft`: `problems` (`unsupported-number`,
@@ -333,13 +321,12 @@ and named terms the wording carried and no answer did (§13a).
 (`fits`, `trimmed`, `over`, or `unavailable`), the last page count measured (`pages`,
 NULL if none), the Profile's `maximum`, and `trimmed`, one entry per line dropped to fit
 - claim ID, section, preceding heading, and text as it read before it was dropped
-(product-spec §10). A dropped line is removed from `withheld_claims`. Recorded at the
+(product-spec §10). Recorded at the
 time, never reconstructed. `page_fit` is NULL on every other Operation, on any
 Operation that did not succeed, and on one cancelled before activation.
 
-*Decided, not built:* `withheld_claims` and the claim review reason go (U2). `page_fit`
-lists lines proposed for removal instead of lines removed, and the draft is written
-untrimmed (U13).
+*Decided, not built (U13):* `page_fit` lists lines proposed for removal instead of lines removed, and the draft is written
+untrimmed.
 
 ## 12. Application commands
 
@@ -494,16 +481,13 @@ null `operation_id`. Works on deleted Applications, like every read.
 
 ## 14. Document commands
 
-### Wording evidence
+### Wording
 
-A claim is supported by canonical, extractive, or presentation proof, or by complete
-reviewed evidence (product-spec §10.1). AI wording is reviewed line by line; failing
-lines are withheld (§11). Unsupported manual text is saved as a pending claim and
-cannot pass the check.
-
-*Decided, not built (U2):* no proof and no review gate. AI wording is linked to the
-facts it was written from; manual text is saved as written, linked or not, and never
-blocks approval.
+AI wording is linked to the facts it was written from. The user's text is saved as
+written, linked or not. A stored claim's `claim_type` says how its text came to be:
+`canonical`, `composite`, or `derived` from its facts, `written` anew by the AI or the
+user, or the `headline`. Content stored earlier may hold `reviewed` or `pending`; both
+read as `written`.
 
 ### `read_document(application_id)`
 
@@ -539,16 +523,16 @@ rendering fails with `MISSING_FACT_RENDERING`.
 
 Synchronous autosave. Patch: `claim_edits` (text, fact IDs, template),
 `claim_removals`, `claim_additions` (section + text), `claim_orders` (full order per
-section). Returns the new `document_hash`; mismatch is 409. Unauthorized free text is
-saved as a pending claim with a reason. Headline and contacts are structural. Editing an
+section). Returns the new `document_hash`; mismatch is 409. Free text is saved as
+written, with the fact links the patch names or none. Headline and contacts are structural. Editing an
 approved or Ready document returns it to draft.
 
 ### `regenerate_section` / `regenerate_claim`
 
 Operations against `expected_document_hash`, a section or claim, and an optional
 instruction (404 if unknown). They reword already-linked facts and do not choose new
-ones. `regenerate_claim` with `keep_text` reviews the claim as written; it requires a
-pending claim linked to at least one fact.
+ones. A claim that links no fact cannot be regenerated (`PRECONDITION_FAILED`, 412);
+`regenerate_section` leaves such claims as they are.
 
 *Decided, not built (U10):* the instruction is the user's own words, recorded in the AI
 call log. A document chat proposes changes only through these two Operations; it keeps
@@ -570,9 +554,9 @@ template before any CV exists. It reads no user's data.
 ### `check_document(application_id, expected_document_hash)`
 
 Synchronous, no provider. Validates current content against its analysis and current
-Knowledge, and stores `content_report`, `passed`, and `checked_basis`, also when it
-fails. Content bound to another Application, analysis, or job text fails as
-`document-binding-mismatch`. A validator crash stores nothing.
+Knowledge, and stores `content_report` and `checked_basis`. The report holds
+warnings only. Content bound to another Application, analysis, or job text is refused
+(`LINEAGE_BROKEN`). A validator crash stores nothing.
 
 The report holds issues, evidence, and validator versions.
 
@@ -581,18 +565,15 @@ The report holds issues, evidence, and validator versions.
 1. Refuses a deleted Application, a hash mismatch, or `content IS NULL`.
 2. If `approved_basis` and `checked_basis` already equal the basis, returns the existing
    approval unchanged.
-3. Refuses with the first review reason (412).
-4. Validates; under the document row lock stores the report and `checked_basis`, and —
-   only if it passed — `approved_basis`, `approved_at`, and an audit record.
-
-A failed check is `200` with `passed = false`.
+3. Runs the content check; under the document row lock stores the report,
+   `checked_basis`, `approved_basis`, `approved_at`, and an audit record.
 
 ## 16. Rendering commands
 
 ### `render_document(application_id, expected_document_hash)`
 
-Operation. At queue time requires the hash, `preparation_state = approved` (else
-`DOCUMENT_NOT_APPROVED`, 412), and no review reason. Execution revalidates, writes HTML,
+Operation. At queue time requires the hash and `preparation_state = approved` (else
+`DOCUMENT_NOT_APPROVED`, 412). Execution writes HTML,
 renders the PDF with Playwright Chromium to a per-attempt path, and checks geometry,
 page count, PDF/ATS text (coverage, and each date range extracted as one run), links,
 direction, and filename metadata.
@@ -774,7 +755,7 @@ Everything maps to `/api/v1`; `openapi/openapi.json` lists the routes.
 | `403` | refused Origin or Host (`ORIGIN_NOT_ALLOWED`); never for another user's record |
 | `404` | unknown record (`UNKNOWN_RECORD`), including another user's record and a document not yet created |
 | `409` | state conflict: hash, notes, or settings mismatch; deleted Application; job text changed; idempotency-key reuse |
-| `412` | precondition, blocker, review reason, intake refusal, lineage or Knowledge refusal |
+| `412` | precondition, blocker, intake refusal, lineage or Knowledge refusal |
 | `413` | body too large |
 | `422` | request does not match the schema (`REQUEST_VALIDATION_FAILED`) |
 | `429` | sign-in rate limit (`RATE_LIMITED`), with `Retry-After` |

@@ -160,9 +160,8 @@ operations = Table(
     Column("failure_code", Text),
     Column("safe_failure_detail", Text),
     Column("failure_reason", JSONB),
-    # Lines a succeeded writer Operation withheld (each kept its prior wording), with
-    # the refused wording and the sources read - the success-side twin of a
-    # `claim_review` failure reason.
+    # Lines a writer Operation withheld while wording had to be proven. History only:
+    # nothing writes or reads it any more, and the rows that hold it are kept.
     Column("withheld_claims", JSONB),
     # How a succeeded `create_draft` was fitted to its page limit, and the lines it
     # dropped to get there.

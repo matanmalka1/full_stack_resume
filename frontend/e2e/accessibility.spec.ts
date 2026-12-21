@@ -112,7 +112,6 @@ test.describe("accessibility", () => {
           text: "Account Manager",
           claim_type: "headline",
           fact_ids: [],
-          pending_reason: null,
         },
         contacts: [
           {
@@ -121,7 +120,6 @@ test.describe("accessibility", () => {
             text: "candidate@example.com",
             claim_type: "canonical",
             fact_ids: ["f-mail"],
-            pending_reason: null,
           },
         ],
         sections: [
@@ -134,7 +132,6 @@ test.describe("accessibility", () => {
                 text: "Owned the CRM migration.",
                 claim_type: "canonical",
                 fact_ids: ["f-1"],
-                pending_reason: null,
               },
             ],
           },

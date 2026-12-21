@@ -36,7 +36,6 @@ class DocumentState(StrEnum):
 class ContentCheck(StrEnum):
     NONE = "none"
     OUTDATED = "outdated"
-    FAILED = "failed"
     PASSED = "passed"
 
 
@@ -136,9 +135,11 @@ def current_approved_at(document: CVDocument | None, state: PreparationState) ->
 def content_check(document: CVDocument | None, current_basis: str | None) -> ContentCheck:
     if document is None or document.content is None or document.checked_basis is None:
         return ContentCheck.NONE
-    if document.checked_basis != current_basis:
+    # A check reports warnings and never fails, so a stored failure is a report from when
+    # it could: it no longer says anything about the document, and is checked again.
+    if document.checked_basis != current_basis or not document.passed:
         return ContentCheck.OUTDATED
-    return ContentCheck.PASSED if document.passed else ContentCheck.FAILED
+    return ContentCheck.PASSED
 
 
 def preparation_state(document: CVDocument | None, current_basis: str | None) -> PreparationState:

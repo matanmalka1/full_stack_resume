@@ -87,7 +87,7 @@ def test_choosing_a_template_keeps_the_approval_and_outdates_the_render(
     ingested, _ = seed_document(services, "Template Co")
     application_id = ingested.application_id
     seed_draft(services, application_id)
-    assert approve_active_draft(services, application_id).passed
+    assert approve_active_draft(services, application_id).report.passed
     assert _render(services, application_id).validation.passed
     approved = stored_document(services, application_id)
 

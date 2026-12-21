@@ -58,7 +58,7 @@ alembic/            schema revisions
 ### 3.1 Domain
 
 Entities, value objects, lifecycle and transition rules, validation, the draft frame,
-claim-review evidence checks, and Ready qualification. It imports no FastAPI,
+and Ready qualification. It imports no FastAPI,
 SQLAlchemy, psycopg, filesystem paths, Playwright, provider code, or runtime config.
 Serialized documents are Pydantic models.
 
@@ -309,9 +309,8 @@ used for that user's calls instead of the system's; calls on the system's keys c
 cost estimate against the user's monthly cap before they are sent, from a price table
 per model.
 
-Provider output passes schema validation and engine checks before becoming state. The
-claim-review evidence check (`domain/claim_review.py`) runs at activation and again at
-approval.
+Provider output passes schema validation and engine checks before becoming state. An AI
+line is applied only when it links facts the task was given (product-spec §10).
 
 **Analysis contract.** Requirement identity is the normalized job-text hash plus the
 requirement's normalized text under an identity-algorithm version; the prompt version

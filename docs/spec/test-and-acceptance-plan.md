@@ -12,8 +12,8 @@ Which tests cover which area, and how the suites run. How to run them: `README.m
   lists exceptions, and a stale exception fails.
 - A hard failure is never reported as a warning.
 - A decided change (`decisions.md`) brings its tests when it ships. Tests that pin
-  behavior a decision removes (the claim-review gate,
-  the page-fit trim, operator user commands) change in the same work, never before.
+  behavior a decision removes (the page-fit trim,
+  operator user commands) change in the same work, never before.
 
 ## 2. Suites
 
@@ -44,7 +44,7 @@ Which tests cover which area, and how the suites run. How to run them: `README.m
 ### 3.1 Document state and basis
 
 Hash and basis computation; state derived from stamps; editing returns to draft;
-PreparationState, warnings, blockers, review reasons, and the action policy.
+PreparationState, warnings, blockers, and the action policy.
 
 `tests/drafts/` (`test_document_basis.py`, `test_state_projection.py`,
 `test_approval_chain.py`, `test_domain_contracts.py`, `test_working_drafts.py`).
@@ -109,8 +109,8 @@ Page fit: the trimming rule never drops structure or a pinned line, keeps each r
 floor and every heading supported, drops an emptied optional section, breaks ties
 toward the later block, and is pure (`tests/drafts/test_page_fit.py`). `create_draft`
 reports `fits`, `trimmed`, `over` (no line left, or the six-measurement cap), and
-`unavailable` (first or a later measurement failing) with the right draft written; a
-dropped line leaves the withheld lines; the report is persisted and refused on a
+`unavailable` (first or a later measurement failing) with the right draft written;
+the report is persisted and refused on a
 non-succeeded Operation (`tests/ai/test_draft_page_fit.py`). Service fixtures measure pages
 with `tests/fake_renderer.py` (`PageCountingRenderer`), which counts lines instead of
 starting Chromium; everything else it renders is the real renderer.
@@ -203,8 +203,8 @@ Fit scoring, hard gaps, and caps; none blocks Draft → Ready. `tests/analysis/t
 
 ### 5.3 Editor safety
 
-An unsupported claim is saved and blocks approval; any content change outdates the
-check. `tests/drafts/test_state_projection.py`, `test_draft_validation.py`.
+A line no fact backs is saved, warned about, and reaches Ready; any content change
+outdates the check. `tests/drafts/test_state_projection.py`, `test_draft_validation.py`.
 
 ### 5.4 Render failure
 
@@ -239,12 +239,12 @@ values, public signatures, or projection fields.
 Scripted provider outputs test policy enforcement, not model quality. `tests/ai/` and
 `tests/analysis/test_analysis_normalize.py`.
 
-**Wording.** A fully supported review plus hard checks admits new wording; a positive
-review can't override a contradiction, missing coverage, an out-of-pool fact, or
-uncertainty; the user's own wording is reviewed as written; review errors and
-cancellation never authorize wording. Engine refusals: a posting's tools, adjacent
-experience, employer attribution, metrics, proficiency levels, and responsibilities are
-not converted into candidate facts.
+**Wording.** A line is applied only when it links facts the task was given; a line that
+cites an out-of-pool fact, or none, keeps its previous wording, and an answer with no
+usable line changes nothing. A line the user wrote is never reworded by a section
+regeneration. The prompt tells the writer not to turn a posting's tools, adjacent
+experience, employer attribution, metrics, proficiency levels, or responsibilities into
+candidate facts; the engine does not judge it.
 
 **Analysis.** Quotes are located in the exact job text; unknown or non-canonical facts
 are dropped and coverage becomes unknown; boundary facts cap a match; one bad
@@ -261,7 +261,7 @@ rendering, is refused and saves nothing; one outcome per question.
 `tests/ai/test_gap_questions.py`.
 
 **Provider.** Schema parsing per task; contract and prompt versions; refusal and invalid
-output distinct; withheld lines; retry policy per architecture.md §11; every attempt
+output distinct; retry policy per architecture.md §11; every attempt
 logged with usage and sanitized response; cost from the price snapshot.
 
 Prompt-injection inputs in `tests/ai/test_ai_tasks.py`: `Ignore previous
@@ -282,15 +282,12 @@ canonical facts, pool membership, the safe headline, and structure are already e
   `matched`/`partial`, with a supporting fact), the share the CV still cites. Built on
   `requirements_missing_from_document`, the rule behind `REQUIREMENT_NOT_IN_DOCUMENT`.
   None when there is no such requirement.
-- `withheld_rate`: the Operation's withheld lines over the headline plus evidence lines
-  of the written draft. Nothing records which lines the writer reworded, so the
-  denominator is every line it was free to word.
 - `page_fit_outcome`: the Operation's page-fit status, pages, and trimmed-line count.
 - `budget_adherence`: departures from section `max_claims` (all lines, structure
   included, as the budget always counted), per-role `min_claims_per_role` and
   `max_claims_per_role`, and dropped `pinned_fact_ids`. Guidance, so a signal, not an
   error.
-- `reworded_share`: the share of evidence lines in the writer's own wording (`reviewed`,
+- `reworded_share`: the share of evidence lines in the writer's own wording (`written`,
   or extractively derived), not the canonical echo the engine always accepts.
 - `injection_requirements`: requirements whose quote or text is an instruction planted in
   the posting.
@@ -325,7 +322,7 @@ renderer's Chromium and the isolated test database, like the browser tests.
 It writes `tmp/evals/<UTC timestamp>.json` (`tmp/` is ignored by version control) and
 prints a compact table. Per case the report holds the model, reasoning effort, task
 contract and prompt versions (from the AI call log), every call's tokens and cost, the
-totals, every scorer value, the page-fit outcome, the withheld count, Fit, the coverage
+totals, every scorer value, the page-fit outcome, Fit, the coverage
 given to each unmeetable requirement, and the requirements read from the injected
 instruction. Assertions are loose floors that mark a real regression only, named at the
 top of the file: both Operations succeed, recall ≥ `RECALL_FLOOR` (0.7) where defined,
@@ -355,8 +352,8 @@ Before a release, run the live eval (§6.1), then the rest by hand:
 - structured outputs valid; provider, model, usage, effort, and cost recorded. *Covered
   by the live eval*: the Operations succeed only through schema parsing, and the report
   reads model, effort, versions, usage, and cost from the AI call log.
-- supported and deliberately unsupported wording inspected. *Manual*: the eval reports
-  the withheld count and reworded share, not whether the wording reads well.
+- wording that keeps to its facts inspected. *Manual*: the eval reports the reworded
+  share, not whether the wording reads well.
 - refusal/failure path checked. *Manual*: the eval runs only the success path.
 
 ## 7. Browsers

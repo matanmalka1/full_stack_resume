@@ -103,6 +103,15 @@ def _phase(connection: Connection, record: dict[str, Any]) -> OperationPhase:
     return stored
 
 
+def _current_reason(stored: Any) -> Any:
+    """The stored reason, unless it is one no reader explains any more.
+
+    Operations that failed while wording had to be proven keep the refused lines in
+    their row; the failure code and its detail still say what happened.
+    """
+    return None if stored is not None and stored.get("code") == "claim_review" else stored
+
+
 def _operation_record(row: Any, connection: Connection) -> PersistedOperation:
     if row is None:
         raise UnknownRecord("operation does not exist")
@@ -134,8 +143,7 @@ def _operation_record(row: Any, connection: Connection) -> PersistedOperation:
         cancellation_requested_at=record["cancellation_requested_at"],
         failure_code=record["failure_code"],
         safe_failure_detail=record["safe_failure_detail"],
-        failure_reason=record["failure_reason"],
-        withheld_claims=record["withheld_claims"],
+        failure_reason=_current_reason(record["failure_reason"]),
         page_fit=record["page_fit"],
         writing_review=record["writing_review"],
         technical_log_reference=record["technical_log_reference"],

@@ -16,8 +16,6 @@ from ...domain.facts import FactStore
 from ..operations import WritingReviewReport
 from .views_prep import (
     BuiltWithView,
-    ClaimReviewAssertionView,
-    ClaimReviewEvidenceView,
     DocumentView,
     DraftClaimView,
     DraftFactView,
@@ -65,27 +63,12 @@ def application_view(
 
 
 def _claim_view(claim: Any) -> DraftClaimView:
-    review_evidence = None
-    if claim.review_evidence is not None:
-        review_evidence = ClaimReviewEvidenceView(
-            policy_version=claim.review_evidence.policy_version,
-            assertions=[
-                ClaimReviewAssertionView(
-                    claim_quote=assertion.claim_quote,
-                    fact_ids=list(assertion.fact_ids),
-                    source_quotes=list(assertion.source_quotes),
-                )
-                for assertion in claim.review_evidence.assertions
-            ],
-        )
     return DraftClaimView(
         claim_id=claim.claim_id,
         style=claim.style,
         text=claim.text,
-        claim_type=claim.claim_type,
+        claim_type=claim.current_type,
         fact_ids=list(claim.fact_ids),
-        pending_reason=claim.pending_reason,
-        review_evidence=review_evidence,
     )
 
 
@@ -160,7 +143,8 @@ def document_view(
         facts=document_facts_view(document.content, facts, language),
         preparation_state=preparation_state,
         content_check=content_check,
-        content_report=document.content_report,
+        # A report from when a check could fail says nothing about the document now.
+        content_report=document.content_report if document.passed else None,
         approved_at=current_approved_at(document, preparation_state),
         last_render_error=document.last_render_error,
         writing_review=writing_review,

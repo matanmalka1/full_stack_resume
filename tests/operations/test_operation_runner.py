@@ -923,7 +923,7 @@ def test_a_failed_render_keeps_the_approval_and_a_retry_reaches_ready(
         ApproveDocumentCommand(
             application_id=application_id, expected_document_hash=document_hash, client="web"
         ),
-    ).passed
+    ).report.passed
 
     working = rendering_adapter.render_pdf
 
@@ -971,7 +971,7 @@ def test_a_failed_render_keeps_the_approval_and_a_retry_reaches_ready(
             expected_document_hash=changed.document_hash,
             client="web",
         ),
-    ).passed
+    ).report.passed
     retried = services.operation_lifecycle.retry(
         actor_of(services), queued.id, idempotency_key=new_id()
     )
@@ -1060,7 +1060,7 @@ def test_successful_rerender_discards_superseded_files(ready_application):
         ApproveDocumentCommand(
             application_id=app_id, expected_document_hash=edited.document_hash, client="web"
         ),
-    ).passed
+    ).report.passed
     services.rendering.render(
         actor_of(services),
         RenderCommand(application_id=app_id, expected_document_hash=edited.document_hash),

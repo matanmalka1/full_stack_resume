@@ -1136,7 +1136,7 @@
       },
       "CaptureClaimFactRequest": {
         "additionalProperties": false,
-        "description": "A fact created from an unsupported manual claim in the document.\n\nThe claim's exact text is copied without AI rewriting, so `renderings` is\nabsent: the English rendering comes from the claim itself. Everything the\nclaim cannot supply - meaning, tags - is explicit input.",
+        "description": "A fact created from a line the user wrote in the document.\n\nThe claim's exact text is copied without AI rewriting, so `renderings` is\nabsent: the English rendering comes from the claim itself. Everything the\nclaim cannot supply - meaning, tags - is explicit input.",
         "properties": {
           "application_id": {
             "title": "Application Id",
@@ -1239,7 +1239,7 @@
       },
       "ClaimAdditionRequest": {
         "additionalProperties": false,
-        "description": "One manually written line to append to a named section.\n\nIt is saved as a `pending` claim, exactly like free text an edit could not\nauthorize: resolved by linking it to a fact, editing it into wording a\nfact does authorize, or removing it.",
+        "description": "One manually written line to append to a named section.\n\nIt is saved as written, linked to no fact, and blocks nothing.",
         "properties": {
           "section": {
             "maxLength": 200,
@@ -1261,7 +1261,7 @@
       },
       "ClaimPatchRequest": {
         "additionalProperties": false,
-        "description": "One claim's replacement content.\n\nFree text with no fact behind it is accepted and saved as a pending claim\ncarrying the reason it could not be authorized; it is never discarded.",
+        "description": "One claim's replacement content.\n\nFree text is saved as written, with the facts named here linked to it - or none.\nIt blocks nothing.",
         "properties": {
           "claim_id": {
             "title": "Claim Id",
@@ -1315,113 +1315,10 @@
         "title": "ClaimPatchRequest",
         "type": "object"
       },
-      "ClaimReviewAssertionResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "claim_quote": {
-            "title": "Claim Quote",
-            "type": "string"
-          },
-          "fact_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Fact Ids",
-            "type": "array"
-          },
-          "source_quotes": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Source Quotes",
-            "type": "array"
-          }
-        },
-        "required": [
-          "claim_quote",
-          "fact_ids",
-          "source_quotes"
-        ],
-        "title": "ClaimReviewAssertionResponse",
-        "type": "object"
-      },
-      "ClaimReviewEvidenceResponse": {
-        "additionalProperties": false,
-        "description": "User-facing proof excerpts, without provider artifact IDs or input hashes.",
-        "properties": {
-          "assertions": {
-            "items": {
-              "$ref": "#/components/schemas/ClaimReviewAssertionResponse"
-            },
-            "title": "Assertions",
-            "type": "array"
-          },
-          "policy_version": {
-            "title": "Policy Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "policy_version",
-          "assertions"
-        ],
-        "title": "ClaimReviewEvidenceResponse",
-        "type": "object"
-      },
-      "ClaimReviewReason": {
-        "additionalProperties": false,
-        "description": "Inactive proposed wording and exact sources; never approval evidence.",
-        "properties": {
-          "claims": {
-            "items": {
-              "$ref": "#/components/schemas/RejectedClaimReview"
-            },
-            "title": "Claims",
-            "type": "array"
-          },
-          "code": {
-            "const": "claim_review",
-            "default": "claim_review",
-            "title": "Code",
-            "type": "string"
-          }
-        },
-        "required": [
-          "claims"
-        ],
-        "title": "ClaimReviewReason",
-        "type": "object"
-      },
-      "ClaimReviewSource": {
-        "additionalProperties": false,
-        "description": "The canonical source as it was read for this failed review, not a live fact.",
-        "properties": {
-          "fact_id": {
-            "title": "Fact Id",
-            "type": "string"
-          },
-          "meaning": {
-            "title": "Meaning",
-            "type": "string"
-          },
-          "rendering": {
-            "title": "Rendering",
-            "type": "string"
-          }
-        },
-        "required": [
-          "fact_id",
-          "meaning",
-          "rendering"
-        ],
-        "title": "ClaimReviewSource",
-        "type": "object"
-      },
       "ContentCheck": {
         "enum": [
           "none",
           "outdated",
-          "failed",
           "passed"
         ],
         "title": "ContentCheck",
@@ -1652,7 +1549,7 @@
       },
       "DocumentCheckResponse": {
         "additionalProperties": false,
-        "description": "`check` and `approve`. A failed check is `200` with `passed=false` (§22).",
+        "description": "`check` and `approve`: the stored report, whose findings are warnings (§22).",
         "properties": {
           "application_id": {
             "title": "Application Id",
@@ -1680,18 +1577,6 @@
             "title": "Document Id",
             "type": "string"
           },
-          "passed": {
-            "title": "Passed",
-            "type": "boolean"
-          },
-          "pending_claim_ids": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Pending Claim Ids",
-            "type": "array"
-          },
           "preparation_state": {
             "$ref": "#/components/schemas/PreparationState"
           },
@@ -1705,7 +1590,6 @@
           "document_hash",
           "preparation_state",
           "content_check",
-          "passed",
           "report"
         ],
         "title": "DocumentCheckResponse",
@@ -1729,14 +1613,6 @@
           "document_id": {
             "title": "Document Id",
             "type": "string"
-          },
-          "pending_claim_ids": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Pending Claim Ids",
-            "type": "array"
           },
           "preparation_state": {
             "$ref": "#/components/schemas/PreparationState"
@@ -1993,8 +1869,7 @@
               "canonical",
               "composite",
               "derived",
-              "reviewed",
-              "pending",
+              "written",
               "headline"
             ],
             "title": "Claim Type",
@@ -2006,27 +1881,6 @@
             },
             "title": "Fact Ids",
             "type": "array"
-          },
-          "pending_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pending Reason"
-          },
-          "review_evidence": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ClaimReviewEvidenceResponse"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "style": {
             "enum": [
@@ -3547,7 +3401,6 @@
               {
                 "discriminator": {
                   "mapping": {
-                    "claim_review": "#/components/schemas/ClaimReviewReason",
                     "content_overflow": "#/components/schemas/RenderCheckReason",
                     "direction_isolation": "#/components/schemas/RenderCheckReason",
                     "document_direction": "#/components/schemas/RenderCheckReason",
@@ -3574,9 +3427,6 @@
                   },
                   {
                     "$ref": "#/components/schemas/RenderCheckReason"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ClaimReviewReason"
                   },
                   {
                     "$ref": "#/components/schemas/FactDraftReason"
@@ -3743,16 +3593,6 @@
               }
             ],
             "title": "Total Tokens"
-          },
-          "withheld_claims": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ClaimReviewReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "writing_review": {
             "anyOf": [
@@ -3965,12 +3805,6 @@
             "maxLength": 2000,
             "title": "Instruction",
             "type": "string"
-          },
-          "keep_text": {
-            "default": false,
-            "description": "Keep the claim's current wording and only run semantic review of it against its own linked facts. The claim must be pending and linked to at least one fact.",
-            "title": "Keep Text",
-            "type": "boolean"
           }
         },
         "required": [
@@ -4005,87 +3839,6 @@
           "section"
         ],
         "title": "RegenerateDocumentSectionRequest",
-        "type": "object"
-      },
-      "RejectedClaimReview": {
-        "additionalProperties": false,
-        "properties": {
-          "claim_id": {
-            "title": "Claim Id",
-            "type": "string"
-          },
-          "heading": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Heading"
-          },
-          "problems": {
-            "items": {
-              "enum": [
-                "invalid-review-evidence",
-                "incomplete-review-coverage",
-                "invalid-review-claim-quote",
-                "invalid-review-source-quote",
-                "stale-review-source",
-                "review-fact-coverage-mismatch",
-                "unsupported-review-number"
-              ],
-              "type": "string"
-            },
-            "title": "Problems",
-            "type": "array"
-          },
-          "rationale": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rationale"
-          },
-          "section": {
-            "title": "Section",
-            "type": "string"
-          },
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/ClaimReviewSource"
-            },
-            "title": "Sources",
-            "type": "array"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          },
-          "verdict": {
-            "enum": [
-              "uncertain",
-              "unsupported",
-              "unattested",
-              "refused"
-            ],
-            "title": "Verdict",
-            "type": "string"
-          }
-        },
-        "required": [
-          "claim_id",
-          "section",
-          "text",
-          "verdict",
-          "sources"
-        ],
-        "title": "RejectedClaimReview",
         "type": "object"
       },
       "RenderCheckReason": {
@@ -5399,7 +5152,7 @@
         ]
       },
       "patch": {
-        "description": "`200` with the new hash; `409` when `If-Match` no longer describes the document.\n\nFree text no fact authorizes is saved as a pending claim rather than refused (§14);\nit blocks approval, not the save.",
+        "description": "`200` with the new hash; `409` when `If-Match` no longer describes the document.\n\nFree text is saved as written, whether or not a fact backs it (§14).",
         "operationId": "update_document_api_v1_applications__application_id__document_patch",
         "parameters": [
           {

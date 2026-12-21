@@ -7,7 +7,6 @@ from sqlalchemy.exc import DBAPIError
 
 from ...application.errors import StateConflict, UnknownRecord
 from ...application.operations import (
-    ClaimReviewReason,
     FailureReason,
     InterruptedClaim,
     OperationFailureCode,
@@ -326,7 +325,6 @@ class SqlAlchemyOperationExecutionStore:
         operation_id: str,
         *,
         runner_id: str,
-        withheld_claims: ClaimReviewReason | None = None,
         page_fit: PageFitReport | None = None,
         writing_review: WritingReviewReport | None = None,
         now: str | None = None,
@@ -350,8 +348,7 @@ class SqlAlchemyOperationExecutionStore:
             status = OperationStatus.CANCELLED.value
             failure_code = OperationFailureCode.CANCELLED_BEFORE_ACTIVATION.value
             message = "Cancelled before output activation."
-            # Nothing activated, so nothing was withheld from or fitted in anything written.
-            withheld_claims = None
+            # Nothing activated, so nothing was fitted in anything written.
             page_fit = None
             writing_review = None
         else:
@@ -372,10 +369,7 @@ class SqlAlchemyOperationExecutionStore:
                 finished_at=timestamp,
                 failure_code=failure_code,
                 safe_failure_detail=message or None,
-                # SQL NULL for "none withheld", as `fail_operation` does for its reason.
-                withheld_claims=(
-                    null() if withheld_claims is None else withheld_claims.model_dump(mode="json")
-                ),
+                # SQL NULL for "none", as `fail_operation` does for its reason.
                 page_fit=null() if page_fit is None else page_fit.model_dump(mode="json"),
                 writing_review=(
                     null() if writing_review is None else writing_review.model_dump(mode="json")

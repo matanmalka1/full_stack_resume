@@ -277,18 +277,14 @@ export const regenerateSection = async (
   );
 };
 
-/* `keepText` reviews the user's own wording instead of writing new wording: the claim's
-   current text goes to semantic review against its own facts (product spec §10). */
 export const regenerateClaim = async (
   document: CVDocument,
   claimId: string,
   idempotencyKey: string,
-  keepText = false,
 ): Promise<QueuedOperation> => {
   const body: Omit<RegenerateDocumentClaimRequest, "instruction"> = {
     expected_document_hash: document.document_hash,
     claim_id: claimId,
-    keep_text: keepText,
   };
   return queuedOperation(
     await apiRequest<Operation>(documentPath(document.application_id, "/regenerate-claim"), {

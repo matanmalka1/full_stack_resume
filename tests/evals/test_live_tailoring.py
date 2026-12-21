@@ -36,7 +36,6 @@ from evals.scorers import (
     page_fit_outcome,
     requirements_quoting,
     reworded_share,
-    withheld_rate,
 )
 from fixtures.knowledge import provision
 from foreground import foreground_executor
@@ -311,10 +310,6 @@ def _run_case(services: Services, case: Case) -> dict[str, Any]:
     report.update(
         {
             "evidence_lines": len(evidence_lines(content)),
-            "withheld_count": (
-                0 if drafted.withheld_claims is None else len(drafted.withheld_claims.claims)
-            ),
-            "withheld_rate": round(withheld_rate(drafted, content), 4),
             "reworded_share": _rounded(reworded_share(content)),
             "page_fit": asdict(page_fit_outcome(drafted)),
             "budget_violations": budget_adherence(content, profile, knowledge.facts),
@@ -362,7 +357,6 @@ def _table(results: list[dict[str, Any]]) -> str:
         ("draft", lambda r: (r["draft_operation"] or {}).get("status")),
         ("fit", lambda r: r.get("fit")),
         ("recall", lambda r: r.get("mandatory_recall")),
-        ("withheld", lambda r: r.get("withheld_count")),
         ("reworded", lambda r: r.get("reworded_share")),
         ("page fit", lambda r: (r.get("page_fit") or {}).get("status")),
         ("trimmed", lambda r: (r.get("page_fit") or {}).get("trimmed")),

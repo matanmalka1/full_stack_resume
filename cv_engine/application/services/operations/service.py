@@ -247,11 +247,9 @@ class OperationSubmissionService:
             )
             if claim is None:
                 raise UnknownRecord(f"unknown claim in the document: {command.claim_id}")
-            if command.keep_text and (claim.claim_type != "pending" or not claim.fact_ids):
-                raise PreconditionFailed(
-                    "only a pending claim linked to at least one fact can have its own "
-                    "wording reviewed"
-                )
+            if not claim.fact_ids:
+                # AI wording is always linked to the facts it was written from.
+                raise PreconditionFailed("only a line linked to a fact can be written again")
         operation_type = (
             OperationType.REGENERATE_SECTION
             if isinstance(command, RegenerateSectionCommand)

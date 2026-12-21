@@ -95,7 +95,6 @@ const DraftFlow = () => {
           setOpen(false);
           setApproved(true);
         }}
-        onCheckFailed={() => setOpen(false)}
         onClose={() => setOpen(false)}
         onStale={() => {
           setOpen(false);
@@ -128,15 +127,12 @@ describe("DraftValidationPanel", () => {
     expect(screen.getByRole("button", { name: "אישור הטיוטה ויצירת הקובץ" })).toBeEnabled();
   });
 
-  it("renders hard issues as blockers and soft issues as warnings without dropping unknown values", async () => {
+  it("lists what the check found as notes, and still offers approval", async () => {
     const report = {
-      passed: false,
-      groups: { unknown_group: false },
-      evidence: { opaque: true },
-      issues: [
-        { group: "unknown_group", code: "UNKNOWN_HARD", hard: true, message: "Hard issue" },
-        { group: "unknown_group", code: "UNKNOWN_SOFT", hard: false, message: "Soft issue" },
-      ],
+      passed: true,
+      groups: { content: true },
+      evidence: {},
+      issues: [{ group: "content", code: "UNKNOWN_SOFT", hard: false, message: "Soft issue" }],
     };
     vi.stubGlobal(
       "fetch",
@@ -144,22 +140,20 @@ describe("DraftValidationPanel", () => {
         Promise.resolve(
           json(
             String(input).endsWith("/document")
-              ? cvDocument({ content_check: "failed", content_report: report })
-              : detail({ content_check: "failed" }),
+              ? cvDocument({ content_check: "passed", content_report: report })
+              : detail({ content_check: "passed" }),
           ),
         ),
       ),
     );
     renderRoute("/applications/app-1/draft", "/applications/:applicationId/draft", <DraftFlow />);
-    expect(await screen.findByText("Hard issue", {}, { timeout: 5_000 })).toBeInTheDocument();
-    expect(
-      within(screen.getByRole("heading", { name: "נדרשים תיקונים בקובץ" }).closest("section")!).getByText("Soft issue"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "נדרשים תיקונים בקובץ" })).toBeInTheDocument();
+
+    const heading = await screen.findByRole("heading", { name: "הקובץ נבדק" }, { timeout: 5_000 });
+    expect(within(heading.closest("section")!).getByText("Soft issue")).toBeInTheDocument();
     /* An unknown code is not dropped - its message is rendered above - but the code
-       itself is not shown: it names the failure in a vocabulary the reader has no use for. */
-    expect(screen.queryByText(/UNKNOWN_HARD/)).toBeNull();
-    expect(screen.getByRole("button", { name: "בדיקה והכנת PDF" })).toBeInTheDocument();
+       itself is not shown: it names the finding in a vocabulary the reader has no use for. */
+    expect(screen.queryByText(/UNKNOWN_SOFT/)).toBeNull();
+    expect(screen.getByRole("button", { name: "אישור והכנת PDF" })).toBeInTheDocument();
   });
 
   it("checks the exact document hash and offers approval only once the stored report passed", async () => {
@@ -204,8 +198,8 @@ describe("DraftValidationPanel", () => {
             edited
               ? cvDocument({
                   document_hash: OTHER_HASH,
-                  content_check: "failed",
-                  content_report: { passed: false, groups: {}, evidence: {}, issues: [] },
+                  content_check: "outdated",
+                  content_report: { passed: true, groups: {}, evidence: {}, issues: [] },
                 })
               : cvDocument({ content_check: "none", content_report: null }),
           ),
@@ -219,8 +213,8 @@ describe("DraftValidationPanel", () => {
     fireEvent.click(checkButton);
     edited = true;
     await act(async () => finishCheck(json(documentCheck())));
-    expect(await screen.findByRole("heading", { name: "נדרשים תיקונים בקובץ" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "הקובץ עבר בדיקה" })).toBeNull();
+    expect(await screen.findByText("תוצאת הבדיקה אינה מעודכנת")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "הקובץ נבדק" })).toBeNull();
     expect(screen.getByRole("button", { name: "בדיקה והכנת PDF" })).toBeEnabled();
   });
 });

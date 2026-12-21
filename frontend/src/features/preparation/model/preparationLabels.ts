@@ -63,7 +63,6 @@ export const actionDescription = (action: string): string | null => actionDescri
    the control without a tooltip rather than showing the reader a `SCREAMING_SNAKE`
    identifier. */
 const blockedReasonLabels: Record<string, string> = {
-  VALIDATION_FAILED: "הבדיקה נכשלה. צריך לתקן ולבדוק מחדש.",
   GAP_QUESTIONS_IN_PROGRESS: "השאלות על הפערים מנוסחות כרגע.",
   WRITING_REVIEW_IN_PROGRESS: "בדיקת הניסוח רצה כרגע.",
 };

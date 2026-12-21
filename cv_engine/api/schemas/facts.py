@@ -182,7 +182,7 @@ class FactContentRequest(HttpSchema):
 
 
 class CaptureClaimFactRequest(HttpSchema):
-    """A fact created from an unsupported manual claim in the document.
+    """A fact created from a line the user wrote in the document.
 
     The claim's exact text is copied without AI rewriting, so `renderings` is
     absent: the English rendering comes from the claim itself. Everything the

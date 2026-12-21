@@ -191,7 +191,7 @@ def derive_actions(
 
     An action the stage does not allow yet appears in neither list: the stage already
     says why. `blocked_actions` holds only an action the stage allows and a blocker
-    withholds, with that blocker's code - live work or a failed check.
+    withholds, with that blocker's code.
     """
     document = context.document
     if context.application.get("deleted_at") is not None:
@@ -256,8 +256,6 @@ def derive_actions(
     ):
         # Drafting reads the job text the analysis read, and an edit replaced it.
         block(["create_draft"], "JOB_TEXT_CHANGED")
-    if check is ContentCheck.FAILED:
-        block(["approve"], "VALIDATION_FAILED")
 
     available = [action for action in PREPARATION_ACTIONS if action in allowed - blockers.keys()]
     blocked = [

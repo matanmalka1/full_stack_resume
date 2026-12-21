@@ -12,7 +12,7 @@ never saw.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -185,21 +185,26 @@ class RegenerateClaimCommand(BoundaryDTO):
     expected_document_hash: str = DocumentHash
     claim_id: str
     instruction: str = ""
-    #: Review the user's own wording instead of writing new wording: no writer runs,
-    #: and the claim's current text goes to semantic review against its own facts
-    #: (product spec §10, the reviewed-evidence path for free-text edits).
-    keep_text: bool = False
     model: str | None = None
     reasoning_effort: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def read_stored_payload(cls, value: Any) -> Any:
+        """Operations queued while a line could be sent for review stored `keep_text`.
+
+        False said nothing and is dropped, so such an Operation can still be retried.
+        True asked for a review that no longer exists, never for new wording.
+        """
+        if isinstance(value, dict) and value.get("keep_text") is False:
+            return {key: item for key, item in value.items() if key != "keep_text"}
+        return value
 
 
 class ClaimPatch(BoundaryDTO):
     """One claim's new content inside a structured document patch.
 
-    Free text with no fact behind it is not refused here. The domain edit path
-    keeps it as a `pending` claim carrying the reason it could not be
-    authorized, because §14 requires unauthorized free text to be saved rather
-    than silently rejected or discarded.
+    Free text is saved as written, whether or not a fact is linked to it (§14).
     """
 
     claim_id: str
@@ -210,12 +215,7 @@ class ClaimPatch(BoundaryDTO):
 
 
 class ClaimAddition(BoundaryDTO):
-    """One manually written line to append to a named section.
-
-    It lands `pending` - nothing has authorized it yet - and is resolved the
-    same way any other pending line is: linked to a fact, edited into
-    something a fact authorizes, or removed.
-    """
+    """One manually written line to append to a named section, linked to no fact."""
 
     section: str
     text: str
@@ -358,14 +358,11 @@ class DocumentMutationResult(BoundaryDTO):
     document_hash: str
     preparation_state: PreparationState
     content_check: ContentCheck
-    #: Claims this change saved as pending, so a client need not diff to find them.
-    pending_claim_ids: list[str] = []
 
 
 class DocumentCheckResult(DocumentMutationResult):
-    """`check` and `approve`. A failed check is data, not an exception (§22)."""
+    """`check` and `approve`: the stored report of warnings."""
 
-    passed: bool
     report: ValidationReport
     approved_at: str | None = None
 

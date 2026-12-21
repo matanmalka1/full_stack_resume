@@ -26,10 +26,8 @@ from sqlalchemy.exc import IntegrityError
 from cv_engine.application.commands import AnalyzeCommand, DraftCommand, IngestCommand
 from cv_engine.application.errors import InfrastructureFailure
 from cv_engine.application.operations import (
-    ClaimReviewReason,
     OperationStatus,
     PageFitReport,
-    RejectedClaimReview,
 )
 from cv_engine.application.services.drafts import authoring
 from cv_engine.domain.drafts import draft_claims, drop_claims
@@ -278,53 +276,6 @@ def test_a_measurement_failing_mid_trim_keeps_the_untrimmed_draft(ai_services, f
     assert (report.status, report.pages, report.trimmed) == ("unavailable", frame_lines, [])
     content = stored_document(ai_services, application_id).content
     assert content is not None and evidence_lines(content) == frame_lines
-
-
-@pytest.mark.parametrize("also_withheld", [False, True])
-def test_a_trimmed_line_leaves_the_withheld_lines(ai_services, also_withheld: bool) -> None:
-    application_id = _analyzed(ai_services)
-    actor = actor_of(ai_services)
-    frame = composed_content(ai_services, application_id)
-    knowledge = ai_services.drafts.load_knowledge(actor)
-    profile = knowledge.profiles.get(
-        ai_services.drafts.document_source(actor, application_id).analysis.profile
-    )
-    first = next_trim(frame, profile, knowledge.facts)
-    assert first is not None
-    other = next(
-        claim
-        for section in frame.sections
-        for claim in section.claims
-        if claim.claim_id != first and claim.style not in {"heading", "date", "contact"}
-    )
-
-    def rejected(claim_id: str) -> RejectedClaimReview:
-        return RejectedClaimReview(
-            claim_id=claim_id, section="s", text="t", verdict="uncertain", sources=[]
-        )
-
-    withheld = ClaimReviewReason(
-        claims=[rejected(first), *([rejected(other.claim_id)] if also_withheld else [])]
-    )
-    # Over as written, within the limit one line shorter.
-    lines = evidence_lines(frame)
-    maximum = page_limit(profile)
-    renderer = _renderer(ai_services)
-    renderer.claims_per_page = math.ceil((lines - 1) / maximum)
-    assert math.ceil(lines / renderer.claims_per_page) > maximum
-
-    fitted, remaining, report = ai_services.drafts._fit_to_pages(
-        frame, withheld, profile, knowledge, None, frozenset()
-    )
-
-    assert report.status == "trimmed"
-    assert [line.claim_id for line in report.trimmed] == [first]
-    assert first not in {claim.claim_id for claim in draft_claims(fitted)}
-    if also_withheld:
-        assert remaining is not None
-        assert [item.claim_id for item in remaining.claims] == [other.claim_id]
-    else:
-        assert remaining is None
 
 
 def test_a_page_fit_report_is_recorded_only_on_a_succeeded_operation(

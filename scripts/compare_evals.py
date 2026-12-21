@@ -31,8 +31,6 @@ METRICS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("injected requirements", ("injected_requirement_ids",)),
     ("mandatory recall", ("mandatory_recall",)),
     ("evidence lines", ("evidence_lines",)),
-    ("withheld count", ("withheld_count",)),
-    ("withheld rate", ("withheld_rate",)),
     ("reworded share", ("reworded_share",)),
     ("page fit", ("page_fit", "status")),
     ("pages", ("page_fit", "pages")),

@@ -25,18 +25,8 @@ export { ApplicationRecordMenu } from "./components/ApplicationRecordMenu";
    naming a way out. */
 export { PreparationAlerts } from "./stages/alerts/PreparationAlerts";
 
-/* What the projection is asking the reader to decide, for a caller that counts it into a
-   badge. Where those decisions are taken stays inside. */
-
 export { preparationResumeDestinationFromDetail } from "./model/actionDestinations";
-export {
-  classificationFieldLabels,
-  emphasisLabels,
-  fitLevelLabel,
-  languageLabels,
-  profileLabels,
-  trackLabel,
-} from "./model/analysisLabels";
+export { profileLabels } from "./model/analysisLabels";
 /* The requirements of the analysis the document is pinned to, for the editor to mark
    against its own draft; and the one way to record a fact for a requirement nothing
    supports, which the analysis step's rows offer too. */
