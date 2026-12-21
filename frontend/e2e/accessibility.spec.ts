@@ -273,6 +273,10 @@ test.describe("accessibility", () => {
     api.stub(`GET ${documentPath}/preview?v=${HASH}`, (route) =>
       route.fulfill({ contentType: "text/html", body: previewHtml }),
     );
+    /* The PDF the screen holds before the download is pressed. */
+    api.stub(`GET ${documentPath}/pdf?v=${HASH}`, (route) =>
+      route.fulfill({ contentType: "application/pdf", body: "%PDF-1.7" }),
+    );
 
     await page.goto("/applications/app-1/ready");
     await expect(page.getByRole("heading", { level: 1, name: "קורות החיים מוכנים" })).toBeVisible();

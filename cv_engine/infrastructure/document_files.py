@@ -8,7 +8,6 @@ outside every immutable layout.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Protocol
@@ -118,21 +117,13 @@ class DocumentFiles:
         except OSError as exc:
             raise InfrastructureFailure("the document's rendered file could not be read") from exc
 
-    def restore(self, files: RenderedFiles, rebuilt: RenderedFiles) -> None:
-        assert_external_io_allowed("document render file restore")
-        targets = (self._resolve(files.html), self._resolve(files.pdf))
-        sources = (self._resolve(rebuilt.html), self._resolve(rebuilt.pdf))
+    def holds(self, reference: str) -> bool:
+        assert_external_io_allowed("document file presence check")
         try:
-            for source, target in zip(sources, targets, strict=True):
-                target.parent.mkdir(parents=True, exist_ok=True)
-                # Atomic on one filesystem: a concurrent reader sees the whole file or none.
-                os.replace(source, target)
-        except OSError as exc:
-            raise InfrastructureFailure(
-                f"the document's files could not be restored: {exc}"
-            ) from exc
-        finally:
-            self.discard(rebuilt)
+            path = self._resolve(reference)
+        except ArtifactContainmentRefused:
+            return False
+        return is_regular_file_within(self._documents_root, path)
 
     def open_rendered_pdf(self, reference: str) -> ArtifactStream:
         assert_external_io_allowed("document PDF read")

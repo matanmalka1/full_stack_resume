@@ -4,13 +4,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { watchedApplicationDetailQueryOptions } from "@/api/applications";
-import {
-  decisionExportQueryOptions,
-  documentPdfFileQueryOptions,
-  documentPdfHref,
-  documentPreviewSrc,
-  documentQueryOptions,
-} from "@/api/documents";
+import { decisionExportQueryOptions, documentPdfHref, documentPreviewSrc, documentQueryOptions } from "@/api/documents";
 import { routePaths } from "@/navigation/routePaths";
 import { useRequiredParam } from "@/navigation/useRequiredParam";
 import { ApplicationRecordMenu, PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
@@ -28,6 +22,7 @@ import { QueryState } from "@/ui/QueryState";
 import { Skeleton } from "@/ui/Skeleton";
 import { useIsPhone } from "@/ui/useIsPhone";
 import { DecisionDocument } from "../components/DecisionDocument";
+import { useReadyPdf } from "../hooks/useReadyPdf";
 
 const readyLoading = (
   <div className="flex flex-col gap-4">
@@ -107,20 +102,12 @@ export const ReadyPage = () => {
   const chosenFacts = (document?.facts ?? []).filter((fact) => fact.text != null && fact.text.trim() !== "");
 
   const canDownload = ready && documentHash !== null;
-  /* On a phone the PDF is fetched ahead and shared as a file (see `documentPdfFileQueryOptions`).
-     There the link is never followed: in an app opened from the Home Screen a refusal
-     would open as a bare page with no way back. A tap before the file arrives waits for
-     it, and a refusal is said on this screen. Where sharing a file is not offered, the
-     link works as it does on a wide screen. */
+  /* The file is held before the tap (see `useReadyPdf`): until it is here the link is not
+     followed, because a refusal would open as a bare page - on a phone with no way back.
+     A phone hands the held file to the share sheet; a wide screen follows the link. */
+  const pdf = useReadyPdf(applicationId, canDownload ? documentHash : null);
   const sharePdf = isPhone && canShareFiles();
-  const pdfFileQuery = useQuery({
-    ...documentPdfFileQueryOptions(applicationId, documentHash ?? ""),
-    enabled: sharePdf && canDownload,
-  });
-  const pdfFile = sharePdf ? pdfFileQuery.data : undefined;
-  const pdfPreparing = sharePdf && canDownload && pdfFileQuery.isPending;
-  const [pdfErrorShown, setPdfErrorShown] = useState(false);
-  const pdfError = sharePdf && pdfErrorShown ? pdfFileQuery.error : null;
+  const pdfError = canDownload ? pdf.error : null;
 
   if (applicationQuery.error !== null) {
     /* A failed read owns the whole route surface, including its 404 frame. */
@@ -142,29 +129,36 @@ export const ReadyPage = () => {
         className={buttonClasses("primary", "w-full shadow-action", isPhone ? "large" : "default")}
         href={documentPdfHref(applicationId, documentHash)}
         key="download-pdf"
-        aria-busy={pdfPreparing || undefined}
+        aria-busy={pdf.preparing || undefined}
+        aria-disabled={pdf.file === undefined || undefined}
         onClick={(event) => {
-          if (sharePdf && pdfFile === undefined) {
+          if (pdf.file === undefined) {
             event.preventDefault();
-            if (pdfFileQuery.isError) {
-              setPdfErrorShown(true);
-              void pdfFileQuery.refetch();
-            }
             return;
           }
           setDownloadStarted(true);
-          if (pdfFile === undefined || !navigator.canShare({ files: [pdfFile] })) return;
+          const file = pdf.file;
+          if (!sharePdf || !navigator.canShare({ files: [file] })) return;
           event.preventDefault();
-          navigator.share({ files: [pdfFile] }).catch((error: unknown) => {
+          navigator.share({ files: [file] }).catch((error: unknown) => {
             /* Closing the sheet is the reader's choice, not a failure. */
             if (error instanceof DOMException && error.name === "AbortError") return;
-            downloadBlob(pdfFile, pdfFile.name);
+            downloadBlob(file, file.name);
           });
         }}
       >
         <Download aria-hidden="true" className="size-icon-lg" />
-        {pdfPreparing ? "מכין את ה־PDF…" : downloadStarted ? "הורדת PDF שוב" : "הורדת PDF"}
+        {pdf.preparing ? "מכין את ה־PDF…" : downloadStarted ? "הורדת PDF שוב" : "הורדת PDF"}
       </a>
+    );
+
+  const pdfErrorCallout =
+    pdfError === null ? null : (
+      <ErrorCallout
+        error={pdfError}
+        fallbackDetail="קורות החיים עצמם לא השתנו. אפשר לרענן את העמוד ולנסות שוב."
+        title="לא ניתן להכין את קובץ ה־PDF"
+      />
     );
 
   /* One frame, placed by width: drawing it in both places and hiding one would load the
@@ -318,10 +312,13 @@ export const ReadyPage = () => {
                   {/* A wide screen's two commands, under the file they act on. A phone pins
                       the same two to its bottom edge instead. */}
                   {isPhone ? null : (
-                    <div className="flex gap-2.5 *:flex-1">
-                      {finish}
-                      {downloadButton}
-                    </div>
+                    <>
+                      <div className="flex gap-2.5 *:flex-1">
+                        {finish}
+                        {downloadButton}
+                      </div>
+                      {pdfErrorCallout}
+                    </>
                   )}
 
                   <ListCard label="על המסמך">
@@ -361,14 +358,7 @@ export const ReadyPage = () => {
           {/* Takes what a short page leaves of the screen, so the bar stands at its bottom
               edge; the bar stays a child of the frame so `sticky` can pin it. */}
           <div aria-hidden="true" className="min-h-6 flex-1" />
-          {pdfError === null ? null : (
-            <ErrorCallout
-              className="mb-3"
-              error={pdfError}
-              fallbackDetail="קורות החיים עצמם לא השתנו. אפשר לנסות שוב בעוד רגע."
-              title="לא ניתן להכין את קובץ ה־PDF"
-            />
-          )}
+          {pdfErrorCallout === null ? null : <div className="mb-3">{pdfErrorCallout}</div>}
           <CommitBar primary={downloadButton} {...(finish === null ? {} : { secondary: finish })} />
         </>
       ) : null}
