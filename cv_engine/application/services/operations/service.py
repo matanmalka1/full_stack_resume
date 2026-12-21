@@ -7,6 +7,8 @@ method narrows to before returning.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from ....util import new_id
 from ...actor import Actor
 from ...ai_configuration import (
@@ -90,10 +92,12 @@ class OperationSubmissionService:
         transactions: TransactionManager,
         operations: OperationClientStore,
         settings: SettingsStore,
+        wake_worker: Callable[[], None],
     ):
         self.transactions = transactions
         self.operations = operations
         self.settings = settings
+        self._wake_worker = wake_worker
         self._default_ai_model = normalize_ai_model(default_ai_model)
         self._default_reasoning_effort = normalize_reasoning_effort(default_reasoning_effort)
 
@@ -136,6 +140,8 @@ class OperationSubmissionService:
             stored = self.operations.enqueue(
                 tx, request, actor.user_id, operation_id=operation_id or new_id()
             )
+        # After the commit: a worker woken earlier would not see the Operation.
+        self._wake_worker()
         return as_operation_view(stored)
 
     def submit_analysis(

@@ -3572,7 +3572,8 @@
           "CANCELLED_BEFORE_ACTIVATION",
           "PROVIDER_NOT_CONFIGURED",
           "PRECONDITION_FAILED",
-          "INFRASTRUCTURE_FAILED"
+          "INFRASTRUCTURE_FAILED",
+          "INTERRUPTED_TWICE"
         ],
         "title": "OperationFailureCode",
         "type": "string"

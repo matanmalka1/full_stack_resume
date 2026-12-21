@@ -296,6 +296,10 @@ export const failurePresentations: Record<OperationFailureCode, FailurePresentat
     title: "לא ניתן היה לקרוא או לשמור נתונים שהפעולה צריכה",
     guidance: "שום תוצאה לא הופעלה והמצב הקיים נשמר. אפשר לנסות שוב בעוד רגע.",
   },
+  INTERRUPTED_TWICE: {
+    title: "השרת הופעל מחדש פעמיים באמצע הפעולה",
+    guidance: "הפעולה הורצה שוב אוטומטית פעם אחת ונקטעה גם אז. שום תוצאה לא הופעלה והמצב הקיים נשמר. אפשר לנסות שוב.",
+  },
   PROVIDER_NOT_CONFIGURED: {
     title: "לא הוגדר ספק AI",
     guidance: "הבקשה לא נשלחה לשום ספק ושום דבר לא השתנה במועמדות. אחרי הגדרת ספק AI אפשר להריץ את הפעולה שוב.",

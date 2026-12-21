@@ -9,6 +9,7 @@ from ...application.errors import StateConflict, UnknownRecord
 from ...application.operations import (
     ClaimReviewReason,
     FailureReason,
+    InterruptedClaim,
     OperationFailureCode,
     OperationPhase,
     OperationStatus,
@@ -21,7 +22,7 @@ from ...util import new_id, utc_now
 from .analysis_sql import _lock_application
 from .connection import SqlAlchemyTransactionManager
 from .operation_sql import _operation_record
-from .tables import operation_outputs, operations
+from .tables import audit_records, operation_outputs, operations
 
 #: The partial unique indexes that refuse a second running Operation (architecture.md
 #: §10). A claim that violates one of these lost to work already running and moves on;
@@ -41,6 +42,16 @@ def _lost_claim(error: DBAPIError) -> bool:
         return True
     diag = getattr(error.orig, "diag", None)
     return sqlstate == "23505" and getattr(diag, "constraint_name", None) in CLAIM_GUARDS
+
+
+def _ended(code: OperationFailureCode, detail: str, timestamp: str) -> dict[str, object]:
+    return {
+        "phase": OperationPhase.COMPLETED.value,
+        "message": detail,
+        "finished_at": timestamp,
+        "failure_code": code.value,
+        "safe_failure_detail": detail,
+    }
 
 
 class SqlAlchemyOperationExecutionStore:
@@ -153,41 +164,78 @@ class SqlAlchemyOperationExecutionStore:
                 return claimed
         return None
 
-    def interrupt_claims_from_previous_runners(
-        self, tx: WriteTransaction, *, now: str | None = None
-    ) -> list[str]:
-        """Interrupt every running Operation, for a fresh worker's one-time sweep.
+    def interrupt_claims(
+        self, tx: WriteTransaction, *, held_by: str | None, now: str | None = None
+    ) -> list[InterruptedClaim]:
+        """End the claim of every running Operation, or of those `held_by` one runner.
 
-        Called once, before this worker has claimed anything of its own. Only
-        one worker runs at a time (`worker_exclusivity`), so any running row
-        belongs to a worker that no longer exists. An external call it made is
-        never resumed.
+        The first interruption returns an Operation to the queue, to run again from its
+        frozen sources; the second fails it, so work that itself brings the worker down
+        cannot do so forever. One the user had asked to cancel is cancelled instead.
+        Each interrupted attempt leaves an audit record, because the row keeps only the
+        latest attempt's start.
         """
         timestamp = now or utc_now()
         connection = self._transactions.connection_for(tx, access="write")
-        identifiers = list(
+        claims = select(operations).where(operations.c.status == OperationStatus.RUNNING.value)
+        if held_by is not None:
+            claims = claims.where(operations.c.lease_owner == held_by)
+        rows = (
             connection.execute(
-                select(operations.c.id)
-                .where(operations.c.status == OperationStatus.RUNNING.value)
-                .order_by(operations.c.created_at, operations.c.id)
-            ).scalars()
+                claims.order_by(operations.c.created_at, operations.c.id).with_for_update()
+            )
+            .mappings()
+            .all()
         )
-        for identifier in identifiers:
+        interrupted: list[InterruptedClaim] = []
+        for row in rows:
+            status = OperationStatus.QUEUED
+            values: dict[str, object] = {
+                "phase": OperationPhase.QUEUED.value,
+                "message": "",
+                "started_at": None,
+                "requeued_at": timestamp,
+            }
+            if row["cancellation_requested_at"] is not None:
+                status = OperationStatus.CANCELLED
+                values = _ended(
+                    OperationFailureCode.CANCELLED_BEFORE_ACTIVATION,
+                    "Cancelled before output activation.",
+                    timestamp,
+                )
+            elif row["requeued_at"] is not None:
+                status = OperationStatus.FAILED
+                values = _ended(
+                    OperationFailureCode.INTERRUPTED_TWICE,
+                    "The worker stopped twice while running this Operation.",
+                    timestamp,
+                )
             connection.execute(
                 update(operations)
-                .where(
-                    operations.c.id == identifier,
-                    operations.c.status == OperationStatus.RUNNING.value,
-                )
-                .values(
-                    status="interrupted",
-                    phase="completed",
-                    message="Interrupted by a fresh worker startup.",
-                    finished_at=timestamp,
-                    lease_owner=None,
+                .where(operations.c.id == row["id"])
+                .values(status=status.value, lease_owner=None, **values)
+            )
+            connection.execute(
+                insert(audit_records).values(
+                    id=new_id(),
+                    application_id=row["application_id"],
+                    action="operation_interrupted",
+                    entity_type="operation",
+                    entity_id=row["id"],
+                    actor_type="system",
+                    client="worker",
+                    occurred_at=timestamp,
+                    details_json={
+                        "operation_type": row["operation_type"],
+                        "attempt": 1 if row["requeued_at"] is None else 2,
+                        "started_at": row["started_at"],
+                        "runner_id": row["lease_owner"],
+                        "resulting_status": status.value,
+                    },
                 )
             )
-        return identifiers
+            interrupted.append(InterruptedClaim(operation_id=row["id"], status=status))
+        return interrupted
 
     def operation(self, tx: ReadTransaction, operation_id: str) -> PersistedOperation:
         connection = self._transactions.connection_for(tx)

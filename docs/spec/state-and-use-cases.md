@@ -263,7 +263,8 @@ otherwise the first available of `approve`, `render`, `download_pdf`.
 
 ## 11. Operation lifecycle
 
-Status: `queued`, `running`, `succeeded`, `failed`, `cancelled`, `interrupted`.
+Status: `queued`, `running`, `succeeded`, `failed`, `cancelled`, `interrupted`. Nothing
+becomes `interrupted` any more; older rows keep it.
 
 Phase: `queued`, `waiting_for_application`, `waiting_for_render_slot`, `executing`,
 `completed`. Rows store `queued`, `executing`, or `completed`; the waiting phases are
@@ -295,10 +296,16 @@ PROVIDER_NOT_CONFIGURED
 INVALID_OUTPUT               CLAIM_REVIEW_UNCERTAIN     CLAIM_REVIEW_UNSUPPORTED
 RENDER_FAILED                BROWSER_START_FAILED       MISSING_FACT_RENDERING
 PRECONDITION_FAILED          INFRASTRUCTURE_FAILED      VALIDATION_EXECUTION_FAILED
-CANCELLED_BEFORE_ACTIVATION
+CANCELLED_BEFORE_ACTIVATION  INTERRUPTED_TWICE
 ```
 
-The runner never retries an Operation. A provider call is retried at most once where
+An Operation whose worker stops mid-run (a restart or a deploy) returns to `queued` and
+runs once more from its frozen sources. Interrupted again, it fails with
+`INTERRUPTED_TWICE`. If the user had asked to cancel it, it ends `cancelled`. Every
+interrupted attempt is an `operation_interrupted` audit record: attempt number, start,
+runner, and resulting status.
+
+The runner repeats an Operation for no other reason. A provider call is retried at most once where
 safe (architecture.md §11); a browser that fails to start is started once more.
 
 - `PROVIDER_RATE_LIMITED`: throttled; retry later. `PROVIDER_QUOTA_EXHAUSTED`: billing

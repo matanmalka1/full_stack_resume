@@ -142,10 +142,19 @@ class OperationFailureCode(StrEnum):
     #: Storage the run needed failed: the database, the payload store, or the
     #: Knowledge files. Nothing was activated; a retry may succeed once it recovers.
     INFRASTRUCTURE_FAILED = "INFRASTRUCTURE_FAILED"
+    #: The worker stopped while running it, twice. The first time it was requeued.
+    INTERRUPTED_TWICE = "INTERRUPTED_TWICE"
 
 
 class OperationModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class InterruptedClaim(OperationModel):
+    """A running Operation whose worker stopped, and the status it was given."""
+
+    operation_id: str
+    status: OperationStatus
 
 
 class OperationSources(OperationModel):

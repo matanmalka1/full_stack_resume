@@ -68,6 +68,7 @@ OPERATION_FAILURE_CODES = (
     "PROVIDER_NOT_CONFIGURED",
     "PRECONDITION_FAILED",
     "INFRASTRUCTURE_FAILED",
+    "INTERRUPTED_TWICE",
 )
 
 applications = Table(
@@ -153,6 +154,9 @@ operations = Table(
     Column("finished_at", IsoTimestamp()),
     Column("lease_owner", Text),
     Column("cancellation_requested_at", IsoTimestamp()),
+    # Set when the worker stopped mid-run and the Operation went back to the queue.
+    # That happens once: interrupted again, it fails.
+    Column("requeued_at", IsoTimestamp()),
     Column("failure_code", Text),
     Column("safe_failure_detail", Text),
     Column("failure_reason", JSONB),

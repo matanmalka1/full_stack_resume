@@ -7,6 +7,7 @@ from typing import Protocol
 from ..operations import (
     ClaimReviewReason,
     FailureReason,
+    InterruptedClaim,
     OperationFailureCode,
     PageFitReport,
     PersistedOperation,
@@ -34,9 +35,9 @@ class OperationExecutionStore(Protocol):
         runner_id: str,
         now: str | None = None,
     ) -> PersistedOperation | None: ...
-    def interrupt_claims_from_previous_runners(
-        self, tx: WriteTransaction, *, now: str | None = None
-    ) -> list[str]: ...
+    def interrupt_claims(
+        self, tx: WriteTransaction, *, held_by: str | None, now: str | None = None
+    ) -> list[InterruptedClaim]: ...
     def lock_application(self, tx: WriteTransaction, application_id: str) -> None: ...
     def cancellation_requested(self, tx: ReadTransaction, operation_id: str) -> bool: ...
 

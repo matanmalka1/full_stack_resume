@@ -76,7 +76,7 @@ root.
 ### 3.5 Operations
 
 Forward-only transitions; idempotent creation; one claim per race; worker lock,
-startup interruption, and lock loss; per-Application and render guards; waiting
+requeue on interruption, dormancy and wake, and lock loss; per-Application and render guards; waiting
 phases; `SOURCE_CHANGED` before execution and activation; outputs only on activation;
 retry as new work.
 

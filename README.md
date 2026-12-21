@@ -86,9 +86,20 @@ the API, the worker, and the built UI in one container. PostgreSQL is Neon.
 On Render's free plan the service sleeps after about 15 idle minutes and the worker
 with it; rendered HTML/PDF live on the container's disk and are lost on every restart or
 deploy. One render's Chromium peaks near
-the plan's 512 MB, which is why the Blueprint sets `CV_WORKER_CONCURRENCY=1`. Keeping
-the service awake keeps Neon's compute awake too (the worker polls every 0.25 s), which
-spends the free plan's 100 compute hours in about two weeks.
+the plan's 512 MB, which is why the Blueprint sets `CV_WORKER_CONCURRENCY=1`.
+
+**Keeping it awake.** An external pinger calls the health endpoint every 10 minutes, so
+Render never sees 15 idle minutes. Health reads no database, and a worker with no work
+goes dormant after a minute, so the pings do not wake Neon. The worker's hourly check
+does, briefly. With [cron-job.org](https://cron-job.org) (free):
+
+1. Create a cronjob with the URL `https://<service>.onrender.com/api/v1/health`.
+2. Schedule: every 10 minutes. Method: `GET` (the endpoint refuses `HEAD`, which some
+   uptime monitors send by default).
+3. Turn on the notification for failed executions.
+
+Then watch Neon's *Compute* usage for a week: it should stay under about 23 CU-hours a
+week, the pace of the free plan's 100 a month.
 
 ## Architecture
 
@@ -120,8 +131,8 @@ the Operation worker - over one database:
 
 The API serves HTTP and starts no background work; the worker claims queued
 Operations, so neither process supervises the other. Only one worker runs per database:
-a second one refuses to start. Work a dead worker left claimed is interrupted when the
-next worker starts.
+a second one refuses to start. Work a stopped worker left unfinished runs once more
+when the next worker starts.
 
 Both terminals show concise lifecycle summaries. Complete rotating JSONL logs are
 written under `logs/`: `server.jsonl` for API requests and failures, and

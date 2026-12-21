@@ -93,6 +93,7 @@ from ..infrastructure.persistence.worker_lock import worker_exclusivity
 from ..infrastructure.providers import ContractedTasks, OpenAIProvider
 from ..infrastructure.rendering import PlaywrightRenderer
 from ..infrastructure.web_pages import SafeWebPageFetcher
+from ..infrastructure.worker_wake import WorkerWakeFile
 from ..util import new_id
 from .config import API_MAX_BODY_BYTES_DEFAULT, RuntimeConfig, resolve_config
 from .execution import OperationWorker
@@ -246,14 +247,16 @@ def build_services(
         applications=SqlAlchemyDraftHistoryApplicationReader(transactions),
         knowledge=resolved_knowledge,
     )
+    worker_wake = WorkerWakeFile(paths.temp_root)
     operation_submissions = OperationSubmissionService(
         transactions=transactions,
         operations=operation_client,
         settings=SqlAlchemySettingsStore(transactions),
         default_ai_model=str(resolved_config.get("model")),
+        wake_worker=worker_wake.send,
     )
     operation_lifecycle = OperationLifecycleService(
-        transactions, operation_client, documents=documents
+        transactions, operation_client, documents=documents, wake_worker=worker_wake.send
     )
     draft_editing = DraftEditingService(
         transactions=transactions,
@@ -356,14 +359,6 @@ def build_services(
         operation_event_logger=failure_logger.record_event,
     )
 
-    def cancel_for_its_owner(operation_id: str) -> object:
-        """The worker cancels its own running Operations when it loses its lock. It holds
-        only their IDs, so it reads each one's owner the way it reads it on a claim: from
-        the database, through the Operation's Application (architecture §18.3)."""
-        with transactions.read() as tx:
-            owner = operation_execution.operation(tx, operation_id).owner_user_id
-        return operation_lifecycle.cancel(Actor(user_id=owner), operation_id)
-
     def worker_maintenance() -> None:
         """The worker's periodic upkeep, run at startup and on an interval.
 
@@ -384,10 +379,10 @@ def build_services(
 
     worker = OperationWorker(
         runner,
-        request_cancellation=cancel_for_its_owner,
         exclusive=lambda: worker_exclusivity(engine),
         concurrency=int(resolved_config.get("worker_concurrency")),
         maintenance=worker_maintenance,
+        wake=worker_wake.consume,
     )
     settings_service = SettingsService(
         transactions,
