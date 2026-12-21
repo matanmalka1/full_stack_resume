@@ -39,9 +39,6 @@ const stubReads = (projection: ApplicationDetail, pdfRefusals: string[] = []) =>
     if (url.endsWith("/operations/op-render")) {
       return Promise.resolve(json({ ...operation(), status: "succeeded", phase: "completed", is_terminal: true }));
     }
-    if (url.endsWith("/document/decision-markdown")) {
-      return Promise.resolve(json({ application_id: "app-1", document_id: "doc-1", markdown: "# Decision" }));
-    }
     if (url.endsWith("/document/page-count")) {
       return Promise.resolve(json({ pages: 2, limit: 2 }));
     }

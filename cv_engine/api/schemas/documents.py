@@ -127,12 +127,6 @@ class DocumentCheckResponse(DocumentMutationResponse):
     approved_at: str | None = None
 
 
-class DecisionExportResponse(HttpSchema):
-    application_id: str
-    document_id: str
-    markdown: str
-
-
 class DocumentPageCountResponse(HttpSchema):
     """The current content's page count in its own template, and the limit it must meet.
 

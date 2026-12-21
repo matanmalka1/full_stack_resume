@@ -33,7 +33,6 @@ from ..application.services.drafts import (
     WritingReviewService,
 )
 from ..application.services.drafts.activation import DraftActivation
-from ..application.services.drafts.history import DraftHistoryService
 from ..application.services.drafts.review import DraftReviewService
 from ..application.services.gap_questions import GapQuestionActivation, GapQuestionService
 from ..application.services.knowledge import (
@@ -76,9 +75,6 @@ from ..infrastructure.persistence.application_projections import (
 )
 from ..infrastructure.persistence.audit_log import SqlAlchemyAuditLog
 from ..infrastructure.persistence.documents import SqlAlchemyDocumentStore
-from ..infrastructure.persistence.draft_history_sources import (
-    SqlAlchemyDraftHistoryApplicationReader,
-)
 from ..infrastructure.persistence.gap_questions import SqlAlchemyGapQuestionStore
 from ..infrastructure.persistence.intake_application_store import SqlAlchemyApplicationStore
 from ..infrastructure.persistence.knowledge_lifecycle import (
@@ -126,7 +122,6 @@ class Services:
     analysis: AnalysisService
     drafts: DraftAuthoringService
     draft_editing: DraftEditingService
-    draft_history: DraftHistoryService
     draft_review: DraftReviewService
     writing_review: WritingReviewService
     rendering: RenderingService
@@ -239,13 +234,6 @@ def build_services(
         ai_calls=ai_calls,
         knowledge=resolved_knowledge,
         provider=resolved_provider,
-    )
-    draft_history = DraftHistoryService(
-        transactions=transactions,
-        documents=documents,
-        sources=analysis_sources,
-        applications=SqlAlchemyDraftHistoryApplicationReader(transactions),
-        knowledge=resolved_knowledge,
     )
     worker_wake = WorkerWakeFile(paths.temp_root)
     operation_submissions = OperationSubmissionService(
@@ -409,7 +397,6 @@ def build_services(
         analysis=analysis_service,
         drafts=draft_service,
         draft_editing=draft_editing,
-        draft_history=draft_history,
         draft_review=draft_review,
         writing_review=writing_review,
         rendering=rendering_service,
@@ -468,7 +455,6 @@ def build_api_services(
         analysis=services.analysis,
         drafts=services.drafts,
         draft_editing=services.draft_editing,
-        draft_history=services.draft_history,
         draft_review=services.draft_review,
         writing_review=services.writing_review,
         rendering=services.rendering,

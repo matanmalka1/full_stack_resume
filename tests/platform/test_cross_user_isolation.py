@@ -191,13 +191,6 @@ def test_every_record_route_hides_foreign_records_and_writes_nothing(
             ("POST", "/api/v1/applications/{application_id}/document/check"): ForeignRequest(
                 "POST", f"{API_PREFIX}/applications/{setup.application_id}/document/check", action
             ),
-            (
-                "GET",
-                "/api/v1/applications/{application_id}/document/decision-markdown",
-            ): ForeignRequest(
-                "GET",
-                f"{API_PREFIX}/applications/{setup.application_id}/document/decision-markdown",
-            ),
             ("POST", "/api/v1/applications/{application_id}/document/draft"): ForeignRequest(
                 "POST", f"{API_PREFIX}/applications/{setup.application_id}/document/draft", action
             ),

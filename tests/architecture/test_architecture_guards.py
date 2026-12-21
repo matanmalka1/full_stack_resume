@@ -831,7 +831,6 @@ def test_transaction_scopes_belong_only_to_entry_point_orchestrators() -> None:
         "OperationRunner",
         "OperationSubmissionService",
         "OperationLifecycleService",
-        "DraftHistoryService",
         "DraftReviewService",
         "DraftAuthoringService",
         "DraftEditingService",

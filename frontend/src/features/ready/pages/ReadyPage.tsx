@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Check, ChevronRight, CircleHelp, Download, PencilLine } from "lucide-react";
+import { BookOpen, Check, ChevronRight, Download, PencilLine } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { watchedApplicationDetailQueryOptions } from "@/api/applications";
-import { decisionExportQueryOptions, documentPdfHref, documentPreviewSrc, documentQueryOptions } from "@/api/documents";
+import { documentPdfHref, documentPreviewSrc, documentQueryOptions } from "@/api/documents";
 import { routePaths } from "@/navigation/routePaths";
 import { useRequiredParam } from "@/navigation/useRequiredParam";
 import { ApplicationRecordMenu, PreparationAlerts, WorkflowStageRail } from "@/features/preparation";
@@ -21,7 +21,6 @@ import { PageHeading } from "@/ui/PageHeading";
 import { QueryState } from "@/ui/QueryState";
 import { Skeleton } from "@/ui/Skeleton";
 import { useIsPhone } from "@/ui/useIsPhone";
-import { DecisionDocument } from "../components/DecisionDocument";
 import { useReadyPdf } from "../hooks/useReadyPdf";
 
 const readyLoading = (
@@ -46,9 +45,6 @@ const downloadBlob = (blob: Blob, filename: string) => {
   window.setTimeout(() => URL.revokeObjectURL(href), 0);
 };
 
-const downloadMarkdown = (markdown: string, filename: string) =>
-  downloadBlob(new Blob([markdown], { type: "text/markdown;charset=utf-8" }), filename);
-
 /* Whether this browser can hand a file to the system's share sheet at all. */
 const canShareFiles = (): boolean => typeof navigator.share === "function" && typeof navigator.canShare === "function";
 
@@ -71,7 +67,6 @@ export const ReadyPage = () => {
   const applicationId = useRequiredParam("applicationId");
   const isPhone = useIsPhone();
   const [downloadStarted, setDownloadStarted] = useState(false);
-  const [decisionOpen, setDecisionOpen] = useState(false);
   const [factsOpen, setFactsOpen] = useState(false);
 
   const applicationQuery = useQuery(watchedApplicationDetailQueryOptions(applicationId));
@@ -91,10 +86,6 @@ export const ReadyPage = () => {
   const documentQuery = useQuery({
     ...documentQueryOptions(applicationId),
     enabled: detail?.document_id != null,
-  });
-  const decisionQuery = useQuery({
-    ...decisionExportQueryOptions(applicationId, documentHash ?? ""),
-    enabled: ready && documentHash !== null,
   });
   const document = documentQuery.data?.document;
   /* A fact is listed by its own words; one the read carries without them has nothing
@@ -322,11 +313,6 @@ export const ReadyPage = () => {
                   )}
 
                   <ListCard label="על המסמך">
-                    <ListRow
-                      icon={isPhone ? CircleHelp : undefined}
-                      label="הסבר ההחלטות"
-                      onClick={() => setDecisionOpen(true)}
-                    />
                     {chosenFacts.length === 0 ? null : (
                       <ListRow
                         icon={isPhone ? BookOpen : undefined}
@@ -362,32 +348,6 @@ export const ReadyPage = () => {
           <CommitBar primary={downloadButton} {...(finish === null ? {} : { secondary: finish })} />
         </>
       ) : null}
-
-      <Dialog
-        headingId="ready-decision-heading"
-        onClose={() => setDecisionOpen(false)}
-        open={decisionOpen}
-        size="wide"
-        title="הסבר ההחלטות"
-      >
-        {decisionQuery.error === null ? (
-          <DecisionDocument
-            decision={decisionQuery.data}
-            onDownload={() => {
-              if (decisionQuery.data !== undefined) {
-                downloadMarkdown(decisionQuery.data.markdown, "decision.md");
-              }
-            }}
-            pending={decisionQuery.isPending}
-          />
-        ) : (
-          <ErrorCallout
-            error={decisionQuery.error}
-            fallbackDetail="קורות החיים עצמם זמינים. אפשר לרענן את העמוד ולנסות שוב."
-            title="לא ניתן לטעון את הסבר ההחלטה"
-          />
-        )}
-      </Dialog>
 
       <Dialog
         headingId="ready-facts-heading"

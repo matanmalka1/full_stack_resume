@@ -252,10 +252,6 @@ test.describe("accessibility", () => {
       `GET ${documentPath}`,
       json(cvDocument({ preparation_state: "ready", approved_at: approvedAt }), { headers: { ETag: `"${HASH}"` } }),
     );
-    api.stub(
-      `GET ${documentPath}/decision-markdown`,
-      json({ application_id: "app-1", document_id: "doc-1", markdown: "# Decision" }),
-    );
 
     api.stub(
       `GET ${documentPath}/page-count`,

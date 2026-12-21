@@ -65,7 +65,6 @@ export type RegenerateDocumentSectionRequest = ApiSchemas["RegenerateDocumentSec
 export type RegenerateDocumentClaimRequest = ApiSchemas["RegenerateDocumentClaimRequest"];
 export type WritingReviewReport = ApiSchemas["WritingReviewReport"];
 export type WritingReviewFinding = ApiSchemas["WritingReviewFinding"];
-export type DecisionExport = ApiSchemas["DecisionExportResponse"];
 
 export type CreateAnalysisRequest = ApiSchemas["CreateAnalysisRequest"];
 

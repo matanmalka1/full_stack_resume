@@ -9,7 +9,6 @@ import type {
   ClaimPatch,
   CreateDraftRequest,
   CVDocument,
-  DecisionExport,
   DocumentActionRequest,
   DocumentCheck,
   DocumentMutation,
@@ -346,13 +345,3 @@ export const renderDocument = async (
     }),
   );
 };
-
-/* §16 `export_decision_markdown`: the provenance export of the current document. Keyed by
-   the hash, because it describes the document as it stands and a changed document is a
-   different export. */
-export const decisionExportQueryOptions = (applicationId: string, documentHash: string) =>
-  queryOptions({
-    queryKey: ["decision-export", applicationId, documentHash] as const,
-    queryFn: async ({ signal }): Promise<DecisionExport> =>
-      (await apiRequest<DecisionExport>(documentPath(applicationId, "/decision-markdown"), { signal })).data,
-  });

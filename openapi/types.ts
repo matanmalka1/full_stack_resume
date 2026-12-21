@@ -259,23 +259,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/applications/{application_id}/document/decision-markdown": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Export the document's provenance as Markdown */
-        get: operations["export_decision_markdown_api_v1_applications__application_id__document_decision_markdown_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/applications/{application_id}/document/draft": {
         parameters: {
             query?: never;
@@ -1606,15 +1589,6 @@ export interface components {
              * @enum {string}
              */
             provider: "openai" | "anthropic";
-        };
-        /** DecisionExportResponse */
-        DecisionExportResponse: {
-            /** Application Id */
-            application_id: string;
-            /** Document Id */
-            document_id: string;
-            /** Markdown */
-            markdown: string;
         };
         /** DeleteApplicationResponse */
         DeleteApplicationResponse: {
@@ -3389,46 +3363,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentCheckResponse"];
-                };
-            };
-            /** @description No valid session (`AUTHENTICATION_REQUIRED`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description The request did not match the API contract. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    export_decision_markdown_api_v1_applications__application_id__document_decision_markdown_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                application_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DecisionExportResponse"];
                 };
             };
             /** @description No valid session (`AUTHENTICATION_REQUIRED`). */

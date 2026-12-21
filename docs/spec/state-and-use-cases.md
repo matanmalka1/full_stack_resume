@@ -642,11 +642,6 @@ deleted best-effort.
 Refuses with `DOCUMENT_NOT_READY` (412) unless `ready`. Streams the PDF with a friendly
 filename and the document hash as ETag.
 
-### `export_decision_markdown(application_id)`
-
-Markdown provenance export of the current document: analysis, dependent facts, content
-report. *Decided, not built (U8):* removed with its route.
-
 ### PDF on a wiped disk
 
 `render_document` also admits a Ready document whose PDF the file store no longer

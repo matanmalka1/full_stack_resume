@@ -34,8 +34,7 @@ A signed-in user can create a job application, analyze the job, get and edit a C
 built from their facts, approve it, and render an ATS-readable PDF — through the Web
 client, without seeing another
 user's data. The UI never requires entity IDs, hashes, paths, or architecture
-knowledge; those appear only in provenance views. *Decided, not built (U4):* no
-provenance views; IDs and hashes stay internal.
+knowledge, and no screen shows IDs, hashes, or basis stamps.
 
 Development and sales are both supported tailoring targets.
 
@@ -88,9 +87,8 @@ without a provider.
 
 - Hebrew, RTL, desktop-first Web UI with light/dark/system theme and quick application
   switching.
-- Job intake: company, role, pasted text, optional URL, `.txt` file read in the
-  browser, import from a link (§8), and a browser-local recovery copy of the unsent
-  form. *Decided, not built (U5):* the `.txt` input goes.
+- Job intake: company, role, pasted text, optional URL, import from a link (§8), and a
+  browser-local recovery copy of the unsent form.
 - Duplicate warnings with explicit acknowledgement (§8).
 - Editable job text (§8).
 - AI job analysis with requirements, coverage, gaps, Fit, and issues; a form to change
@@ -109,8 +107,7 @@ without a provider.
 - CV library (in preparation and Ready, with preview and search). An Application has no
   screen of its own: it opens on the step its CV waits on, and every step's ⋮ menu holds
   its details, the posting edit, and soft delete.
-- Recruiter PDF download and a provenance Markdown export. *Decided, not built (U8):*
-  the Markdown export goes; the PDF is the only export.
+- Recruiter PDF download, the only export.
 - Cancellable, retryable Operations for AI work and rendering.
 - Settings (§15), a health endpoint, and operator maintenance commands (§16).
 - *Decided, not built:* sign-up, email verification, password reset, account deletion,
@@ -214,16 +211,14 @@ The form keeps a browser-local recovery copy that survives reloads; errors never
 discard entered values. A successful creation clears the copy.
 
 `create_application` is synchronous and calls no AI. It stores the exact text with a
-hash (`job_text_hash`) and a normalized hash for deduplication. A `.txt` file only fills
-the text area. The URL is stored for reference and must be `http(s)`.
+hash (`job_text_hash`) and a normalized hash for deduplication. The URL is stored for reference and must be `http(s)`.
 
 **Import from a link.** Before creation the user can have the server fetch a posting's
 page and extract its text (`posting_import.py`), with no AI; a LinkedIn job link is
 read through LinkedIn's guest page, and a link that lands on the site's home page is
 refused as a removed posting. The result fills the form; nothing is saved until the
 user creates the Application. *Decided, not built (U12):* the AI cleans the extracted
-text and identifies company and role, shown before saving. *Decided, not built (U5):*
-the `.txt` input goes.
+text and identifies company and role, shown before saving.
 
 Duplicates (same URL, same normalized text, or similar company/title) are checked before
 and inside creation, excluding deleted Applications. An unacknowledged match is refused
@@ -497,7 +492,7 @@ isolated left-to-right run: "אוגוסט 2020 - ינואר 2025" shows as `08/2
 month name beside digits splits into bidi runs that extractors scatter. A lone
 `<month> YYYY` and a `YYYY - YYYY` range convert too; a line that is not wholly such a
 date ("היום", free text) is shown as written, never partly converted. This is
-presentation only, like keyword emphasis: facts, claims, and the Markdown export keep
+presentation only, like keyword emphasis: facts, and claims keep
 the user's wording, and both checks look for the displayed form. English is unchanged.
 
 A document is **Ready** when `approved_basis` equals the current basis and
@@ -506,17 +501,15 @@ A document is **Ready** when `approved_basis` equals the current basis and
 In the Web editor, rendering starts automatically after the user approves, and after a
 template change of an approved document. No chained flow bypasses a blocker.
 
-The Ready screen shows the file's facts, PDF download, and provenance (the decision
-explanation and the chosen facts), and offers editing. The content
-report stays with the editor. *Decided, not built (U4):* no provenance on the Ready
-screen.
+The Ready screen shows the file's facts, PDF download, and the chosen facts by their own
+words, and offers editing. The content report stays with the editor.
 
 A Ready document whose PDF the disk no longer holds (a redeploy wipes the disk) is
 rendered again: render admission accepts it, and the Ready page asks the worker for one
 render and fetches the file when it succeeds. The download itself never renders.
 *Decided (U16):* the re-render uses the current template.
 
-*Decided, not built (U6):* only the PDF is downloadable; the HTML is internal.
+Only the PDF is downloadable; the HTML is internal.
 
 ## 12. AI behavior
 

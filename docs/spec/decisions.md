@@ -20,11 +20,11 @@ Every decision is **not built** unless it says otherwise.
 | --- | --- | --- |
 | U1 | No pending facts | partly built |
 | U2 | No proof gate on wording | not built |
-| U4 | No provenance screens | not built |
-| U5 | No `.txt` posting upload | not built |
-| U6 | PDF only, no HTML download | not built |
+| U4 | No provenance screens | built |
+| U5 | No `.txt` posting upload | built |
+| U6 | PDF only, no HTML download | built |
 | U7 | Full account management | not built |
-| U8 | No provenance Markdown export | not built |
+| U8 | No provenance Markdown export | built |
 | U9 | Social sign-in: Google and LinkedIn | not built |
 | U10 | User instructions and a document chat | not built |
 | U11 | AI proposes facts from the user's own text | not built |

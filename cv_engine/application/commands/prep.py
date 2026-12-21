@@ -407,11 +407,3 @@ class DeleteApplicationCommand(BoundaryDTO):
 
 class DeletedApplication(BoundaryDTO):
     application_id: str
-
-
-class DecisionMarkdownExport(BoundaryDTO):
-    application_id: str
-    document_id: str
-    filename: str
-    content: str
-    content_hash: str
