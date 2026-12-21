@@ -11,6 +11,9 @@ Which tests cover which area, and how the suites run. How to run them: `README.m
 - Guards derive what they check from the code or schema; where a list is unavoidable it
   lists exceptions, and a stale exception fails.
 - A hard failure is never reported as a warning.
+- A decided change (`decisions.md`) brings its tests when it ships. Tests that pin
+  behavior a decision removes (the claim-review gate, pending facts, review reasons,
+  the page-fit trim, operator user commands) change in the same work, never before.
 
 ## 2. Suites
 
