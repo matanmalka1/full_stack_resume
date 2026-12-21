@@ -8,11 +8,11 @@ infrastructure and is exempt from the adapter contract for that reason.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 
 from sqlalchemy import Engine, text
 from sqlalchemy.engine import Connection
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from ...application.operation_runner import WorkerAlreadyRunning
 
@@ -50,13 +50,16 @@ def worker_exclusivity(engine: Engine) -> Iterator[_AdvisoryWorkerLock]:
     mechanism rather than a convention: a second worker is refused at start
     instead of interrupting the first one's live work. The lock lives on a
     dedicated connection that is discarded afterwards, never returned to the
-    pool, so a crash or an early exit releases it with the session.
+    pool, so a crash or an early exit releases it with the session. A normal exit
+    unlocks first: PostgreSQL ends a closed session a moment after the close returns,
+    and until then the next holder - this worker waking up again - would be refused.
 
     The session can also end underneath a live worker (terminated, or the
     server restarted). The yielded lock answers `held()` so the worker can stop
     as soon as it notices, instead of running on without exclusivity.
     """
     connection = engine.connect()
+    acquired = False
     try:
         acquired = connection.execute(
             text("SELECT pg_try_advisory_lock(:key)"), {"key": WORKER_LOCK_KEY}
@@ -66,5 +69,12 @@ def worker_exclusivity(engine: Engine) -> Iterator[_AdvisoryWorkerLock]:
             raise WorkerAlreadyRunning("another Operation worker is already running")
         yield _AdvisoryWorkerLock(connection)
     finally:
+        if acquired:
+            # A session that already ended has released the lock itself.
+            with suppress(SQLAlchemyError):
+                connection.execute(
+                    text("SELECT pg_advisory_unlock(:key)"), {"key": WORKER_LOCK_KEY}
+                )
+                connection.commit()
         connection.invalidate()
         connection.close()
