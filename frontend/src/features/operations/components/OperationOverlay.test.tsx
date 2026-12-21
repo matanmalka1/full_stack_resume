@@ -127,7 +127,7 @@ describe("OperationReport", () => {
     expect(screen.queryByText("בביצוע")).not.toBeInTheDocument();
   });
 
-  it("warns that a draft still over its page limit will fail approval until shortened", () => {
+  it("still lists what an earlier run dropped from a draft that stayed too long", () => {
     renderPanel(
       succeeded({
         operation_type: "create_draft",
@@ -165,6 +165,24 @@ describe("OperationReport", () => {
     );
     expect(screen.queryByText(/קוצרו כדי להיכנס|עדיין ארוכים|לא ניתן היה לבדוק/)).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "שורות שהוסרו" })).not.toBeInTheDocument();
+  });
+
+  it.each(["proposed", "over"] as const)("leaves a draft that is too long (%s) to the editor's own panel", (status) => {
+    renderPanel(
+      succeeded({
+        operation_type: "create_draft",
+        page_fit: {
+          code: "page_fit",
+          status,
+          pages: 2,
+          maximum: 1,
+          proposed: [{ claim_id: "claim-3", section: "Skills", text: "Proposed skill" }],
+          trimmed: [],
+        },
+      }),
+    );
+    expect(screen.queryByText("Proposed skill")).not.toBeInTheDocument();
+    expect(screen.queryByText(/עדיין ארוכים|קוצרו/)).not.toBeInTheDocument();
   });
 
   it("offers a re-run of finished work as a secondary action", () => {

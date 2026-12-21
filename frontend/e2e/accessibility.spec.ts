@@ -105,6 +105,15 @@ test.describe("accessibility", () => {
     const draft = cvDocument({
       content_check: "none",
       content_report: null,
+      page_fit: {
+        code: "page_fit",
+        status: "proposed",
+        pages: 2,
+        pages_after: 1,
+        maximum: 1,
+        proposed: [{ claim_id: "c-1", section: "Core Skills", text: "Owned the CRM migration." }],
+        trimmed: [],
+      },
       outline: {
         headline: {
           claim_id: "c-headline",
@@ -171,7 +180,7 @@ test.describe("accessibility", () => {
         document_id: "doc-1",
         document_hash: HASH,
         template: null,
-        pages: 1,
+        pages: 2,
         maximum: 1,
       }),
     );
@@ -182,6 +191,7 @@ test.describe("accessibility", () => {
     await page.goto("/applications/app-1/draft");
     await expect(page.getByText("Owned the CRM migration.").first()).toBeVisible();
 
+    await expect(page.getByRole("button", { name: "הסרת השורה שנבחרה" })).toBeVisible();
     await scan(page);
 
     /* The rendered document is behind the heading's preview toggle. */

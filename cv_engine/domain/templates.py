@@ -115,6 +115,11 @@ def is_side_section(section: ResumeSection) -> bool:
     return bool(section.claims) and all(claim.style == "item" for claim in section.claims)
 
 
+def without_empty_sections(draft: DraftDocument) -> DraftDocument:
+    """The draft as it prints: a section whose every line was removed has no heading."""
+    return draft.model_copy(update={"sections": [item for item in draft.sections if item.claims]})
+
+
 def section_columns(draft: DraftDocument, template: str | None) -> list[list[ResumeSection]]:
     """The document's sections per column, in the order the HTML holds them."""
     spec = template_spec(template)

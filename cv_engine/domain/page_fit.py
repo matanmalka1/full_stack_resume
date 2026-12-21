@@ -1,8 +1,8 @@
-"""Which line a CV gives up first when it runs past its page limit.
+"""Which line to propose removing first when it runs past its page limit.
 
 A pure policy: it reads a draft, its Profile and the facts, and names one claim. It
 never measures anything - how many pages a draft takes is the renderer's to say -
-and it never drops a line itself; `drop_claims` does that.
+and it never drops a line itself: it names what to propose, and the user decides.
 
 What may go:
 
@@ -37,7 +37,7 @@ from .frame import ROLE_BLOCK_TAG, STRUCTURAL_STYLES
 
 @dataclass(frozen=True)
 class TrimmedLine:
-    """Where a dropped line sat and what it said, read before it was dropped."""
+    """Where a named line sits and what it says."""
 
     claim_id: str
     section: str

@@ -94,12 +94,15 @@ export const joinHebrewList = (labels: string[]): string =>
 /* "עמוד אחד" or "N עמודים": a page limit in the reader's words. */
 export const pagesLabel = (count: number): string => (count === 1 ? "עמוד אחד" : `${count} עמודים`);
 
-/* How a succeeded draft was fitted to its page limit, when that is something the reader
-   has to know: lines were dropped, it is still too long, or its length was not checked.
-   A draft that fit as written says nothing. */
+/* What a succeeded draft's page measurement leaves for the run to report: its length was
+   not checked, or - in runs from before the cuts became a proposal - lines were dropped.
+   A draft over its limit is not reported here: the editor carries the proposal beside the
+   lines it is about. */
 export const pageFitNotice = (operation: Operation): PageFitReport | null => {
   if (operation.status !== "succeeded" || operation.page_fit == null) return null;
-  return operation.page_fit.status === "fits" ? null : operation.page_fit;
+  const { status, trimmed } = operation.page_fit;
+  if (status === "over") return (trimmed ?? []).length > 0 ? operation.page_fit : null;
+  return status === "trimmed" || status === "unavailable" ? operation.page_fit : null;
 };
 
 /* The same outcome in the few words a status row has room for. */
@@ -112,6 +115,7 @@ export const pageFitLabel = (report: PageFitReport): string => {
     case "unavailable":
       return "אורך העמודים לא נבדק";
     case "fits":
+    case "proposed":
       return "";
   }
 };

@@ -318,15 +318,15 @@ value is unknown, except attempts never delivered), and `available_actions` (`ca
 and named terms the wording carried and no answer did (§13a).
 
 **Page fit.** A succeeded `create_draft` records `page_fit` (`code=page_fit`): `status`
-(`fits`, `trimmed`, `over`, or `unavailable`), the last page count measured (`pages`,
-NULL if none), the Profile's `maximum`, and `trimmed`, one entry per line dropped to fit
-- claim ID, section, preceding heading, and text as it read before it was dropped
-(product-spec §10). Recorded at the
+(`fits`, `proposed`, `over`, or `unavailable`), the page count of the draft as written
+(`pages`, NULL if none), the Profile's `maximum`, `proposed`, one entry per line proposed
+for removal - claim ID, section, preceding heading, and text - and `pages_after`, the
+count without them (product-spec §10). The draft itself is written untrimmed.
+`read_document` returns the newest draft's report as `page_fit` while it is `proposed` or
+`over`, listing only the lines still in the document. Reports from when the engine
+removed the lines itself keep `trimmed`, as a status and as the lines dropped. Recorded at the
 time, never reconstructed. `page_fit` is NULL on every other Operation, on any
 Operation that did not succeed, and on one cancelled before activation.
-
-*Decided, not built (U13):* `page_fit` lists lines proposed for removal instead of lines removed, and the draft is written
-untrimmed.
 
 ## 12. Application commands
 
@@ -722,7 +722,8 @@ repairs. `passed` is the conjunction of all parts.
 - **Duplicate check** (§12).
 - **CVDocument**: ID, analysis ID, content and outline, language, dependent facts,
   `built_with`, `document_hash`, content report and `content_check`,
-  `preparation_state`, `approved_at`, `last_render_error`, timestamps.
+  `preparation_state`, `approved_at`, `last_render_error`, open `page_fit` proposal
+  (§11), timestamps.
 - **Document previews** (§14).
 - **Operation** (§11).
 - **Gap questions** (§13a).

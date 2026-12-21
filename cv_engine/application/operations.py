@@ -295,7 +295,7 @@ class FactDraftReason(OperationModel):
 
 
 class TrimmedClaim(OperationModel):
-    """One line the page-fit step dropped, as it read in the document it left."""
+    """One line the page-fit rule named, as it read then."""
 
     claim_id: str
     section: str
@@ -303,23 +303,28 @@ class TrimmedClaim(OperationModel):
     text: str
 
 
-PageFitStatus = Literal["fits", "trimmed", "over", "unavailable"]
+PageFitStatus = Literal["fits", "proposed", "over", "unavailable", "trimmed"]
 
 
 class PageFitReport(OperationModel):
-    """What fitting a new draft to its page limit did (product-spec §10).
+    """How a new draft stands against its page limit (product-spec §10).
 
-    `fits`: it was within the limit as written. `trimmed`: lines were dropped until it
-    was. `over`: it is still past the limit with nothing left that may go - the draft
-    written is the shortest the rule allows, and approval will fail until it is
-    shortened by hand. `unavailable`: the page count could not be measured, so the
-    draft was written untrimmed. `pages` is the last count measured, if any.
+    The draft is always written as the writer chose it; `pages` is its count. `fits`: it
+    is within the limit. `proposed`: it is over, and removing the `proposed` lines would
+    bring it to `pages_after`, within the limit. `over`: it is over, and removing every
+    line the rule may name (`proposed`, possibly none) was not found to be enough.
+    `unavailable`: the page count could not be measured.
+
+    Reports from when the engine removed the lines itself list them in `trimmed`, under
+    `trimmed` (it then fit) or `over`; their `pages` is the count after the removal.
     """
 
     code: Literal["page_fit"] = "page_fit"
     status: PageFitStatus
     pages: int | None = Field(default=None, ge=1)
     maximum: int = Field(ge=1)
+    proposed: list[TrimmedClaim] = Field(default_factory=list)
+    pages_after: int | None = Field(default=None, ge=1)
     trimmed: list[TrimmedClaim] = Field(default_factory=list)
 
 

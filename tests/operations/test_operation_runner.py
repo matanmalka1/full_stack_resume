@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from threading import Barrier, Event, Lock, Thread
 from time import monotonic
 
@@ -61,6 +62,7 @@ from cv_engine.application.operations import (
     OperationSources,
     OperationStatus,
     OperationType,
+    PdfPageLimitReason,
 )
 from cv_engine.domain.document import PreparationState
 from cv_engine.infrastructure.knowledge import FileKnowledge
@@ -904,6 +906,41 @@ def test_create_draft_activates_only_against_the_hash_it_froze(
     }
     with pytest.raises(PreconditionFailed):
         _submit_draft(services, application_id, written.document_hash)
+
+
+def test_a_document_over_its_page_limit_is_approved_but_never_rendered(
+    services: Services, deterministic_renderer, monkeypatch
+) -> None:
+    """U13: the page limit is enforced by rendering alone, and says by how much."""
+    ingested, _analysis = seed_document(services, "Long Co")
+    application_id = ingested.application_id
+    document_hash = seed_draft(services, application_id).document_hash
+    services.draft_review.approve_document(
+        actor_of(services),
+        ApproveDocumentCommand(
+            application_id=application_id, expected_document_hash=document_hash, client="web"
+        ),
+    )
+    collect = rendering_adapter.collect_render_evidence
+    monkeypatch.setattr(
+        rendering_adapter,
+        "collect_render_evidence",
+        lambda *args, **kwargs: replace(collect(*args, **kwargs), page_count=5),
+    )
+    queued = services.operation_submissions.submit_render(
+        actor_of(services),
+        RenderCommand(application_id=application_id, expected_document_hash=document_hash),
+        idempotency_key=new_id(),
+        rendering_service=services.rendering,
+    )
+
+    failed = _run(services, queued.id)
+
+    assert failed.failure_code is OperationFailureCode.RENDER_FAILED
+    assert isinstance(failed.failure_reason, PdfPageLimitReason)
+    assert failed.failure_reason.pages == 5 > failed.failure_reason.maximum
+    detail = services.queries.application_detail(actor_of(services), application_id)
+    assert detail.preparation_state is PreparationState.APPROVED
 
 
 def test_a_failed_render_keeps_the_approval_and_a_retry_reaches_ready(

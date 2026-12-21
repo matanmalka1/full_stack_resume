@@ -15,7 +15,7 @@ from typing import Any
 from pydantic import Field
 
 from ...application.ai_configuration import AIProviderName
-from ...application.operations import WritingReviewReport
+from ...application.operations import PageFitReport, WritingReviewReport
 from ...domain.document import ContentCheck, PreparationState
 from ...domain.templates import PreviewTemplate, TemplateName
 from .drafts import (
@@ -97,6 +97,9 @@ class DocumentResponse(HttpSchema):
     last_render_error: dict[str, Any] | None = None
     #: The newest writing review of exactly this document; advice, never a blocker.
     writing_review: WritingReviewReport | None = None
+    #: What the new draft was measured to need cut to fit its page limit, with the
+    #: proposed lines still in the document; null when it fit. Only rendering enforces it.
+    page_fit: PageFitReport | None = None
     created_at: str
     updated_at: str
 

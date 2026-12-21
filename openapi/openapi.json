@@ -1800,6 +1800,16 @@
               }
             ]
           },
+          "page_fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageFitReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "preparation_state": {
             "$ref": "#/components/schemas/PreparationState"
           },
@@ -3648,7 +3658,7 @@
       },
       "PageFitReport": {
         "additionalProperties": false,
-        "description": "What fitting a new draft to its page limit did (product-spec §10).\n\n`fits`: it was within the limit as written. `trimmed`: lines were dropped until it\nwas. `over`: it is still past the limit with nothing left that may go - the draft\nwritten is the shortest the rule allows, and approval will fail until it is\nshortened by hand. `unavailable`: the page count could not be measured, so the\ndraft was written untrimmed. `pages` is the last count measured, if any.",
+        "description": "How a new draft stands against its page limit (product-spec §10).\n\nThe draft is always written as the writer chose it; `pages` is its count. `fits`: it\nis within the limit. `proposed`: it is over, and removing the `proposed` lines would\nbring it to `pages_after`, within the limit. `over`: it is over, and removing every\nline the rule may name (`proposed`, possibly none) was not found to be enough.\n`unavailable`: the page count could not be measured.\n\nReports from when the engine removed the lines itself list them in `trimmed`, under\n`trimmed` (it then fit) or `over`; their `pages` is the count after the removal.",
         "properties": {
           "code": {
             "const": "page_fit",
@@ -3673,12 +3683,32 @@
             ],
             "title": "Pages"
           },
+          "pages_after": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages After"
+          },
+          "proposed": {
+            "items": {
+              "$ref": "#/components/schemas/TrimmedClaim"
+            },
+            "title": "Proposed",
+            "type": "array"
+          },
           "status": {
             "enum": [
               "fits",
-              "trimmed",
+              "proposed",
               "over",
-              "unavailable"
+              "unavailable",
+              "trimmed"
             ],
             "title": "Status",
             "type": "string"
@@ -4090,7 +4120,7 @@
       },
       "TrimmedClaim": {
         "additionalProperties": false,
-        "description": "One line the page-fit step dropped, as it read in the document it left.",
+        "description": "One line the page-fit rule named, as it read then.",
         "properties": {
           "claim_id": {
             "title": "Claim Id",

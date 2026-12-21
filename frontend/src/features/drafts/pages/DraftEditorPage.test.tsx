@@ -250,6 +250,51 @@ describe("DraftEditorPage", () => {
     expect(screen.queryByRole("button", { name: "עריכת השורה" })).not.toBeInTheDocument();
   });
 
+  it("removes the lines the reader takes from a page-fit proposal, and only those", async () => {
+    const line = (id: string, text: string) => ({ ...firstClaim(), claim_id: id, text });
+    const fetchMock = stubReads({
+      document: () =>
+        jsonResponse(
+          draft(
+            {
+              sections: [
+                { name: "Core Skills", claims: [firstClaim(), line("c-2", "Kept line"), line("c-3", "Cut line")] },
+              ],
+            },
+            {
+              page_fit: {
+                code: "page_fit",
+                status: "proposed",
+                pages: 2,
+                pages_after: 1,
+                maximum: 1,
+                proposed: [
+                  { claim_id: "c-2", section: "Core Skills", text: "Kept line" },
+                  { claim_id: "c-3", section: "Core Skills", text: "Cut line" },
+                ],
+                trimmed: [],
+              },
+            },
+          ),
+        ),
+    });
+
+    renderPage();
+    const panel = await screen.findByRole("region", { name: "הטיוטה תופסת 2 עמודים, והמגבלה היא עמוד אחד" });
+    const patches = () =>
+      fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "PATCH");
+    /* The draft stands whole until the reader decides. */
+    expect(patches()).toHaveLength(0);
+
+    fireEvent.click(within(panel).getByRole("checkbox", { name: /Kept line/ }));
+    fireEvent.click(within(panel).getByRole("button", { name: "הסרת השורה שנבחרה" }));
+
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(JSON.parse(String((patches()[0]?.[1] as RequestInit | undefined)?.body))).toMatchObject({
+      claim_removals: ["c-3"],
+    });
+  });
+
   it("opens approval whatever the check found, and says the check ran", async () => {
     stubReads({
       check: () =>

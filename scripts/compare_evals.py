@@ -34,7 +34,7 @@ METRICS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("reworded share", ("reworded_share",)),
     ("page fit", ("page_fit", "status")),
     ("pages", ("page_fit", "pages")),
-    ("trimmed", ("page_fit", "trimmed")),
+    ("proposed cuts", ("page_fit", "proposed")),
     ("budget violations", ("budget_violations",)),
     ("input tokens", ("input_tokens",)),
     ("output tokens", ("output_tokens",)),

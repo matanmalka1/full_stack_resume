@@ -9,7 +9,7 @@ from ...domain.contracts.drafts import ClaimStyle, CurrentClaimType, DraftDocume
 from ...domain.contracts.validation import ValidationReport
 from ...domain.document import ContentCheck, PreparationState
 from ..commands import BoundaryDTO
-from ..operations import WritingReviewReport
+from ..operations import PageFitReport, WritingReviewReport
 
 
 class JobPostingView(BoundaryDTO):
@@ -135,6 +135,9 @@ class DocumentView(BoundaryDTO):
     last_render_error: dict[str, Any] | None = None
     #: The newest writing review of exactly this document; advice, never a blocker.
     writing_review: WritingReviewReport | None = None
+    #: Lines the new draft's measurement proposed removing, while they are still in the
+    #: document. A suggestion; only rendering enforces the page limit.
+    page_fit: PageFitReport | None = None
     created_at: str
     updated_at: str
 

@@ -87,29 +87,27 @@ def mandatory_requirement_recall(
 
 @dataclass(frozen=True)
 class PageFitOutcome:
-    """What fitting the draft to its page limit did; `status` None when nothing reported."""
+    """How the draft stood against its page limit; `status` None when nothing reported."""
 
     status: str | None
-    trimmed: int
+    proposed: int
     pages: int | None
     maximum: int | None
 
 
 def page_fit_outcome(operation: OperationView) -> PageFitOutcome:
-    """The Operation's page-fit status and how many lines it had to drop.
+    """The Operation's page-fit status and how many lines it proposed removing.
 
-    A writer that keeps more than the page holds is trimmed by the engine, line by
-    line from the bottom of the Profile's ranking - the engine's choice, not the
-    writer's, and blind to the job. `trimmed` counting up across runs means the
-    writer stopped respecting the length budget; `over` means it kept so much that
-    the trim ran out.
+    A writer that keeps more than the page holds leaves the user a proposal to work
+    through. `proposed` counting up across runs means the writer stopped respecting the
+    length budget; `over` means it kept so much that no proposal was enough.
     """
     report = operation.page_fit
     if report is None:
-        return PageFitOutcome(status=None, trimmed=0, pages=None, maximum=None)
+        return PageFitOutcome(status=None, proposed=0, pages=None, maximum=None)
     return PageFitOutcome(
         status=report.status,
-        trimmed=len(report.trimmed),
+        proposed=len(report.proposed),
         pages=report.pages,
         maximum=report.maximum,
     )

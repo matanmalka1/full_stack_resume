@@ -12,8 +12,7 @@ Which tests cover which area, and how the suites run. How to run them: `README.m
   lists exceptions, and a stale exception fails.
 - A hard failure is never reported as a warning.
 - A decided change (`decisions.md`) brings its tests when it ships. Tests that pin
-  behavior a decision removes (the page-fit trim,
-  operator user commands) change in the same work, never before.
+  behavior a decision removes (operator user commands) change in the same work, never before.
 
 ## 2. Suites
 
@@ -105,11 +104,12 @@ titles.
 `tests/drafts/test_draft_validation.py`, `test_draft_files.py`,
 `tests/ai/test_ai_tasks.py`, `tests/e2e/test_golden.py`.
 
-Page fit: the trimming rule never drops structure or a pinned line, keeps each role's
-floor and every heading supported, drops an emptied optional section, breaks ties
+Page fit: the rule never proposes structure or a pinned line, keeps each role's
+floor and every heading supported, empties an optional section only, breaks ties
 toward the later block, and is pure (`tests/drafts/test_page_fit.py`). `create_draft`
-reports `fits`, `trimmed`, `over` (no line left, or the six-measurement cap), and
-`unavailable` (first or a later measurement failing) with the right draft written;
+reports `fits`, `proposed`, `over` (no line left, or the six-measurement cap), and
+`unavailable`, and writes the draft whole in every one; the document read offers only the
+proposed lines still in it; an approved document over the limit is never rendered;
 the report is persisted and refused on a
 non-succeeded Operation (`tests/ai/test_draft_page_fit.py`). Service fixtures measure pages
 with `tests/fake_renderer.py` (`PageCountingRenderer`), which counts lines instead of
@@ -282,7 +282,7 @@ canonical facts, pool membership, the safe headline, and structure are already e
   `matched`/`partial`, with a supporting fact), the share the CV still cites. Built on
   `requirements_missing_from_document`, the rule behind `REQUIREMENT_NOT_IN_DOCUMENT`.
   None when there is no such requirement.
-- `page_fit_outcome`: the Operation's page-fit status, pages, and trimmed-line count.
+- `page_fit_outcome`: the Operation's page-fit status, pages, and proposed-line count.
 - `budget_adherence`: departures from section `max_claims` (all lines, structure
   included, as the budget always counted), per-role `min_claims_per_role` and
   `max_claims_per_role`, and dropped `pinned_fact_ids`. Guidance, so a signal, not an

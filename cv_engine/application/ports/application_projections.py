@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from ..operations import OperationView, WritingReviewReport
+from ..operations import OperationView, PageFitReport, WritingReviewReport
 from .transactions import ReadTransaction
 
 
@@ -28,6 +28,10 @@ class ApplicationProjectionReader(Protocol):
         self, tx: ReadTransaction, application_id: str, document_hash: str
     ) -> WritingReviewReport | None:
         """The newest succeeded `review_writing` of exactly this document, if any."""
+        ...
+
+    def page_fit(self, tx: ReadTransaction, application_id: str) -> PageFitReport | None:
+        """What the newest succeeded `create_draft` measured, if it recorded it."""
         ...
 
     def has_active_matching_context_operation(

@@ -29,7 +29,7 @@ Every decision is **not built** unless it says otherwise.
 | U10 | User instructions and a document chat | not built |
 | U11 | AI proposes facts from the user's own text | not built |
 | U12 | AI cleans an imported posting | not built |
-| U13 | Page fit is a proposal | not built |
+| U13 | Page fit is a proposal | built |
 | U14 | Edit and delete any fact | built |
 | U15 | No operator CLI for users | not built |
 | U16 | Always awake on the free tier | partly built |

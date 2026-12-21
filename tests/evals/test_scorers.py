@@ -137,18 +137,19 @@ def test_recall_is_undefined_without_a_covered_mandatory_requirement(good) -> No
     assert mandatory_requirement_recall(analysis, good.draft) is None
 
 
-def test_page_fit_outcome_reports_status_and_trimmed_count() -> None:
-    trimmed = PageFitReport(
-        status="trimmed",
-        pages=1,
+def test_page_fit_outcome_reports_status_and_proposed_count() -> None:
+    proposed = PageFitReport(
+        status="proposed",
+        pages=2,
         maximum=1,
-        trimmed=[TrimmedClaim(claim_id="c1", section="Tools", text="Excel")],
+        pages_after=1,
+        proposed=[TrimmedClaim(claim_id="c1", section="Tools", text="Excel")],
     )
 
-    outcome = page_fit_outcome(_operation(page_fit=trimmed))
-    assert (outcome.status, outcome.trimmed) == ("trimmed", 1)
+    outcome = page_fit_outcome(_operation(page_fit=proposed))
+    assert (outcome.status, outcome.proposed) == ("proposed", 1)
     fits = page_fit_outcome(_operation(page_fit=PageFitReport(status="fits", pages=1, maximum=1)))
-    assert (fits.status, fits.trimmed) == ("fits", 0)
+    assert (fits.status, fits.proposed) == ("fits", 0)
     assert page_fit_outcome(_operation()).status is None
 
 

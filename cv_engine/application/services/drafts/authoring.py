@@ -41,7 +41,7 @@ from ...errors import (
     StateConflict,
     UnknownRecord,
 )
-from ...operations import PageFitReport, PageFitStatus, TrimmedClaim
+from ...operations import PageFitReport, TrimmedClaim
 from ...ports import (
     AIAttempt,
     AIProvider,
@@ -82,8 +82,8 @@ def _owned() -> bool:
 def _section_guidance(spec: ResumeSectionSpec) -> dict:
     """What a section's Profile prefers; the writer weighs it, nothing enforces it.
 
-    The page limit is the one length rule that is enforced, and not through this: the
-    draft the writer chose is measured afterwards and trimmed to fit (`_fit_to_pages`).
+    The page limit is the one length rule that is enforced, by rendering: the draft the
+    writer chose is only measured against it, for a proposal (`_measure_page_fit`).
     """
     return {
         "max_claims": spec.max_claims,
@@ -242,15 +242,16 @@ class DraftAuthoringService:
         model: str | None = None,
         reasoning_effort: str | None = None,
     ) -> tuple[DraftDocument, PageFitReport]:
-        """`draft_resume`: choose from the frame and word the choice, then fit it to its pages.
+        """`draft_resume`: choose from the frame, word the choice, and measure its pages.
 
         The provider keeps the claims it wants and words them; a claim it leaves out
         is a fact the document does not use. The engine then narrows the frame to the
         kept claims plus every heading, date and contact, in pool order, so each role
         keeps its title, dates and bullets together. A heading left with no bullet
         is refused. Every line stays linked to the facts it was written from; a line
-        that cannot be (`apply_proposed_claims`) keeps its frame wording. What is left
-        is fitted to the Profile's page limit (`_fit_to_pages`).
+        that cannot be (`apply_proposed_claims`) keeps its frame wording. The draft
+        is written whole; when it is over the Profile's page limit the report proposes what
+        to remove (`_measure_page_fit`).
         """
         analysis = source.analysis
         profile = knowledge.profiles.get(analysis.profile)
@@ -326,35 +327,33 @@ class DraftAuthoringService:
             if requirement.importance == "mandatory"
             for fact_id in requirement.supporting_fact_ids
         )
-        return self._fit_to_pages(updated, profile, knowledge, source.document.template, demanded)
+        return updated, self._measure_page_fit(
+            updated, profile, knowledge, source.document.template, demanded
+        )
 
-    def _fit_to_pages(
+    def _measure_page_fit(
         self,
         draft: DraftDocument,
         profile: Profile,
         knowledge: Knowledge,
         template: str | None,
         demanded_fact_ids: frozenset[str],
-    ) -> tuple[DraftDocument, PageFitReport]:
-        """Measure the draft and drop the fewest lines that make it fit its page limit.
+    ) -> PageFitReport:
+        """Measure the draft and propose the fewest lines whose removal makes it fit.
 
-        Measured in the document's template, the one its render will use.
+        Measured in the document's template, the one its render will use. Nothing is
+        removed here: the user accepts the proposal, removes other lines, or ignores it,
+        and rendering refuses a document still over the limit.
 
-        Section budgets are guidance the writer weighs; the page limit is enforced here,
-        before anything is written, so approval does not discover an overflow only when
-        the PDF is rendered. `next_trim` names each line to drop (domain/page_fit.py),
-        holding back the evidence for the posting's mandatory requirements, and
-        needs no measurement, so the whole drop order is known up front. The number of
-        lines to drop is then binary-searched, assuming the page count never rises as
-        more lines go, within `MAX_PAGE_MEASUREMENTS` in all; the draft written is the
-        one dropping the fewest lines found to fit.
+        `next_trim` names each line to propose (domain/page_fit.py), holding back the
+        evidence for the posting's mandatory requirements, and needs no measurement, so
+        the whole order is known up front. The number of lines is then binary-searched,
+        assuming the page count never rises as more lines go, within
+        `MAX_PAGE_MEASUREMENTS` in all.
 
-        Nothing changes silently: the report lists every dropped line. A draft still
-        over the limit with nothing left to drop - or when the measurements run out
-        before any trim was found to fit - is written as the most trimmed draft measured,
-        and reported `over`. A measurement that fails (no browser, say) never fails the
-        draft: a trim already found to fit is kept; otherwise the draft is written
-        untrimmed and reported `unavailable`.
+        `over` is reported with every line measured and found not to be enough. A
+        measurement that fails (no browser, say) never fails the draft: a proposal
+        already found to fit is kept, and otherwise the draft is reported `over`.
         """
         assert_external_io_allowed("draft page measurement")
         maximum = page_limit(profile)
@@ -369,9 +368,9 @@ class DraftAuthoringService:
 
         first = measure(draft)
         if first is None:
-            return draft, PageFitReport(status="unavailable", maximum=maximum)
+            return PageFitReport(status="unavailable", maximum=maximum)
         if first <= maximum:
-            return draft, PageFitReport(status="fits", pages=first, maximum=maximum)
+            return PageFitReport(status="fits", pages=first, maximum=maximum)
 
         # The whole drop order: `trims[k - 1]` is the draft with `order[:k]` dropped.
         order: list[TrimmedClaim] = []
@@ -395,7 +394,8 @@ class DraftAuthoringService:
         # `over` is the most lines dropped and measured still over the limit; `fit` the
         # fewest dropped and measured within it. The answer lies in (over, fit], or in
         # (over, len(order)] while no trim has been found to fit.
-        over, over_pages = 0, first
+        over: int = 0
+        over_pages: int | None = None
         fit: tuple[int, int] | None = None
         measurements = 1
         while measurements < MAX_PAGE_MEASUREMENTS:
@@ -412,26 +412,20 @@ class DraftAuthoringService:
             pages = measure(trims[k - 1])
             measurements += 1
             if pages is None:
-                if fit is None:
-                    return (
-                        draft,
-                        PageFitReport(status="unavailable", pages=first, maximum=maximum),
-                    )
                 break
             if pages <= maximum:
                 fit = (k, pages)
             else:
                 over, over_pages = k, pages
 
-        status: PageFitStatus
-        if fit is None:
-            status, count, pages = "over", over, over_pages
-        else:
-            status, (count, pages) = "trimmed", fit
-        fitted = trims[count - 1] if count else draft
-        trimmed = order[:count]
-        report = PageFitReport(status=status, pages=pages, maximum=maximum, trimmed=trimmed)
-        return fitted, report
+        count, pages_after = (over, over_pages) if fit is None else fit
+        return PageFitReport(
+            status="over" if fit is None else "proposed",
+            pages=first,
+            maximum=maximum,
+            proposed=order[:count],
+            pages_after=pages_after,
+        )
 
     def _regeneration_target(
         self, actor: Actor, application_id: str, expected_document_hash: str

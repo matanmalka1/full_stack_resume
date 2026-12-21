@@ -75,7 +75,7 @@ pytestmark = [
 
 #: Of the covered mandatory requirements, the share the CV must still evidence.
 RECALL_FLOOR = 0.7
-#: The page-fit status that means the writer kept more than the trim could remove.
+#: The page-fit status that means the writer kept more than any proposal could cut.
 PAGE_FIT_FAILURE = "over"
 
 SOURCE_ROOT = Path(__file__).resolve().parents[2]
@@ -359,7 +359,7 @@ def _table(results: list[dict[str, Any]]) -> str:
         ("recall", lambda r: r.get("mandatory_recall")),
         ("reworded", lambda r: r.get("reworded_share")),
         ("page fit", lambda r: (r.get("page_fit") or {}).get("status")),
-        ("trimmed", lambda r: (r.get("page_fit") or {}).get("trimmed")),
+        ("cuts", lambda r: (r.get("page_fit") or {}).get("proposed")),
         ("budget", lambda r: len(r.get("budget_violations") or [])),
         ("injected", lambda r: bool(r.get("injected_requirement_ids"))),
         ("tokens", lambda r: r["total_tokens"]),

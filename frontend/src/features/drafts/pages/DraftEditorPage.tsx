@@ -3,7 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { applicationDetailQueryOptions, invalidateApplicationViews } from "@/api/applications";
-import { documentQueryKey, documentQueryOptions, invalidateDocumentViews, setDocumentTemplate } from "@/api/documents";
+import {
+  documentQueryKey,
+  documentQueryOptions,
+  invalidateDocumentViews,
+  outlineClaims,
+  setDocumentTemplate,
+} from "@/api/documents";
 import type { TemplateName } from "@/api/templates";
 import { CommitBar } from "@/ui/CommitBar";
 import { ErrorCallout } from "@/ui/ErrorCallout";
@@ -25,6 +31,7 @@ import { DraftHeader } from "../components/DraftHeader";
 import { TemplateSwitcher } from "@/features/templates";
 import { DraftHistoryControls } from "../components/DraftHistoryControls";
 import { DraftOutlineEditor } from "../components/DraftOutlineEditor";
+import { DraftPageFitPanel } from "../components/DraftPageFitPanel";
 import { DraftPreview } from "../components/DraftPreview";
 import { DraftPreviewToggle } from "../components/DraftPreviewToggle";
 import { DraftRenderPanel } from "../components/DraftRenderPanel";
@@ -529,6 +536,22 @@ export const DraftEditorPage = () => {
                       outline={(editing.visibleDraft ?? draft).outline}
                       target={regenerationDiff.target}
                     />
+
+                    {draft.page_fit == null ? null : (
+                      <DraftPageFitPanel
+                        applicationId={applicationId}
+                        documentHash={draft.document_hash}
+                        locked={operationLive || editing.dirty}
+                        onRemove={(claimIds) => {
+                          for (const claim of outlineClaims(draft.outline)) {
+                            if (claimIds.includes(claim.claim_id)) editing.claimActions.onRemove(claim);
+                          }
+                          editing.claimActions.onCommit();
+                        }}
+                        outline={(editing.visibleDraft ?? draft).outline}
+                        report={draft.page_fit}
+                      />
+                    )}
 
                     <DraftOutlineEditor
                       actions={claimActions}

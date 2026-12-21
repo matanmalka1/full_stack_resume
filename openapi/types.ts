@@ -1592,6 +1592,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             outline?: components["schemas"]["DraftOutlineResponse"] | null;
+            page_fit?: components["schemas"]["PageFitReport"] | null;
             preparation_state: components["schemas"]["PreparationState"];
             /** Template */
             template?: ("single-column" | "two-column" | "modern" | "modern-two-column" | "clean" | "latex" | "vivid" | "vivid-single" | "deedy" | "modern-deedy") | null;
@@ -2299,13 +2300,16 @@ export interface components {
         OperationType: "analyze_job" | "create_draft" | "regenerate_section" | "regenerate_claim" | "render_document" | "ask_gap_questions" | "draft_gap_fact" | "review_writing";
         /**
          * PageFitReport
-         * @description What fitting a new draft to its page limit did (product-spec §10).
+         * @description How a new draft stands against its page limit (product-spec §10).
          *
-         *     `fits`: it was within the limit as written. `trimmed`: lines were dropped until it
-         *     was. `over`: it is still past the limit with nothing left that may go - the draft
-         *     written is the shortest the rule allows, and approval will fail until it is
-         *     shortened by hand. `unavailable`: the page count could not be measured, so the
-         *     draft was written untrimmed. `pages` is the last count measured, if any.
+         *     The draft is always written as the writer chose it; `pages` is its count. `fits`: it
+         *     is within the limit. `proposed`: it is over, and removing the `proposed` lines would
+         *     bring it to `pages_after`, within the limit. `over`: it is over, and removing every
+         *     line the rule may name (`proposed`, possibly none) was not found to be enough.
+         *     `unavailable`: the page count could not be measured.
+         *
+         *     Reports from when the engine removed the lines itself list them in `trimmed`, under
+         *     `trimmed` (it then fit) or `over`; their `pages` is the count after the removal.
          */
         PageFitReport: {
             /**
@@ -2318,11 +2322,15 @@ export interface components {
             maximum: number;
             /** Pages */
             pages?: number | null;
+            /** Pages After */
+            pages_after?: number | null;
+            /** Proposed */
+            proposed?: components["schemas"]["TrimmedClaim"][];
             /**
              * Status
              * @enum {string}
              */
-            status: "fits" | "trimmed" | "over" | "unavailable";
+            status: "fits" | "proposed" | "over" | "unavailable" | "trimmed";
             /** Trimmed */
             trimmed?: components["schemas"]["TrimmedClaim"][];
         };
@@ -2470,7 +2478,7 @@ export interface components {
         Track: "development" | "sales" | "tech-sales";
         /**
          * TrimmedClaim
-         * @description One line the page-fit step dropped, as it read in the document it left.
+         * @description One line the page-fit rule named, as it read then.
          */
         TrimmedClaim: {
             /** Claim Id */

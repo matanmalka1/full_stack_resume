@@ -56,8 +56,8 @@ canonical boundary facts, and any one kept caps `matched` to `partial`.
 refuses a fact that is not canonical, not in the section's pool, or has no rendering in
 the document language, and keeps the document structure intact. Section budgets, tags,
 per-role minimums, and Profile pins are sent as guidance and not enforced. The page
-limit is: the new draft is measured and trimmed to fit before it is written (§10).
-*Decided, not built (U13):* the trim becomes a proposal the user accepts.
+limit does not change the draft either: a new draft over it is written whole, with a
+proposal of the lines to remove (§10).
 
 There is no rules-based analysis or drafting. Without a provider, new analyses and
 drafts are unavailable and the UI offers configuration or retry; a provider failure
@@ -248,7 +248,7 @@ Emphasis by creating a new JobAnalysis without calling the provider.
 Fit, gaps, and analysis issues are shown but never block anything. An uncertain
 requirement stays `unknown`. Once the document has content, a covered mandatory
 requirement whose supporting facts the content no longer links - dropped while drafting,
-by the page-fit trim (§10), or by editing - is reported as `REQUIREMENT_NOT_IN_DOCUMENT`, a warning that
+by accepting a page-fit proposal (§10), or by editing - is reported as `REQUIREMENT_NOT_IN_DOCUMENT`, a warning that
 blocks nothing.
 
 A fact edited or deleted after the document used it blocks nothing: it only outdates the
@@ -319,14 +319,15 @@ order so each role keeps its title, dates, and bullets together. Each
 line is linked to the facts it was written from.
 
 The page limit (two pages when the Profile sets `allow_two_pages`, otherwise one) is
-enforced on the new draft before it is written, so an overflow is not first discovered
-when the approved document is rendered. After review the engine renders the draft through the same
+measured on the new draft before it is written, so an overflow is not first discovered
+when the approved document is rendered. Before writing it the engine renders the draft through the same
 browser the approved render uses (no preview stamp, nothing stored) and counts its
-pages. When it is over the limit, the engine drops the fewest lines that make it fit.
-The order lines go in follows from the rule below alone, so it is fixed before anything
-more is measured; the engine binary-searches how many of them to drop, taking the page
+pages. The draft is always written untrimmed. When it is over the limit, the engine
+proposes removing the fewest lines that make it fit, and the user decides.
+The order lines are proposed in follows from the rule below alone, so it is fixed before anything
+more is measured; the engine binary-searches how many of them to propose, taking the page
 count as never rising as more lines go, at most six measurements in all. The line to
-drop next:
+propose next:
 
 - only a section's evidence lines may go - never the headline, a contact, a heading,
   or a date - and never a line linked to a fact its section pins;
@@ -339,19 +340,22 @@ drop next:
   document (an older role, a later section). Within it, its last removable line, which
   is the one its pool ranks lowest.
 
-The Operation records the outcome as `page_fit`, with every dropped line (section,
-heading, wording): `fits` (nothing dropped), `trimmed` (the fewest lines found to make
-it fit were dropped), `over` (still over the limit with nothing left that may go, or the
-measurements ran out before any trim fit; the most trimmed draft measured is written,
-and rendering will fail until the user shortens it), or `unavailable` (the pages could
-not be measured, for example no browser; the draft is written untrimmed and the draft
-never fails for this). A measurement that fails after a trim was found to fit keeps that
-trim, reported `trimmed`. The UI
-lists the dropped lines; a line the user adds back by editing is a new line. `regenerate_section` and `regenerate_claim` are not fitted.
+The Operation records the outcome as `page_fit`, with every proposed line (section,
+heading, wording): `fits` (nothing proposed), `proposed` (removing these lines, the
+fewest found, makes it fit), `over` (over the limit and no proposal was found to fit:
+nothing is left that may go, or the measurements ran out; the lines measured are listed
+as a start), or `unavailable` (the pages could not be measured, for example no browser;
+the draft never fails for this). A measurement that fails after a proposal was found to
+fit keeps that proposal. `regenerate_section` and `regenerate_claim` are not measured.
 
-*Decided, not built (U13):* the draft is written untrimmed, and the lines this rule
-would drop are offered as a proposal the user accepts, changes, or ignores. Rendering
-still fails while the document is over the limit.
+The editor shows the proposal while the saved content is over the limit: each proposed
+line still in the document, chosen by default. The user removes the chosen ones, keeps
+some, removes other lines in the editor instead, or ignores it. Removing them is an
+ordinary edit. Nothing but the user's press changes the document, and rendering fails
+while it is over the limit. A section left with no lines prints no heading.
+
+Drafts from before the cuts became a proposal record `trimmed`, or `over` with the lines
+the engine dropped itself; the UI lists those lines with the Operation.
 
 The editor shows sections and claims; each claim has its text, linked facts, status,
 warnings, and edit, regenerate, and remove controls. Section order comes from the

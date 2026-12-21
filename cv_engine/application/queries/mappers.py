@@ -13,7 +13,7 @@ from ...domain.contracts.drafts import DraftDocument
 from ...domain.document import ContentCheck, PreparationState, current_approved_at
 from ...domain.drafts import draft_claims
 from ...domain.facts import FactStore
-from ..operations import WritingReviewReport
+from ..operations import PageFitReport, WritingReviewReport
 from .views_prep import (
     BuiltWithView,
     DocumentView,
@@ -120,6 +120,15 @@ def document_facts_view(
     ]
 
 
+def _open_page_fit(document: CVDocument, report: PageFitReport | None) -> PageFitReport | None:
+    """The proposal the user can still act on: what is left of it in the document."""
+    if document.content is None or report is None or report.status not in ("proposed", "over"):
+        return None
+    held = {claim.claim_id for claim in draft_claims(document.content)}
+    remaining = [line for line in report.proposed if line.claim_id in held]
+    return report.model_copy(update={"proposed": remaining})
+
+
 def document_view(
     document: CVDocument,
     *,
@@ -128,6 +137,7 @@ def document_view(
     preparation_state: PreparationState,
     content_check: ContentCheck,
     writing_review: WritingReviewReport | None = None,
+    page_fit: PageFitReport | None = None,
 ) -> DocumentView:
     """Build the public document view field by field, so no stored path can leak."""
     return DocumentView(
@@ -148,6 +158,7 @@ def document_view(
         approved_at=current_approved_at(document, preparation_state),
         last_render_error=document.last_render_error,
         writing_review=writing_review,
+        page_fit=_open_page_fit(document, page_fit),
         created_at=document.created_at,
         updated_at=document.updated_at,
     )
