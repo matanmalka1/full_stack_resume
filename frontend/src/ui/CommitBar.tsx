@@ -1,7 +1,9 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { cx } from "./cx";
 import { LiveRegion } from "./LiveRegion";
+import { PhonePinned } from "./PhonePinned";
+import { useIsPhone } from "./useIsPhone";
 
 /* What every pinned bar in the flow calls itself when it is a wizard step's action rather
    than a form's commit. Named "מה עושים עכשיו" and not "הצעד הבא": the bar carries the
@@ -59,52 +61,49 @@ interface CommitBarProps {
    a pinned approval in the editor, a download inside the identity card on the ready
    screen - and it is this component, at all three, that makes the answer one shape. */
 /* The pinned bar's height, plus its 1rem offset and a little air, published as the
-   page's bottom scroll padding (styles.css) for as long as the bar is mounted. */
-const useScrollClearance = (pinned: boolean) => {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const node = ref.current;
-    if (!pinned || node === null || typeof ResizeObserver === "undefined") return undefined;
-    const root = document.documentElement.style;
-    const observer = new ResizeObserver(() => {
-      root.setProperty("--cv-commit-bar-clearance", `${Math.ceil(node.getBoundingClientRect().height) + 32}px`);
-    });
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-      root.removeProperty("--cv-commit-bar-clearance");
-    };
-  }, [pinned]);
-  return ref;
+   page's bottom scroll padding (styles.css) for as long as the bar is mounted. A ref
+   callback rather than an effect, so a bar mounted anew elsewhere is the one measured. */
+const measureScrollClearance = (node: HTMLDivElement | null) => {
+  if (node === null || typeof ResizeObserver === "undefined") return undefined;
+  const root = document.documentElement.style;
+  const observer = new ResizeObserver(() => {
+    root.setProperty("--cv-commit-bar-clearance", `${Math.ceil(node.getBoundingClientRect().height) + 32}px`);
+  });
+  observer.observe(node);
+  return () => {
+    observer.disconnect();
+    root.removeProperty("--cv-commit-bar-clearance");
+  };
 };
 
 export const CommitBar = ({
   back,
   backOnPhone = true,
   children,
-  inline,
+  inline = false,
   label,
   primary,
   result,
   secondary,
   secondaryIconOnly = false,
 }: CommitBarProps) => {
-  const ref = useScrollClearance(!inline);
+  const isPhone = useIsPhone();
+  /* On a phone a pinned bar is the screen's bottom edge, down through the home
+     indicator's inset, as `PhoneActionBar` is. Sticky, it stopped above the inset and the
+     page showed through underneath. */
+  const phoneEdge = !inline && isPhone;
   /* Whether the phone grid has a back cell. From `sm` the grid's cells are placed by the
      `sm:` classes alone, so this only ever changes the layout below the large breakpoint. */
   const phoneBack = back !== undefined && backOnPhone;
-  return (
+  const bar = (
     <div
-      ref={ref}
+      ref={inline ? undefined : measureScrollClearance}
       className={cx(
-        !inline && "sticky bottom-[calc(var(--cv-bottom-nav-height)+1rem)] z-(--cv-z-sticky)",
-        "rounded-surface border border-cv-border bg-cv-surface/95 p-card-padding shadow-floating backdrop-blur-xl",
-        /* Below the large breakpoint a pinned bar is the screen's bottom edge, as a
-           phone's own action bars are: flush on the bottom navigation, edge to edge
-           across the page gutter (1rem, then 1.5rem from `sm`), with a hairline above
-           instead of a floating card's border, radius and shadow. */
-        !inline &&
-          "max-lg:bottom-(--cv-bottom-nav-height) max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0 max-lg:px-4 max-lg:py-3 max-lg:shadow-none max-sm:-mx-4 sm:max-lg:-mx-6 sm:max-lg:px-6",
+        "bg-cv-surface/95 backdrop-blur-xl",
+        phoneEdge
+          ? "fixed inset-x-0 bottom-0 z-(--cv-z-sticky) border-t border-cv-hairline px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]"
+          : "rounded-surface border border-cv-border p-card-padding shadow-floating",
+        !inline && !phoneEdge && "sticky bottom-[calc(var(--cv-bottom-nav-height)+1rem)] z-(--cv-z-sticky)",
       )}
     >
       {/* Two sides only where there is room for two. The action column is `max-content`, so
@@ -174,5 +173,18 @@ export const CommitBar = ({
         </LiveRegion>
       )}
     </div>
+  );
+
+  if (!phoneEdge) return bar;
+  return (
+    <>
+      {/* What the bar covers beyond the page's own bottom padding, so the last card ends
+          clear of it. */}
+      <div
+        aria-hidden="true"
+        className="h-[calc(var(--cv-commit-bar-clearance,6rem)-var(--cv-bottom-nav-height)-2rem)] shrink-0"
+      />
+      <PhonePinned>{bar}</PhonePinned>
+    </>
   );
 };
