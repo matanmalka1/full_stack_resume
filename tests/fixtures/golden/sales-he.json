@@ -10,8 +10,8 @@
     "emphasis": "account-growth"
   },
   "snapshot": {
-    "markdown_body_sha256": "25e2adb77c491784b7aa04dd6eb488fbd1515372d3d1dce8c6afe50e5c3330e5",
-    "html_sha256": "2ed96a4ffe6ee6931d25fec3290b18d96c580d8a5d0d3f7f2b7bbcad648ac80a",
+    "markdown_body_sha256": "89dc3c06eaf66c09003f7e681e4eb4a4031f9d3c1adc043c19f68d76535b0b31",
+    "html_sha256": "166ec9efbb5c43a6c5dcc1382dfe9fbafa38cc39e0d22987e31f2b9eed7a24a6",
     "fact_ids": [
       "common.contact.email",
       "common.contact.linkedin",

@@ -37,7 +37,7 @@ def test_canonical_fact_store_has_unique_stable_ids(fact_store) -> None:
         .renderings["he"]
         .startswith("תכנן והפעיל תהליך פיתוח רב־סוכנים")
     )
-    assert facts.get("sales.role.leader.dates").effective_dates == "2020-08/2025-01"
+    assert facts.get("sales.role.leader.dates").effective_dates == "2021-03/2024-04"
     assert len(facts.version) == 64
 
 

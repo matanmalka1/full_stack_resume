@@ -147,17 +147,15 @@ def test_a_hebrew_date_renders_numerically_as_one_isolated_run(
         for claim in section.claims
         if claim.style == "date"
     ]
-    assert "אוגוסט 2020 - ינואר 2025" in dates
+    assert "מרץ 2021 - אפריל 2024" in dates
     html = compose_html(hebrew.draft, project_root, hebrew.candidate)
-    assert '<bdi dir="ltr">08/2020 – 01/2025</bdi>' in html
-    assert "אוגוסט 2020" not in html
+    assert '<bdi dir="ltr">03/2021 – 04/2024</bdi>' in html
+    assert "מרץ 2021" not in html
     # Presentation only: the claim and its Markdown export keep the fact's wording.
-    assert "**אוגוסט 2020 - ינואר 2025**" in serialize_markdown(hebrew.draft)
+    assert "**מרץ 2021 - אפריל 2024**" in serialize_markdown(hebrew.draft)
 
     english = draft_factory("Account Manager retention portfolio")
-    assert "August 2020 - January 2025" in compose_html(
-        english.draft, project_root, english.candidate
-    )
+    assert "March 2021 - April 2024" in compose_html(english.draft, project_root, english.candidate)
 
 
 def test_text_coverage_looks_for_a_date_as_it_is_displayed(draft_factory) -> None:
@@ -175,27 +173,26 @@ def test_text_coverage_looks_for_a_date_as_it_is_displayed(draft_factory) -> Non
 def test_a_date_range_broken_apart_in_the_pdf_fails_the_ats_check(draft_factory) -> None:
     setup = draft_factory("Account Manager retention portfolio", language_override="he")
     lines = _displayed_lines(setup.draft)
-    assert "08/2020 – 01/2025" in lines
+    assert "03/2021 – 04/2024" in lines
     # The same tokens, reordered as an extractor scatters bidi runs: coverage alone,
     # which tolerates reordering, would still pass this.
-    broken = ["01/2025 – 08/2020" if line == "08/2020 – 01/2025" else line for line in lines]
+    broken = ["04/2024 – 03/2021" if line == "03/2021 – 04/2024" else line for line in lines]
     report = validate_render_evidence(
         setup.draft, setup.profile, _evidence(setup, "\n".join(broken)), setup.candidate
     )
     assert not report.passed
     assert report.groups["ats"] is False
     assert [issue.code for issue in report.issues] == ["date-range"]
-    assert "08/2020 – 01/2025" in report.issues[0].message
-    assert "03/2019 – 08/2020" not in report.issues[0].message
+    assert "03/2021 – 04/2024" in report.issues[0].message
+    assert "03/2019 – 03/2021" not in report.issues[0].message
 
 
 def test_a_date_range_may_differ_only_in_whitespace(draft_factory) -> None:
     setup = draft_factory("Account Manager retention portfolio")
     lines = _displayed_lines(setup.draft)
-    assert "August 2020 - January 2025" in lines
+    assert "March 2021 - April 2024" in lines
     spaced = [
-        "August\n2020 -January  2025" if line == "August 2020 - January 2025" else line
-        for line in lines
+        "March\n2021 -April  2024" if line == "March 2021 - April 2024" else line for line in lines
     ]
     report = validate_render_evidence(
         setup.draft, setup.profile, _evidence(setup, "\n".join(spaced)), setup.candidate
@@ -203,8 +200,7 @@ def test_a_date_range_may_differ_only_in_whitespace(draft_factory) -> None:
     assert "date-range" not in {issue.code for issue in report.issues}
 
     reordered = [
-        "2025 January - August 2020" if line == "August 2020 - January 2025" else line
-        for line in lines
+        "2024 April - March 2021" if line == "March 2021 - April 2024" else line for line in lines
     ]
     report = validate_render_evidence(
         setup.draft, setup.profile, _evidence(setup, "\n".join(reordered)), setup.candidate

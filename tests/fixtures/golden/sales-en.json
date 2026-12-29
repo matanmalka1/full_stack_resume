@@ -5,8 +5,8 @@
   "emphasis": "account-growth",
   "language": "en",
   "snapshot": {
-    "markdown_body_sha256": "4a3f9e9ad667a5ce498d168532454fc86ce579945849b9e055d9b11957edf737",
-    "html_sha256": "8eda394f935a7a091a992941be4f15b36e5af47d0423790df576db8abb5f7d99",
+    "markdown_body_sha256": "0bd203ad475cb5dbed97be28f5fa5c816c809d6aa530117c30f4ebeb30d1d111",
+    "html_sha256": "798d7403c0e1906f90f0ea8708512f666c7daa2403fa922a57350fcd01d1a926",
     "fact_ids": [
       "common.contact.email",
       "common.contact.linkedin",

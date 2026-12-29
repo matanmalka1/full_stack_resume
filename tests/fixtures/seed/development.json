@@ -22,10 +22,10 @@
     },
     {
       "fact_id": "development.phdigital.role",
-      "meaning": "Historical title: Full-Stack Developer at PH.Digital, Herzliya.",
+      "meaning": "Current title: Full-Stack Developer at Easychat (formerly PH.Digital), Herzliya.",
       "renderings": {
-        "en": "Full-Stack Developer | PH.Digital, Herzliya",
-        "he": "Full-Stack Developer | PH.Digital, הרצליה"
+        "en": "Full-Stack Developer | Easychat (formerly PH.Digital), Herzliya",
+        "he": "Full-Stack Developer | Easychat (לשעבר PH.Digital), הרצליה"
       },
       "tags": [
         "development",
@@ -33,7 +33,7 @@
       ],
       "status": "canonical",
       "confirmed_at": null,
-      "effective_dates": "2025-02/2026-06",
+      "effective_dates": "2024-04/2026-12",
       "replaces": null,
       "source_file": "",
       "resume_style": "heading",
@@ -41,10 +41,10 @@
     },
     {
       "fact_id": "development.phdigital.dates",
-      "meaning": "PH.Digital role dates are February 2025 to June 2026, approximately 1 year and 5 months.",
+      "meaning": "Easychat (formerly PH.Digital) role dates are April 2024 to the present; the role is ongoing as of December 2026.",
       "renderings": {
-        "en": "February 2025 - June 2026",
-        "he": "פברואר 2025 - יוני 2026"
+        "en": "April 2024 - Present",
+        "he": "אפריל 2024 - היום"
       },
       "tags": [
         "development",
@@ -52,7 +52,7 @@
       ],
       "status": "canonical",
       "confirmed_at": null,
-      "effective_dates": "2025-02/2026-06",
+      "effective_dates": "2024-04/2026-12",
       "replaces": null,
       "source_file": "",
       "resume_style": "date",
