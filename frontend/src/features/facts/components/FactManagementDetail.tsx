@@ -6,6 +6,7 @@ import type { FactDetail } from "@/api/contracts";
 import { Button } from "@/ui/Button";
 import { Callout } from "@/ui/Callout";
 import { cx } from "@/ui/cx";
+import { PhonePinned } from "@/ui/PhonePinned";
 import { useIsPhone } from "@/ui/useIsPhone";
 import { QueryState } from "@/ui/QueryState";
 import { cardClasses } from "@/ui/surface";
@@ -72,6 +73,11 @@ export const FactManagementDetail = ({
   const hebrew = fact.renderings.he;
   const english = fact.renderings.en;
   const isPhone = useIsPhone();
+  const editCommand = (
+    <Button className={pinnedCommand} onClick={() => setEditing(true)} size="default" variant="secondary">
+      עריכת העובדה
+    </Button>
+  );
 
   return (
     <section
@@ -149,16 +155,15 @@ export const FactManagementDetail = ({
           {/* The fact's one command. A phone pins it above the tab bar, where a thumb finds
               it; a wide screen keeps it under the wording it acts on. */}
           {editable ? (
-            <div
-              className={cx(
-                "flex gap-2.5",
-                "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-(--cv-bottom-nav-height) max-lg:z-(--cv-z-sticky) max-lg:border-t max-lg:border-cv-hairline max-lg:bg-cv-surface/95 max-lg:px-4 max-lg:py-3",
-              )}
-            >
-              <Button className={pinnedCommand} onClick={() => setEditing(true)} size="default" variant="secondary">
-                עריכת העובדה
-              </Button>
-            </div>
+            isPhone ? (
+              <PhonePinned>
+                <div className="fixed inset-x-0 bottom-(--cv-bottom-nav-height) z-(--cv-z-sticky) flex gap-2.5 border-t border-cv-hairline bg-cv-surface/95 px-4 py-3">
+                  {editCommand}
+                </div>
+              </PhonePinned>
+            ) : (
+              <div className="flex gap-2.5">{editCommand}</div>
+            )
           ) : null}
 
           {fact.status === "canonical" && !mutationsBlocked ? (

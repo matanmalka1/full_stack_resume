@@ -416,10 +416,7 @@ export const DraftEditorPage = () => {
       {/* The page's own frame rather than the wizard's: the design draws this step with
           no stage bar, its heading row carrying the way back, the preview and the
           approval. */}
-      <section
-        aria-labelledby="route-heading"
-        className="page-frame cv-page-enter flex flex-col gap-5 max-lg:min-h-[calc(100dvh-2.5rem)] max-lg:gap-3.5"
-      >
+      <section aria-labelledby="route-heading" className="page-frame cv-page-enter flex flex-col gap-5 max-lg:gap-3.5">
         <DraftHeader
           actions={
             draft === undefined ? undefined : (
@@ -635,15 +632,9 @@ export const DraftEditorPage = () => {
               }
             />
 
-            {/* A phone's command is the bar pinned to the screen's bottom edge. The spacer
-                before it takes what a short part leaves of the screen, so the bar stands at
-                the bottom edge even then; the bar itself stays a child of the frame, which
-                is what gives `sticky` the room to pin it over a long one. */}
+            {/* A phone's command is the bar pinned to the screen's bottom edge. */}
             {approvable && isPhone ? (
-              <>
-                <div aria-hidden="true" className="-mt-3.5 flex-1" />
-                <CommitBar primary={<DraftApproveButton size="large" state={approval} />} />
-              </>
+              <CommitBar primary={<DraftApproveButton size="large" state={approval} />} />
             ) : null}
 
             <DraftApprovalDialog

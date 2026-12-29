@@ -57,4 +57,27 @@ test.describe("an Application's record menu", () => {
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(results.violations).toEqual([]);
   });
+
+  /* A transform held on the page stands in for the entrance an iPhone can leave behind. */
+  test("opens the phone's action sheet on the screen's edge and closes it from outside", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto("/applications/app-1/analysis");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await settleAnimations(page);
+    await page.addStyleTag({
+      content: ".cv-page-enter { transform: translateY(0) !important; padding-bottom: 600px; }",
+    });
+    await page.evaluate(() => window.scrollTo(0, 40));
+
+    const menu = page.getByRole("menu");
+    await page.getByRole("button", { name: "פעולות נוספות" }).click();
+    await expect(page.getByRole("menuitem", { name: "פרטי משרה" })).toBeFocused();
+    expect(await menu.evaluate((element) => Math.round(element.getBoundingClientRect().bottom))).toBe(700);
+    await page.mouse.click(195, 100);
+    await expect(menu).toHaveCount(0);
+
+    await page.getByRole("button", { name: "פעולות נוספות" }).click();
+    await page.getByRole("menuitem", { name: "פרטי משרה" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
 });

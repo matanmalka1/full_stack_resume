@@ -843,7 +843,8 @@ dialog::backdrop {
    filling makes its element the containing block of every `position: fixed`
    descendant, so a floating button or a phone action bar inside the page would ride
    with the scroll instead of staying on the screen. The end state is the element's own
-   style, so nothing is lost by letting the animation end. */
+   style, so nothing is lost by letting the animation end. That alone did not hold on an
+   iPhone, so what a phone pins is also mounted outside the page (`PhonePinned`). */
 @keyframes cv-page-enter {
   from {
     opacity: 0;

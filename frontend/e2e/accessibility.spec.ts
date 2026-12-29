@@ -286,5 +286,13 @@ test.describe("accessibility", () => {
     await expect(page.locator(READY_PREVIEW)).toBeVisible();
 
     await scan(page, [READY_PREVIEW]);
+
+    /* On a phone the commands are the screen's bottom edge: nothing shows beneath them. */
+    await page.setViewportSize({ width: 390, height: 700 });
+    const bar = page.locator("main .fixed.bottom-0");
+    const bottomEdge = () => bar.evaluate((element) => Math.round(element.getBoundingClientRect().bottom));
+    await expect.poll(bottomEdge).toBe(700);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(bottomEdge).toBe(700);
   });
 });

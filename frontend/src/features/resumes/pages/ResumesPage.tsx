@@ -27,6 +27,7 @@ import { SearchInput } from "@/ui/Input";
 import { ListCard, ListRow } from "@/ui/ListCard";
 import { LiveRegion } from "@/ui/LiveRegion";
 import { PageShell } from "@/ui/PageShell";
+import { PhonePinned } from "@/ui/PhonePinned";
 import { QueryState } from "@/ui/QueryState";
 import { Skeleton } from "@/ui/Skeleton";
 import { useIsPhone } from "@/ui/useIsPhone";
@@ -85,17 +86,19 @@ const EmptyLibrary = () => (
 const NewApplicationFab = () => (
   <>
     <div aria-hidden="true" className="h-16 lg:hidden" />
-    <Link
-      aria-label="קליטת משרה חדשה"
-      className={buttonClasses(
-        "primary",
-        "fixed end-4 bottom-[calc(var(--cv-bottom-nav-height)+1rem)] z-(--cv-z-sticky) h-14 rounded-fab ps-4.5 pe-5 shadow-fab lg:hidden",
-      )}
-      to={routePaths.newApplication}
-    >
-      <Plus aria-hidden="true" className="size-icon-lg" />
-      משרה חדשה
-    </Link>
+    <PhonePinned>
+      <Link
+        aria-label="קליטת משרה חדשה"
+        className={buttonClasses(
+          "primary",
+          "fixed end-4 bottom-[calc(var(--cv-bottom-nav-height)+1rem)] z-(--cv-z-sticky) h-14 rounded-fab ps-4.5 pe-5 shadow-fab lg:hidden",
+        )}
+        to={routePaths.newApplication}
+      >
+        <Plus aria-hidden="true" className="size-icon-lg" />
+        משרה חדשה
+      </Link>
+    </PhonePinned>
   </>
 );
 

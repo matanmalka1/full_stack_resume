@@ -11,6 +11,7 @@ import { cx } from "@/ui/cx";
 import { Dialog } from "@/ui/Dialog";
 import { IconButton } from "@/ui/IconButton";
 import { LiveRegion } from "@/ui/LiveRegion";
+import { PhonePinned } from "@/ui/PhonePinned";
 import { StatusBadge } from "@/ui/StatusBadge";
 import { type Tone, toneBorderClasses, tonePresentation, toneTextClasses } from "@/ui/tone";
 import {
@@ -353,131 +354,136 @@ export const OperationOverlay = ({
       ) : null}
 
       {showPanel ? (
-        <section
-          aria-labelledby={panelHeadingId}
-          className={cx(
-            "flex flex-col gap-2.5 rounded-surface border bg-cv-surface p-4",
-            /* Inline, the panel is the step's body, not a notice over it: held back like
+        <PhonePinned inPlace={inline}>
+          <section
+            aria-labelledby={panelHeadingId}
+            className={cx(
+              "flex flex-col gap-2.5 rounded-surface border bg-cv-surface p-4",
+              /* Inline, the panel is the step's body, not a notice over it: held back like
                the corner panel, it left the space under the heading empty for the delay
                and then dropped a card into it. It settles in at once instead. */
-            inline ? "cv-settle-in" : "cv-appear-late",
-            inline
-              ? /* On a phone the inline run is the step's whole screen, not a card on it:
+              inline ? "cv-settle-in" : "cv-appear-late",
+              inline
+                ? /* On a phone the inline run is the step's whole screen, not a card on it:
                    the frame falls away, the run is named large under a turning ring, and
                    only its steps keep a card of their own. */
-                "shadow-surface max-lg:gap-4 max-lg:border-0 max-lg:bg-transparent max-lg:p-0 max-lg:shadow-none"
-              : /* On a wide screen the corner is the lower one, above the step's pinned
+                  "shadow-surface max-lg:gap-4 max-lg:border-0 max-lg:bg-transparent max-lg:p-0 max-lg:shadow-none"
+                : /* On a wide screen the corner is the lower one, above the step's pinned
                    bar. The top corner sat over the end of the workflow spine, hiding the
                    steps still ahead - what the reader checks while waiting - for as long
                    as the run lasted. */
-                "fixed inset-x-4 top-[4.5rem] z-(--cv-z-toast) shadow-floating lg:inset-x-auto lg:end-6 lg:top-auto lg:bottom-28 lg:w-[22rem]",
-            toneBorderClasses[tone],
-            toneTextClasses[tone],
-          )}
-        >
-          <div
-            className={cx(
-              "flex items-start gap-2.5",
-              inline && "max-lg:flex-col max-lg:items-center max-lg:gap-4 max-lg:pt-2 max-lg:text-center",
+                  "fixed inset-x-4 top-[4.5rem] z-(--cv-z-toast) shadow-floating lg:inset-x-auto lg:end-6 lg:top-auto lg:bottom-28 lg:w-[22rem]",
+              toneBorderClasses[tone],
+              toneTextClasses[tone],
             )}
           >
-            {inline && eyebrow !== undefined ? (
-              <p className="self-stretch truncate text-start text-support text-cv-text-muted lg:hidden" dir="auto">
-                {eyebrow}
-              </p>
-            ) : null}
-            {inline ? (
-              /* The phone's mark for the run: a ring that turns while it lives, round the
-                 sign of AI work, or round the outcome's own icon once it has one. */
-              <span aria-hidden="true" className="relative flex size-22 shrink-0 items-center justify-center lg:hidden">
-                <span className="absolute inset-0 rounded-pill border-4 border-cv-border" />
-                <span
-                  className={cx(
-                    "absolute inset-0 rounded-pill border-4",
-                    tone === "progress"
-                      ? "border-transparent border-t-cv-accent motion-safe:animate-spin"
-                      : "border-cv-accent",
-                  )}
-                />
-                {tone === "progress" ? (
-                  <Sparkles className="size-7 text-cv-text" />
-                ) : (
-                  <Icon className="size-7 text-cv-text" />
-                )}
-              </span>
-            ) : null}
-            <Icon
-              aria-hidden="true"
+            <div
               className={cx(
-                "mt-0.5 size-icon-md shrink-0",
-                tone === "progress" && "animate-spin",
-                inline && "max-lg:hidden",
+                "flex items-start gap-2.5",
+                inline && "max-lg:flex-col max-lg:items-center max-lg:gap-4 max-lg:pt-2 max-lg:text-center",
               )}
-            />
-            <div className="min-w-0 flex-1 text-support">
-              <h2
-                className={cx("font-semibold text-cv-text", inline && "max-lg:text-heading-md max-lg:font-extrabold")}
-                id={panelHeadingId}
-              >
-                {heading}
-              </h2>
-              <p className="text-cv-text-muted">{statusText}</p>
-            </div>
-            {showingSuccess || inline ? null : (
-              <IconButton
-                aria-label="סגירה"
-                className="-m-2"
-                onClick={() => setSession((current) => ({ ...current, panelHidden: true }))}
-                size="sm"
-                variant="quiet"
-              >
-                <X aria-hidden="true" className="size-icon-md" />
-              </IconButton>
-            )}
-          </div>
-          {showingSuccess ? null : record === undefined || continuing ? (
-            <p className="text-support leading-6 text-cv-text-muted" dir="auto">
-              {continuation ?? pending?.note ?? "ההרצה נשלחה. המצב שלה יופיע כאן מיד."}
-            </p>
-          ) : (
-            <>
-              <div
-                className={cx(
-                  inline &&
-                    "max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:rounded-surface max-lg:border max-lg:border-cv-border max-lg:bg-cv-surface max-lg:p-4",
-                )}
-              >
-                {/* The list's own name, shown where the steps get a card of their own. */}
-                {inline ? (
-                  <p aria-hidden="true" className="text-support font-bold text-cv-text lg:hidden">
-                    שלבי ההרצה
-                  </p>
-                ) : null}
-                <OperationPhaseSteps activeNote={activeNote} layout="row" phase={record.phase} />
-              </div>
-              {/* In place of the page's own content, the card says what fills it. */}
-              {inline ? (
-                <p className="flex items-start gap-2 text-support leading-6 text-cv-text-muted">
-                  <Info aria-hidden="true" className="mt-1 size-icon-md shrink-0 lg:hidden" />
-                  <span>{inlineNote}</span>
+            >
+              {inline && eyebrow !== undefined ? (
+                <p className="self-stretch truncate text-start text-support text-cv-text-muted lg:hidden" dir="auto">
+                  {eyebrow}
                 </p>
               ) : null}
-            </>
-          )}
-          {showingSuccess ? null : (
-            <button
-              aria-haspopup="dialog"
-              className={cx(
-                "w-fit text-support font-medium text-cv-text underline underline-offset-4",
-                inline && "max-lg:min-h-11 max-lg:self-center",
+              {inline ? (
+                /* The phone's mark for the run: a ring that turns while it lives, round the
+                 sign of AI work, or round the outcome's own icon once it has one. */
+                <span
+                  aria-hidden="true"
+                  className="relative flex size-22 shrink-0 items-center justify-center lg:hidden"
+                >
+                  <span className="absolute inset-0 rounded-pill border-4 border-cv-border" />
+                  <span
+                    className={cx(
+                      "absolute inset-0 rounded-pill border-4",
+                      tone === "progress"
+                        ? "border-transparent border-t-cv-accent motion-safe:animate-spin"
+                        : "border-cv-accent",
+                    )}
+                  />
+                  {tone === "progress" ? (
+                    <Sparkles className="size-7 text-cv-text" />
+                  ) : (
+                    <Icon className="size-7 text-cv-text" />
+                  )}
+                </span>
+              ) : null}
+              <Icon
+                aria-hidden="true"
+                className={cx(
+                  "mt-0.5 size-icon-md shrink-0",
+                  tone === "progress" && "animate-spin",
+                  inline && "max-lg:hidden",
+                )}
+              />
+              <div className="min-w-0 flex-1 text-support">
+                <h2
+                  className={cx("font-semibold text-cv-text", inline && "max-lg:text-heading-md max-lg:font-extrabold")}
+                  id={panelHeadingId}
+                >
+                  {heading}
+                </h2>
+                <p className="text-cv-text-muted">{statusText}</p>
+              </div>
+              {showingSuccess || inline ? null : (
+                <IconButton
+                  aria-label="סגירה"
+                  className="-m-2"
+                  onClick={() => setSession((current) => ({ ...current, panelHidden: true }))}
+                  size="sm"
+                  variant="quiet"
+                >
+                  <X aria-hidden="true" className="size-icon-md" />
+                </IconButton>
               )}
-              onClick={openDialog}
-              type="button"
-            >
-              פירוט ההרצה
-            </button>
-          )}
-        </section>
+            </div>
+            {showingSuccess ? null : record === undefined || continuing ? (
+              <p className="text-support leading-6 text-cv-text-muted" dir="auto">
+                {continuation ?? pending?.note ?? "ההרצה נשלחה. המצב שלה יופיע כאן מיד."}
+              </p>
+            ) : (
+              <>
+                <div
+                  className={cx(
+                    inline &&
+                      "max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:rounded-surface max-lg:border max-lg:border-cv-border max-lg:bg-cv-surface max-lg:p-4",
+                  )}
+                >
+                  {/* The list's own name, shown where the steps get a card of their own. */}
+                  {inline ? (
+                    <p aria-hidden="true" className="text-support font-bold text-cv-text lg:hidden">
+                      שלבי ההרצה
+                    </p>
+                  ) : null}
+                  <OperationPhaseSteps activeNote={activeNote} layout="row" phase={record.phase} />
+                </div>
+                {/* In place of the page's own content, the card says what fills it. */}
+                {inline ? (
+                  <p className="flex items-start gap-2 text-support leading-6 text-cv-text-muted">
+                    <Info aria-hidden="true" className="mt-1 size-icon-md shrink-0 lg:hidden" />
+                    <span>{inlineNote}</span>
+                  </p>
+                ) : null}
+              </>
+            )}
+            {showingSuccess ? null : (
+              <button
+                aria-haspopup="dialog"
+                className={cx(
+                  "w-fit text-support font-medium text-cv-text underline underline-offset-4",
+                  inline && "max-lg:min-h-11 max-lg:self-center",
+                )}
+                onClick={openDialog}
+                type="button"
+              >
+                פירוט ההרצה
+              </button>
+            )}
+          </section>
+        </PhonePinned>
       ) : null}
 
       {phoneRunBar &&

@@ -180,10 +180,7 @@ export const ReadyPage = () => {
   const heading = detail !== undefined && !ready ? "קורות החיים אינם מוכנים כרגע" : "קורות החיים מוכנים";
 
   return (
-    <section
-      aria-labelledby="route-heading"
-      className="page-frame cv-page-enter max-lg:flex max-lg:min-h-[calc(100dvh-2.5rem)] max-lg:flex-col"
-    >
+    <section aria-labelledby="route-heading" className="page-frame cv-page-enter max-lg:flex max-lg:flex-col">
       {/* Where the screen sits: on a phone the heading's own row - the way back to the
           Application, the heading with who the CV is for under it, and the template - on a
           wide screen the trail from the board. */}
@@ -341,10 +338,7 @@ export const ReadyPage = () => {
       {/* A phone's two commands: the bar pinned to the screen's bottom edge. */}
       {isPhone && ready && downloadButton !== null ? (
         <>
-          {/* Takes what a short page leaves of the screen, so the bar stands at its bottom
-              edge; the bar stays a child of the frame so `sticky` can pin it. */}
-          <div aria-hidden="true" className="min-h-6 flex-1" />
-          {pdfErrorCallout === null ? null : <div className="mb-3">{pdfErrorCallout}</div>}
+          {pdfErrorCallout === null ? null : <div className="mt-6">{pdfErrorCallout}</div>}
           <CommitBar primary={downloadButton} {...(finish === null ? {} : { secondary: finish })} />
         </>
       ) : null}

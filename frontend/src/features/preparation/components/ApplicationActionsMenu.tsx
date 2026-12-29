@@ -2,6 +2,7 @@ import { Ellipsis, EllipsisVertical, FilePenLine, Info, type LucideIcon, Trash2 
 import { useEffect, useRef, useState } from "react";
 
 import { cx } from "@/ui/cx";
+import { PhonePinned } from "@/ui/PhonePinned";
 
 interface ApplicationActionHandlers {
   onDelete: () => void;
@@ -54,6 +55,8 @@ export const ApplicationActionsMenu = ({
   const [open, setOpen] = useState(false);
   const menuId = `application-actions-${placement}`;
   const containerRef = useRef<HTMLDivElement>(null);
+  /* On a phone the sheet is mounted outside the page, so it is not inside the container. */
+  const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const select = (action: () => void) => () => {
     setOpen(false);
@@ -63,9 +66,11 @@ export const ApplicationActionsMenu = ({
   useEffect(() => {
     if (!open) return;
 
-    containerRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
     const closeFromOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !containerRef.current?.contains(event.target)) setOpen(false);
+      if (!(event.target instanceof Node)) return;
+      if (containerRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return;
+      setOpen(false);
     };
     const closeFromKeyboard = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -108,42 +113,44 @@ export const ApplicationActionsMenu = ({
         <TriggerIcon aria-hidden="true" className="size-icon-lg" />
       </button>
       {open ? (
-        // Escape and the menu's own items are the keyboard's ways out; this is the pointer's.
-        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-        <div aria-hidden="true" className="fixed inset-0 bg-cv-scrim lg:hidden" onClick={() => setOpen(false)} />
-      ) : null}
-      {open ? (
-        <div
-          aria-label={`ניהול מועמדות: ${company}`}
-          className="absolute end-0 top-full mt-1.5 w-70 rounded-surface border border-cv-hairline bg-cv-surface-raised p-1.5 shadow-overlay max-lg:fixed max-lg:inset-x-0 max-lg:top-auto max-lg:bottom-0 max-lg:mt-0 max-lg:w-auto max-lg:rounded-t-sheet max-lg:rounded-b-none max-lg:border-0 max-lg:px-5 max-lg:pt-0 max-lg:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-lg:shadow-sheet"
-          id={menuId}
-          onKeyDown={(event) => {
-            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-            event.preventDefault();
-            const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
-            const currentIndex = items.indexOf(document.activeElement as HTMLElement);
-            const nextIndex =
-              event.key === "Home"
-                ? 0
-                : event.key === "End"
-                  ? items.length - 1
-                  : (currentIndex + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-            items[nextIndex]?.focus();
-          }}
-          role="menu"
-          tabIndex={-1}
-        >
-          <div aria-hidden="true" className="lg:hidden">
-            <div className="mx-auto mt-2 h-1.25 w-10 rounded-pill bg-cv-border-soft" />
-            <p className="pt-4 pb-1 text-support font-bold text-cv-text-muted" dir="auto">
-              ניהול מועמדות: {company}
-            </p>
+        <PhonePinned inPlace={placement === "desktop"}>
+          <div className={cx(placement === "phone" && "relative z-(--cv-z-overlay) lg:hidden")} ref={menuRef}>
+            {/* Escape and the menu's own items are the keyboard's ways out; this is the pointer's. */}
+            {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+            <div aria-hidden="true" className="fixed inset-0 bg-cv-scrim lg:hidden" onClick={() => setOpen(false)} />
+            <div
+              aria-label={`ניהול מועמדות: ${company}`}
+              className="absolute end-0 top-full mt-1.5 w-70 rounded-surface border border-cv-hairline bg-cv-surface-raised p-1.5 shadow-overlay max-lg:fixed max-lg:inset-x-0 max-lg:top-auto max-lg:bottom-0 max-lg:mt-0 max-lg:w-auto max-lg:rounded-t-sheet max-lg:rounded-b-none max-lg:border-0 max-lg:px-5 max-lg:pt-0 max-lg:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-lg:shadow-sheet"
+              id={menuId}
+              onKeyDown={(event) => {
+                if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
+                const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+                const nextIndex =
+                  event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? items.length - 1
+                      : (currentIndex + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+                items[nextIndex]?.focus();
+              }}
+              role="menu"
+              tabIndex={-1}
+            >
+              <div aria-hidden="true" className="lg:hidden">
+                <div className="mx-auto mt-2 h-1.25 w-10 rounded-pill bg-cv-border-soft" />
+                <p className="pt-4 pb-1 text-support font-bold text-cv-text-muted" dir="auto">
+                  ניהול מועמדות: {company}
+                </p>
+              </div>
+              <MenuItem icon={Info} label="פרטי משרה" onSelect={select(onDetails)} />
+              <MenuItem icon={FilePenLine} label="עריכת נוסח המשרה" onSelect={select(onEditPosting)} />
+              <hr className="mx-2 my-1.5 border-0 border-t border-cv-hairline max-lg:mx-0" />
+              <MenuItem icon={Trash2} label="מחיקת המועמדות" onSelect={select(onDelete)} strong />
+            </div>
           </div>
-          <MenuItem icon={Info} label="פרטי משרה" onSelect={select(onDetails)} />
-          <MenuItem icon={FilePenLine} label="עריכת נוסח המשרה" onSelect={select(onEditPosting)} />
-          <hr className="mx-2 my-1.5 border-0 border-t border-cv-hairline max-lg:mx-0" />
-          <MenuItem icon={Trash2} label="מחיקת המועמדות" onSelect={select(onDelete)} strong />
-        </div>
+        </PhonePinned>
       ) : null}
     </div>
   );
