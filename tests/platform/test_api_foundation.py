@@ -251,7 +251,8 @@ def test_problem_details_carry_a_stable_code_and_leak_nothing(
 
     assert method.status_code == 405
     assert method.headers["content-type"].startswith(PROBLEM_CONTENT_TYPE)
-    assert method.headers["allow"] == "GET"
+    # FastAPI 0.170 answers HEAD wherever it answers GET; earlier versions do not.
+    assert set(method.headers["allow"].split(", ")) - {"HEAD"} == {"GET"}
     assert method.json()["code"] == "METHOD_NOT_ALLOWED"
 
 
