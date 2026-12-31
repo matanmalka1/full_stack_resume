@@ -251,8 +251,8 @@ def test_problem_details_carry_a_stable_code_and_leak_nothing(
 
     assert method.status_code == 405
     assert method.headers["content-type"].startswith(PROBLEM_CONTENT_TYPE)
-    # FastAPI 0.170 answers HEAD wherever it answers GET; earlier versions do not.
-    assert set(method.headers["allow"].split(", ")) - {"HEAD"} == {"GET"}
+    # Newer FastAPI/Starlette also answers HEAD on a GET route.
+    assert set(method.headers["allow"].split(", ")) in ({"GET"}, {"GET", "HEAD"})
     assert method.json()["code"] == "METHOD_NOT_ALLOWED"
 
 
