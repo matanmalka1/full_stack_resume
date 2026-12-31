@@ -152,7 +152,7 @@ export const DraftSectionCard = ({
             value={text}
           />
           <p className="text-caption text-cv-text-muted">
-            שורה חדשה נשמרת כפי שנכתבה ומסומנת כ"ללא ביסוס" עד שעובדה מאושרת תעמוד מאחוריה.
+            שורה חדשה נשמרת כפי שנכתבה. אפשר גם להפוך אותה לעובדה במאגר.
           </p>
           <div className="flex items-center gap-2">
             <Button disabled={actions.locked || text.trim() === ""} onClick={submit}>

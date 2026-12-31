@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from .operations import (
-    ClaimReviewReason,
     FailureReason,
+    InterruptedClaim,
     OperationFailureCode,
     OperationOutputReference,
     OperationStatus,
@@ -19,7 +19,12 @@ from .operations import (
     WritingReviewReport,
 )
 from .ports.operation_execution import OperationExecutionStore
-from .ports.transactions import ReadTransaction, TransactionManager, WriteTransaction
+from .ports.transactions import (
+    ReadTransaction,
+    TransactionConflict,
+    TransactionManager,
+    WriteTransaction,
+)
 
 logger = logging.getLogger("cv_engine.worker")
 
@@ -56,8 +61,6 @@ class SourceChanged(OperationExecutionError):
 @dataclass(frozen=True)
 class PreparedOperation:
     value: Any = None
-    #: Proposed lines the execution withheld; recorded only if the Operation succeeds.
-    withheld_claims: ClaimReviewReason | None = None
     #: How a new draft was fitted to its page limit; recorded only if it succeeds.
     page_fit: PageFitReport | None = None
     #: What a writing review found; recorded only if it succeeds.
@@ -188,15 +191,29 @@ class OperationRunner:
         with self.transactions.write() as tx:
             return self.execution_store.claim_next_operation(tx, runner_id=self.runner_id)
 
-    def recover_previous_runner_claims(self) -> list[str]:
-        """A fresh worker's one-time startup sweep: interrupt every claimed Operation.
+    def recover_previous_runner_claims(self) -> list[InterruptedClaim]:
+        """The sweep a worker makes on taking the slot: take back every claimed Operation.
 
         Only one worker runs at a time (`worker_exclusivity`), so before this
-        process has claimed anything, every claim on a row belongs to a worker
-        that no longer exists.
+        process has claimed anything under the slot, every claim on a row belongs to
+        a worker that no longer exists.
         """
-        with self.transactions.write() as tx:
-            return self.execution_store.interrupt_claims_from_previous_runners(tx)
+        return self._interrupt_claims(held_by=None)
+
+    def hand_back_claims(self) -> list[InterruptedClaim]:
+        """Give up what this runner still holds, because its worker is stopping."""
+        return self._interrupt_claims(held_by=self.runner_id)
+
+    def _interrupt_claims(self, *, held_by: str | None) -> list[InterruptedClaim]:
+        for attempt in range(3):
+            try:
+                with self.transactions.write() as tx:
+                    return self.execution_store.interrupt_claims(tx, held_by=held_by)
+            except TransactionConflict:
+                # A cancellation, or the run's own ending, was written meanwhile.
+                if attempt == 2:
+                    raise
+        raise AssertionError("unreachable")
 
     def run(self, operation_id: str) -> PersistedOperation:
         with self.transactions.write() as tx:
@@ -317,7 +334,6 @@ class OperationRunner:
                     tx,
                     operation.id,
                     runner_id=self.runner_id,
-                    withheld_claims=prepared.withheld_claims,
                     page_fit=prepared.page_fit,
                     writing_review=prepared.writing_review,
                 )

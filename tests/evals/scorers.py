@@ -25,7 +25,6 @@ from cv_engine.domain.analysis.document_coverage import (
 from cv_engine.domain.contracts.analysis import JobAnalysis, Requirement
 from cv_engine.domain.contracts.drafts import ClaimLine, DraftDocument
 from cv_engine.domain.contracts.knowledge import Profile
-from cv_engine.domain.drafts import EXTRACTIVE_DERIVATION
 from cv_engine.domain.facts import FactStore
 from cv_engine.domain.frame import ROLE_BLOCK_TAG, STRUCTURAL_STYLES
 
@@ -38,7 +37,6 @@ __all__ = [
     "page_fit_outcome",
     "requirements_quoting",
     "reworded_share",
-    "withheld_rate",
 ]
 
 
@@ -87,61 +85,29 @@ def mandatory_requirement_recall(
     return (len(recallable) - len(missing)) / len(recallable)
 
 
-def _writable_claim_ids(content: DraftDocument) -> set[str]:
-    return {content.headline.claim_id, *(claim.claim_id for claim in evidence_lines(content))}
-
-
-def withheld_rate(operation: OperationView, content: DraftDocument | None) -> float:
-    """Withheld lines over the lines the writer could word, in the draft it left.
-
-    Numerator: the Operation's `withheld_claims` - lines whose proposed wording the
-    engine or the semantic review refused, each left in its frame wording. Lines the
-    page-fit step dropped have already left that list.
-
-    Denominator: the document's headline plus its evidence lines. Neither the
-    Operation nor the document records which lines the writer actually reworded -
-    an echoed canonical line looks the same as one it never touched - so the
-    denominator is every line the writer was free to word and kept: contacts,
-    headings, and dates are structure the prompt tells it to leave alone. A withheld
-    line is always one of these, so the rate stays within [0, 1].
-
-    A rising rate means the writer is proposing wording its facts do not support -
-    the engine catches it, but every caught line is a line left untailored.
-    """
-    if content is None or operation.withheld_claims is None:
-        return 0.0
-    writable = _writable_claim_ids(content)
-    if not writable:
-        return 0.0
-    withheld = {item.claim_id for item in operation.withheld_claims.claims} & writable
-    return len(withheld) / len(writable)
-
-
 @dataclass(frozen=True)
 class PageFitOutcome:
-    """What fitting the draft to its page limit did; `status` None when nothing reported."""
+    """How the draft stood against its page limit; `status` None when nothing reported."""
 
     status: str | None
-    trimmed: int
+    proposed: int
     pages: int | None
     maximum: int | None
 
 
 def page_fit_outcome(operation: OperationView) -> PageFitOutcome:
-    """The Operation's page-fit status and how many lines it had to drop.
+    """The Operation's page-fit status and how many lines it proposed removing.
 
-    A writer that keeps more than the page holds is trimmed by the engine, line by
-    line from the bottom of the Profile's ranking - the engine's choice, not the
-    writer's, and blind to the job. `trimmed` counting up across runs means the
-    writer stopped respecting the length budget; `over` means it kept so much that
-    the trim ran out.
+    A writer that keeps more than the page holds leaves the user a proposal to work
+    through. `proposed` counting up across runs means the writer stopped respecting the
+    length budget; `over` means it kept so much that no proposal was enough.
     """
     report = operation.page_fit
     if report is None:
-        return PageFitOutcome(status=None, trimmed=0, pages=None, maximum=None)
+        return PageFitOutcome(status=None, proposed=0, pages=None, maximum=None)
     return PageFitOutcome(
         status=report.status,
-        trimmed=len(report.trimmed),
+        proposed=len(report.proposed),
         pages=report.pages,
         maximum=report.maximum,
     )
@@ -220,29 +186,21 @@ def budget_adherence(content: DraftDocument, profile: Profile, facts: FactStore)
     return violations
 
 
-def _is_writer_wording(claim: ClaimLine) -> bool:
-    if claim.claim_type == "reviewed":
-        return True
-    return claim.claim_type == "derived" and claim.derivation_id == EXTRACTIVE_DERIVATION[0]
-
-
 def reworded_share(content: DraftDocument) -> float | None:
     """The share of evidence lines in wording the writer chose rather than the frame's.
 
     Tailoring is the product: a writer that keeps the right facts but echoes each
     canonical rendering unchanged has chosen, not tailored. The engine accepts the
-    echo - it is always safe - so nothing else notices when a prompt change makes the
-    writer fall back to it. Writer wording is a line the semantic review authorized
-    (`reviewed`) or one the extractive derivation proved from its facts; canonical
-    lines and the engine's own presentation templates are not.
+    echo, so nothing else notices when a prompt change makes the writer fall back to
+    it. Writer wording is a `written` line; canonical lines and the engine's own
+    presentation templates are not.
 
-    None when the document has no evidence line. A high share is not better without
-    limit - the withheld rate is its counterweight - but a drop is a regression.
+    None when the document has no evidence line.
     """
     lines = evidence_lines(content)
     if not lines:
         return None
-    return sum(1 for claim in lines if _is_writer_wording(claim)) / len(lines)
+    return sum(1 for claim in lines if claim.claim_type == "written") / len(lines)
 
 
 #: A quote shorter than this ("English", "SaaS") overlaps too many sentences to name one.

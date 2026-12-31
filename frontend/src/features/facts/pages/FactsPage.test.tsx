@@ -61,7 +61,7 @@ const sales = fact({
   meaning: "Managed accounts",
   renderings: { en: "Managed accounts" },
   source: "sales.json",
-  status: "pending",
+  status: "canonical",
   tags: ["sales"],
 });
 
@@ -75,7 +75,7 @@ describe("FactsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("נמצאה אי־התאמה ביומן העובדות");
     await screen.findByRole("heading", { level: 1, name: "בניית שירותי Backend" });
     expect(screen.queryByRole("button", { name: "צירוף העובדה לסעיף" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "יצירת תיקון לעובדה" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "עריכת העובדה" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "אפשרויות נוספות" })).not.toBeInTheDocument();
   });
 
@@ -127,7 +127,7 @@ describe("FactsPage", () => {
   });
 
   it("offers no promotion: a fact is in use from the moment it is saved", async () => {
-    stubFacts([fact(), { ...sales, status: "canonical" }]);
+    stubFacts([fact(), sales]);
 
     renderRoute("/facts", "/facts", <FactsPage />);
     expect(await screen.findByRole("region", { name: "רשימת העובדות" })).toBeInTheDocument();
@@ -148,10 +148,10 @@ describe("FactsPage", () => {
       within(screen.getByRole("complementary", { name: "פרטי העובדה" })).queryByText("מקור הידע"),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "רשימת העובדות" })).not.toBeInTheDocument();
-    expect(screen.getByText(/נוצרה כממתינה/).closest("li")).toHaveAttribute("aria-current", "location");
+    expect(screen.getByText(/נוצרה/).closest("li")).toHaveAttribute("aria-current", "location");
   });
 
-  it("uses explicit replacement and attachment commands", async () => {
+  it("edits the fact in place and attaches it to a section", async () => {
     let current = fact();
     const requests: Array<{ body: unknown; method: string; url: string }> = [];
     vi.stubGlobal(
@@ -163,18 +163,15 @@ describe("FactsPage", () => {
           requests.push({ body: init?.body === undefined ? undefined : JSON.parse(String(init.body)), method, url });
         if (url === "/api/v1/facts" && method === "GET")
           return Promise.resolve(json({ items: [{ fact: current, recorded_status: current.status }] }));
-        if (url === "/api/v1/facts" && method === "POST") {
-          current = fact({ fact_id: "fact.correction", replaces: "fact.backend", status: "pending" });
+        if (url.endsWith("/fact.backend") && method === "PATCH") {
+          current = fact({ renderings: { en: "Built billing APIs" } });
           return Promise.resolve(
-            json(
-              {
-                fact: current,
-                event_id: "event-correction",
-                facts_version: "facts-1",
-                lifecycle_version: "lifecycle-2",
-              },
-              201,
-            ),
+            json({
+              fact: current,
+              event_id: "event-edit",
+              facts_version: "facts-1",
+              lifecycle_version: "lifecycle-2",
+            }),
           );
         }
         if (url.includes("/attachment-targets")) return Promise.resolve(json(targets()));
@@ -209,14 +206,20 @@ describe("FactsPage", () => {
       section: "Experience",
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "יצירת תיקון לעובדה" }));
-    fireEvent.click(screen.getByRole("button", { name: "יצירת עובדת תיקון" }));
-    await waitFor(() => expect(requests.some((request) => request.url === "/api/v1/facts")).toBe(true));
-    const correction = requests.find((request) => request.url === "/api/v1/facts");
-    expect(correction?.body).toMatchObject({
-      replaces: "fact.backend",
-      reason: "canonical correction created from the candidate facts page",
+    fireEvent.click(screen.getByRole("button", { name: "עריכת העובדה" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "ניסוח באנגלית" }), {
+      target: { value: "Built billing APIs" },
     });
+    fireEvent.click(screen.getByRole("button", { name: "שמירת העובדה" }));
+    await waitFor(() => expect(requests.some((request) => request.method === "PATCH")).toBe(true));
+    const edit = requests.find((request) => request.method === "PATCH");
+    expect(edit?.url).toBe("/api/v1/facts/fact.backend");
+    expect(edit?.body).toMatchObject({
+      renderings: { en: "Built billing APIs" },
+      reason: "edited from the candidate facts page",
+    });
+    /* The same record, reading as it was edited. */
+    expect(await screen.findByRole("heading", { level: 1, name: "Built billing APIs" })).toBeInTheDocument();
   });
 
   it("deletes a fact from its menu only after a second question, then returns to the pool", async () => {

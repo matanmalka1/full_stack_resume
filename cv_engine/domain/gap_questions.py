@@ -22,8 +22,8 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import Literal
 
-from .claim_review import protected_numbers
 from .contracts.analysis import JobAnalysis, Requirement
+from .numbers_in_text import protected_numbers
 
 #: How many questions one set asks at most. A short list is answered; a long one is
 #: skipped wholesale.

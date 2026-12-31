@@ -21,7 +21,6 @@ from ...domain.contracts.knowledge import (
 from ...domain.contracts.providers import (
     AICallRecord,
     ClaimProposal,
-    ClaimSupportProposal,
     DraftProposal,
     FactDraftProposal,
     GapFollowUpProposal,
@@ -185,14 +184,6 @@ class DraftResumeContext(StrictModel):
     guidance: dict[str, Any] = {}
 
 
-class AssessClaimSupportContext(StrictModel):
-    """Exact proposed wording, document context, and canonical sources only."""
-
-    language: str
-    claims: list[dict[str, Any]]
-    allowed_facts: list[dict[str, Any]]
-
-
 class RegenerateSectionContext(StrictModel):
     """`regenerate_section`: one named section of one exact draft version."""
 
@@ -311,14 +302,6 @@ class AIProvider(Protocol):
         model: str | None = None,
         reasoning_effort: str | None = None,
     ) -> AIAttempt[DraftProposal]: ...
-
-    def assess_claim_support(
-        self,
-        context: AssessClaimSupportContext,
-        *,
-        model: str | None = None,
-        reasoning_effort: str | None = None,
-    ) -> AIAttempt[ClaimSupportProposal]: ...
 
     def regenerate_section(
         self,

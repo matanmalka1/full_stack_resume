@@ -193,8 +193,7 @@ export interface paths {
          * Save a structured content patch
          * @description `200` with the new hash; `409` when `If-Match` no longer describes the document.
          *
-         *     Free text no fact authorizes is saved as a pending claim rather than refused (§14);
-         *     it blocks approval, not the save.
+         *     Free text is saved as written, whether or not a fact backs it (§14).
          */
         patch: operations["update_document_api_v1_applications__application_id__document_patch"];
         trace?: never;
@@ -253,23 +252,6 @@ export interface paths {
          * @description `200` whether or not the check passed; the report is data (§22).
          */
         post: operations["check_document_api_v1_applications__application_id__document_check_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/applications/{application_id}/document/decision-markdown": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Export the document's provenance as Markdown */
-        get: operations["export_decision_markdown_api_v1_applications__application_id__document_decision_markdown_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -517,9 +499,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Answer one question; the AI asks a follow-up or drafts a pending fact
+         * Answer one question; the AI asks a follow-up or drafts a fact
          * @description `202`. The Operation asks one follow-up question, or drafts a fact from every
-         *     answer so far; the fact is `pending` and counts only once the user confirms it.
+         *     answer so far; the fact is active at once.
          *     `412` when the first answer lacks `experience`, or an answer is empty without
          *     `finish`; `409` once the question has an outcome.
          */
@@ -680,8 +662,8 @@ export interface paths {
         get: operations["list_facts_api_v1_facts_get"];
         put?: never;
         /**
-         * Create a pending fact
-         * @description `201`: a new fact always enters at `pending`, whoever asked for it.
+         * Create a fact
+         * @description `201`: a new fact is active at once.
          *
          *     The application layer generates the identity and refuses a supplied one, so
          *     the payload carries content only.
@@ -723,7 +705,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create a pending fact from an unsupported manual claim
+         * Create a fact from a line of the document
          * @description The claim's exact text becomes the fact's rendering, unrewritten.
          */
         post: operations["create_fact_from_claim_api_v1_facts_from_claim_post"];
@@ -768,10 +750,10 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Edit a pending fact before it is confirmed
-         * @description Pending facts only (`412` otherwise); a canonical one is corrected by a replacement.
+         * Edit a fact in place
+         * @description Any fact that is not deleted; a document that links it goes outdated.
          */
-        patch: operations["edit_pending_fact_api_v1_facts__fact_id__patch"];
+        patch: operations["edit_fact_api_v1_facts__fact_id__patch"];
         trace?: never;
     };
     "/api/v1/facts/{fact_id}/attachments": {
@@ -784,52 +766,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Offer a canonical fact to a Profile section
+         * Offer a fact to a Profile section
          * @description Attachment offers the fact to a pool; it does not select it.
          */
         post: operations["attach_fact_api_v1_facts__fact_id__attachments_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/facts/{fact_id}/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm a pending fact as canonical
-         * @description `confirm: false` is refused, not interpreted: see `FactTransitionRequest`.
-         */
-        post: operations["confirm_fact_api_v1_facts__fact_id__confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/facts/{fact_id}/confirm-and-use": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm one fact and attach it to a Profile section as one command
-         * @description One logical command: it confirms the fact and attaches it to the Profile
-         *     section, or it reports a complete failure. There is no partial outcome to report, so
-         *     there is no partial success status. The document is not written.
-         */
-        post: operations["confirm_and_use_fact_api_v1_facts__fact_id__confirm_and_use_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -849,10 +789,8 @@ export interface paths {
          * Soft-delete a fact through the fact lifecycle
          * @description One-way; `confirm: false` is refused rather than interpreted.
          *
-         *         Always permitted, even for a fact attached to a Profile section or
-         *         referenced by a claim or gap resolution: this command
-         *     does not pre-check those, the review reason and warning it produces do
-         *     (state-and-use-cases.md §17).
+         *     Permitted even for a fact a Profile or a document uses; the document goes outdated
+         *     (state-and-use-cases.md §17). Only the candidate's name cannot be deleted.
          */
         post: operations["delete_fact_api_v1_facts__fact_id__delete_post"];
         delete?: never;
@@ -872,6 +810,26 @@ export interface paths {
         get: operations["read_one_fact_history_api_v1_facts__fact_id__history_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facts/{fact_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach a fact to a section of the document's Profile
+         * @description The next draft can choose the fact. The document is not written.
+         */
+        post: operations["use_fact_api_v1_facts__fact_id__use_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1106,8 +1064,6 @@ export interface components {
             preparation_state: components["schemas"]["PreparationState"];
             /** Recommended Action */
             recommended_action?: string | null;
-            /** Review Reasons */
-            review_reasons: components["schemas"]["ReasonResponse"][];
             /** Warnings */
             warnings: components["schemas"]["WarningResponse"][];
         };
@@ -1161,8 +1117,6 @@ export interface components {
             profile?: string | null;
             /** Recommended Action */
             recommended_action?: string | null;
-            /** Review Reasons */
-            review_reasons: components["schemas"]["ReasonResponse"][];
             /** Source Url */
             source_url?: string | null;
             /** Target Role */
@@ -1219,8 +1173,8 @@ export interface components {
          * @description The board's named questions, as filters the application layer answers.
          *
          *     Each one is a predicate over the §9 projection, which is why it lives here
-         *     rather than in a client: `preparation_state` and the reason lists are computed
-         *     by that projection and are not stored columns, so a client deriving these would
+         *     rather than in a client: `preparation_state` is computed
+         *     by that projection and is not a stored column, so a client deriving these would
          *     be forming a second opinion about where an Application stands.
          *
          *     They are shorthands, not a second vocabulary. Every preset is expressible in
@@ -1228,7 +1182,7 @@ export interface components {
          *     other filters narrow rather than replacing it.
          * @enum {string}
          */
-        ApplicationPreset: "needs_attention" | "ready_to_send";
+        ApplicationPreset: "ready_to_send";
         /** ApplicationResponse */
         ApplicationResponse: {
             /** Company */
@@ -1279,8 +1233,7 @@ export interface components {
          *     instead of failing the frontend build.
          *
          *     The action fields stay `str` deliberately. They are not a closed set at this
-         *     boundary the way the states are - `available_actions` mixes preparation
-         *     commands with review-reason resolution actions - and a client that meets an
+         *     boundary the way the states are, and a client that meets an
          *     action it has no screen for reports exactly that, which is a correct
          *     presentation rather than a failure.
          */
@@ -1311,8 +1264,6 @@ export interface components {
             preparation_state: components["schemas"]["PreparationState"];
             /** Recommended Action */
             recommended_action?: string | null;
-            /** Review Reasons */
-            review_reasons: components["schemas"]["ReasonResponse"][];
             /** Warnings */
             warnings: components["schemas"]["WarningResponse"][];
         };
@@ -1346,7 +1297,7 @@ export interface components {
         };
         /**
          * AttachFactRequest
-         * @description Offer one canonical fact to a Profile section's candidate pool.
+         * @description Offer one fact to a Profile section's candidate pool.
          */
         AttachFactRequest: {
             /**
@@ -1383,7 +1334,7 @@ export interface components {
         };
         /**
          * CaptureClaimFactRequest
-         * @description A fact created from an unsupported manual claim in the document.
+         * @description A fact created from a line the user wrote in the document.
          *
          *     The claim's exact text is copied without AI rewriting, so `renderings` is
          *     absent: the English rendering comes from the claim itself. Everything the
@@ -1407,8 +1358,6 @@ export interface components {
              * @default
              */
             reason: string;
-            /** Replaces */
-            replaces?: string | null;
             /**
              * Source
              * @enum {string}
@@ -1428,9 +1377,7 @@ export interface components {
          * ClaimAdditionRequest
          * @description One manually written line to append to a named section.
          *
-         *     It is saved as a `pending` claim, exactly like free text an edit could not
-         *     authorize: resolved by linking it to a fact, editing it into wording a
-         *     fact does authorize, or removing it.
+         *     It is saved as written, linked to no fact, and blocks nothing.
          */
         ClaimAdditionRequest: {
             /** Section */
@@ -1442,8 +1389,8 @@ export interface components {
          * ClaimPatchRequest
          * @description One claim's replacement content.
          *
-         *     Free text with no fact behind it is accepted and saved as a pending claim
-         *     carrying the reason it could not be authorized; it is never discarded.
+         *     Free text is saved as written, with the facts named here linked to it - or none.
+         *     It blocks nothing.
          */
         ClaimPatchRequest: {
             /** Claim Id */
@@ -1460,93 +1407,11 @@ export interface components {
             /** Text */
             text?: string | null;
         };
-        /** ClaimReviewAssertionResponse */
-        ClaimReviewAssertionResponse: {
-            /** Claim Quote */
-            claim_quote: string;
-            /** Fact Ids */
-            fact_ids: string[];
-            /** Source Quotes */
-            source_quotes: string[];
-        };
-        /**
-         * ClaimReviewEvidenceResponse
-         * @description User-facing proof excerpts, without provider artifact IDs or input hashes.
-         */
-        ClaimReviewEvidenceResponse: {
-            /** Assertions */
-            assertions: components["schemas"]["ClaimReviewAssertionResponse"][];
-            /** Policy Version */
-            policy_version: string;
-        };
-        /**
-         * ClaimReviewReason
-         * @description Inactive proposed wording and exact sources; never approval evidence.
-         */
-        ClaimReviewReason: {
-            /** Claims */
-            claims: components["schemas"]["RejectedClaimReview"][];
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            code: "claim_review";
-        };
-        /**
-         * ClaimReviewSource
-         * @description The canonical source as it was read for this failed review, not a live fact.
-         */
-        ClaimReviewSource: {
-            /** Fact Id */
-            fact_id: string;
-            /** Meaning */
-            meaning: string;
-            /** Rendering */
-            rendering: string;
-        };
-        /**
-         * ConfirmAndUseFactRequest
-         * @description Confirm one fact and attach it to a Profile section as one recoverable command.
-         */
-        ConfirmAndUseFactRequest: {
-            /** Application Id */
-            application_id: string;
-            /** Job Analysis Id */
-            job_analysis_id: string;
-            /** Profile */
-            profile: string;
-            /**
-             * Reason
-             * @default
-             */
-            reason: string;
-            /** Section */
-            section: string;
-        };
-        /**
-         * ConfirmAndUseFactResponse
-         * @description The one command's outcome and the unchanged document token beside it.
-         */
-        ConfirmAndUseFactResponse: {
-            /** Document Hash */
-            document_hash: string;
-            /** Document Id */
-            document_id: string;
-            /** Event Ids */
-            event_ids: string[];
-            fact: components["schemas"]["FactResponse"];
-            /** Facts Version */
-            facts_version: string;
-            /** Lifecycle Version */
-            lifecycle_version: string;
-            /** Profile Store Version */
-            profile_store_version: string;
-        };
         /**
          * ContentCheck
          * @enum {string}
          */
-        ContentCheck: "none" | "outdated" | "failed" | "passed";
+        ContentCheck: "none" | "outdated" | "passed";
         /**
          * CreateAnalysisRequest
          * @description What `POST /applications/{id}/analyses` accepts.
@@ -1607,19 +1472,29 @@ export interface components {
              */
             provider: "openai" | "anthropic";
         };
-        /** DecisionExportResponse */
-        DecisionExportResponse: {
-            /** Application Id */
-            application_id: string;
-            /** Document Id */
-            document_id: string;
-            /** Markdown */
-            markdown: string;
-        };
         /** DeleteApplicationResponse */
         DeleteApplicationResponse: {
             /** Application Id */
             application_id: string;
+        };
+        /**
+         * DeleteFactRequest
+         * @description A deletion, which is one-way.
+         *
+         *     `confirm` defaults to `false` so that omitting it refuses the deletion rather
+         *     than performing it.
+         */
+        DeleteFactRequest: {
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /**
          * DocumentActionRequest
@@ -1631,7 +1506,7 @@ export interface components {
         };
         /**
          * DocumentCheckResponse
-         * @description `check` and `approve`. A failed check is `200` with `passed=false` (§22).
+         * @description `check` and `approve`: the stored report, whose findings are warnings (§22).
          */
         DocumentCheckResponse: {
             /** Application Id */
@@ -1643,13 +1518,6 @@ export interface components {
             document_hash: string;
             /** Document Id */
             document_id: string;
-            /** Passed */
-            passed: boolean;
-            /**
-             * Pending Claim Ids
-             * @default []
-             */
-            pending_claim_ids: string[];
             preparation_state: components["schemas"]["PreparationState"];
             report: components["schemas"]["ValidationReportResponse"];
         };
@@ -1665,11 +1533,6 @@ export interface components {
             document_hash: string;
             /** Document Id */
             document_id: string;
-            /**
-             * Pending Claim Ids
-             * @default []
-             */
-            pending_claim_ids: string[];
             preparation_state: components["schemas"]["PreparationState"];
         };
         /**
@@ -1729,6 +1592,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             outline?: components["schemas"]["DraftOutlineResponse"] | null;
+            page_fit?: components["schemas"]["PageFitReport"] | null;
             preparation_state: components["schemas"]["PreparationState"];
             /** Template */
             template?: ("single-column" | "two-column" | "modern" | "modern-two-column" | "clean" | "latex" | "vivid" | "vivid-single" | "deedy" | "modern-deedy") | null;
@@ -1751,12 +1615,9 @@ export interface components {
              * Claim Type
              * @enum {string}
              */
-            claim_type: "canonical" | "composite" | "derived" | "reviewed" | "pending" | "headline";
+            claim_type: "canonical" | "composite" | "derived" | "written" | "headline";
             /** Fact Ids */
             fact_ids: string[];
-            /** Pending Reason */
-            pending_reason?: string | null;
-            review_evidence?: components["schemas"]["ClaimReviewEvidenceResponse"] | null;
             /**
              * Style
              * @enum {string}
@@ -1838,27 +1699,45 @@ export interface components {
             target_role: string;
         };
         /**
-         * EditPendingFactRequest
-         * @description What a pending fact says, changed before it is confirmed (§17 `edit_pending_fact`).
+         * EditFactRequest
+         * @description What a fact says, changed in place (§17 `edit_fact`).
          *
-         *     Only the fields sent change. Identity, source, and style are not editable.
+         *     Only the fields sent change; `effective_dates` and `link_target` take `null` to be
+         *     cleared. Identity and source are not editable.
          */
-        EditPendingFactRequest: {
+        EditFactRequest: {
             /** Effective Dates */
             effective_dates?: string | null;
-            /** Meaning */
-            meaning?: string | null;
+            /** Link Target */
+            link_target?: string | null;
+            /**
+             * Meaning
+             * @default
+             */
+            meaning: string;
             /**
              * Reason
              * @default
              */
             reason: string;
-            /** Renderings */
-            renderings?: {
+            /**
+             * Renderings
+             * @default {}
+             */
+            renderings: {
                 [key: string]: string;
-            } | null;
-            /** Tags */
-            tags?: string[] | null;
+            };
+            /**
+             * Resume Style
+             * @default bullet
+             * @enum {string}
+             */
+            resume_style: "paragraph" | "heading" | "date" | "bullet" | "item" | "contact";
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
         };
         /**
          * Emphasis
@@ -1939,8 +1818,6 @@ export interface components {
             renderings: {
                 [key: string]: string;
             };
-            /** Replaces */
-            replaces?: string | null;
             /**
              * Resume Style
              * @enum {string}
@@ -2079,27 +1956,7 @@ export interface components {
          * FactStatus
          * @enum {string}
          */
-        FactStatus: "pending" | "canonical" | "deleted";
-        /**
-         * FactTransitionRequest
-         * @description The one lifecycle step, `pending -> canonical`.
-         *
-         *     `confirm` is the explicit confirmation the specification requires for a
-         *     status change. It defaults to `false` so that omitting it refuses the
-         *     transition rather than performing it.
-         */
-        FactTransitionRequest: {
-            /**
-             * Confirm
-             * @default false
-             */
-            confirm: boolean;
-            /**
-             * Reason
-             * @default
-             */
-            reason: string;
-        };
+        FactStatus: "canonical" | "deleted";
         /**
          * GapInterviewTurnResponse
          * @description One turn of the interview: the question asked, and the user's answer.
@@ -2116,7 +1973,7 @@ export interface components {
          *
          *     `state`: `open` (waiting on the user's next answer to `current_question`),
          *     `drafting` (a `draft_gap_fact` turn is queued or running), `answered` (`fact`
-         *     holds the drafted fact; `fact.status` is `pending` until confirmed), `skipped`.
+         *     holds the drafted fact), `skipped`.
          *     `turns` are the answers so far, each with the question it answered. `answers_left`
          *     is how many more the interview takes before the fact is drafted.
          *     `draft_operation` is the newest `draft_gap_fact` for this question, live or
@@ -2329,7 +2186,7 @@ export interface components {
          * OperationFailureCode
          * @enum {string}
          */
-        OperationFailureCode: "SOURCE_CHANGED" | "PROVIDER_TIMEOUT" | "PROVIDER_RATE_LIMITED" | "PROVIDER_QUOTA_EXHAUSTED" | "PROVIDER_UNAVAILABLE" | "PROVIDER_REFUSED" | "INVALID_OUTPUT" | "CLAIM_REVIEW_UNCERTAIN" | "CLAIM_REVIEW_UNSUPPORTED" | "RENDER_FAILED" | "BROWSER_START_FAILED" | "MISSING_FACT_RENDERING" | "VALIDATION_EXECUTION_FAILED" | "CANCELLED_BEFORE_ACTIVATION" | "PROVIDER_NOT_CONFIGURED" | "PRECONDITION_FAILED" | "INFRASTRUCTURE_FAILED";
+        OperationFailureCode: "SOURCE_CHANGED" | "PROVIDER_TIMEOUT" | "PROVIDER_RATE_LIMITED" | "PROVIDER_QUOTA_EXHAUSTED" | "PROVIDER_UNAVAILABLE" | "PROVIDER_REFUSED" | "INVALID_OUTPUT" | "CLAIM_REVIEW_UNCERTAIN" | "CLAIM_REVIEW_UNSUPPORTED" | "RENDER_FAILED" | "BROWSER_START_FAILED" | "MISSING_FACT_RENDERING" | "VALIDATION_EXECUTION_FAILED" | "CANCELLED_BEFORE_ACTIVATION" | "PROVIDER_NOT_CONFIGURED" | "PRECONDITION_FAILED" | "INFRASTRUCTURE_FAILED" | "INTERRUPTED_TWICE";
         /**
          * OperationOutputResponse
          * @description One record a succeeded Operation activated (§11).
@@ -2393,7 +2250,7 @@ export interface components {
             created_at: string;
             failure_code?: components["schemas"]["OperationFailureCode"] | null;
             /** Failure Reason */
-            failure_reason?: (components["schemas"]["PdfPageLimitReason"] | components["schemas"]["MissingFactRenderingReason"] | components["schemas"]["RenderCheckReason"] | components["schemas"]["ClaimReviewReason"] | components["schemas"]["FactDraftReason"]) | null;
+            failure_reason?: (components["schemas"]["PdfPageLimitReason"] | components["schemas"]["MissingFactRenderingReason"] | components["schemas"]["RenderCheckReason"] | components["schemas"]["FactDraftReason"]) | null;
             /** Finished At */
             finished_at?: string | null;
             /** Id */
@@ -2429,7 +2286,6 @@ export interface components {
             status: components["schemas"]["OperationStatus"];
             /** Total Tokens */
             total_tokens?: number | null;
-            withheld_claims?: components["schemas"]["ClaimReviewReason"] | null;
             writing_review?: components["schemas"]["WritingReviewReport"] | null;
         };
         /**
@@ -2444,13 +2300,16 @@ export interface components {
         OperationType: "analyze_job" | "create_draft" | "regenerate_section" | "regenerate_claim" | "render_document" | "ask_gap_questions" | "draft_gap_fact" | "review_writing";
         /**
          * PageFitReport
-         * @description What fitting a new draft to its page limit did (product-spec §10).
+         * @description How a new draft stands against its page limit (product-spec §10).
          *
-         *     `fits`: it was within the limit as written. `trimmed`: lines were dropped until it
-         *     was. `over`: it is still past the limit with nothing left that may go - the draft
-         *     written is the shortest the rule allows, and approval will fail until it is
-         *     shortened by hand. `unavailable`: the page count could not be measured, so the
-         *     draft was written untrimmed. `pages` is the last count measured, if any.
+         *     The draft is always written as the writer chose it; `pages` is its count. `fits`: it
+         *     is within the limit. `proposed`: it is over, and removing the `proposed` lines would
+         *     bring it to `pages_after`, within the limit. `over`: it is over, and removing every
+         *     line the rule may name (`proposed`, possibly none) was not found to be enough.
+         *     `unavailable`: the page count could not be measured.
+         *
+         *     Reports from when the engine removed the lines itself list them in `trimmed`, under
+         *     `trimmed` (it then fit) or `over`; their `pages` is the count after the removal.
          */
         PageFitReport: {
             /**
@@ -2463,11 +2322,15 @@ export interface components {
             maximum: number;
             /** Pages */
             pages?: number | null;
+            /** Pages After */
+            pages_after?: number | null;
+            /** Proposed */
+            proposed?: components["schemas"]["TrimmedClaim"][];
             /**
              * Status
              * @enum {string}
              */
-            status: "fits" | "trimmed" | "over" | "unavailable";
+            status: "fits" | "proposed" | "over" | "unavailable" | "trimmed";
             /** Trimmed */
             trimmed?: components["schemas"]["TrimmedClaim"][];
         };
@@ -2507,19 +2370,6 @@ export interface components {
          * @enum {string}
          */
         ProfileName: "development" | "field-sales" | "account-manager" | "key-account-manager" | "sdr-bdr" | "account-executive" | "business-development" | "sales-management" | "tech-sales" | "pre-sales-solutions-consultant";
-        /** ReasonResponse */
-        ReasonResponse: {
-            /** Allowed Resolution Actions */
-            allowed_resolution_actions: string[];
-            /** Code */
-            code: string;
-            /** Entity References */
-            entity_references: {
-                [key: string]: string;
-            };
-            /** Message */
-            message: string;
-        };
         /** RegenerateDocumentClaimRequest */
         RegenerateDocumentClaimRequest: {
             /** Claim Id */
@@ -2531,12 +2381,6 @@ export interface components {
              * @default
              */
             instruction: string;
-            /**
-             * Keep Text
-             * @description Keep the claim's current wording and only run semantic review of it against its own linked facts. The claim must be pending and linked to at least one fact.
-             * @default false
-             */
-            keep_text: boolean;
         };
         /** RegenerateDocumentSectionRequest */
         RegenerateDocumentSectionRequest: {
@@ -2549,28 +2393,6 @@ export interface components {
             instruction: string;
             /** Section */
             section: string;
-        };
-        /** RejectedClaimReview */
-        RejectedClaimReview: {
-            /** Claim Id */
-            claim_id: string;
-            /** Heading */
-            heading?: string | null;
-            /** Problems */
-            problems?: ("invalid-review-evidence" | "incomplete-review-coverage" | "invalid-review-claim-quote" | "invalid-review-source-quote" | "stale-review-source" | "review-fact-coverage-mismatch" | "unsupported-review-number")[];
-            /** Rationale */
-            rationale?: string | null;
-            /** Section */
-            section: string;
-            /** Sources */
-            sources: components["schemas"]["ClaimReviewSource"][];
-            /** Text */
-            text: string;
-            /**
-             * Verdict
-             * @enum {string}
-             */
-            verdict: "uncertain" | "unsupported" | "unattested" | "refused";
         };
         /**
          * RenderCheckReason
@@ -2656,7 +2478,7 @@ export interface components {
         Track: "development" | "sales" | "tech-sales";
         /**
          * TrimmedClaim
-         * @description One line the page-fit step dropped, as it read in the document it left.
+         * @description One line the page-fit rule named, as it read then.
          */
         TrimmedClaim: {
             /** Claim Id */
@@ -2768,6 +2590,25 @@ export interface components {
              * @enum {string}
              */
             ui_theme: "system" | "light" | "dark";
+        };
+        /**
+         * UseFactRequest
+         * @description Attach one fact, pinned, to a section of the document's Profile.
+         */
+        UseFactRequest: {
+            /** Application Id */
+            application_id: string;
+            /** Job Analysis Id */
+            job_analysis_id: string;
+            /** Profile */
+            profile: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Section */
+            section: string;
         };
         /** ValidationIssueResponse */
         ValidationIssueResponse: {
@@ -3389,46 +3230,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentCheckResponse"];
-                };
-            };
-            /** @description No valid session (`AUTHENTICATION_REQUIRED`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description The request did not match the API contract. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    export_decision_markdown_api_v1_applications__application_id__document_decision_markdown_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                application_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DecisionExportResponse"];
                 };
             };
             /** @description No valid session (`AUTHENTICATION_REQUIRED`). */
@@ -4556,7 +4357,7 @@ export interface operations {
             };
         };
     };
-    edit_pending_fact_api_v1_facts__fact_id__patch: {
+    edit_fact_api_v1_facts__fact_id__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -4567,7 +4368,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EditPendingFactRequest"];
+                "application/json": components["schemas"]["EditFactRequest"];
             };
         };
         responses: {
@@ -4644,94 +4445,6 @@ export interface operations {
             };
         };
     };
-    confirm_fact_api_v1_facts__fact_id__confirm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                fact_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FactTransitionRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FactMutationResponse"];
-                };
-            };
-            /** @description No valid session (`AUTHENTICATION_REQUIRED`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description The request did not match the API contract. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    confirm_and_use_fact_api_v1_facts__fact_id__confirm_and_use_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                fact_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmAndUseFactRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConfirmAndUseFactResponse"];
-                };
-            };
-            /** @description No valid session (`AUTHENTICATION_REQUIRED`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description The request did not match the API contract. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     delete_fact_api_v1_facts__fact_id__delete_post: {
         parameters: {
             query?: never;
@@ -4743,7 +4456,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FactTransitionRequest"];
+                "application/json": components["schemas"]["DeleteFactRequest"];
             };
         };
         responses: {
@@ -4794,6 +4507,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FactHistoryResponse"];
+                };
+            };
+            /** @description No valid session (`AUTHENTICATION_REQUIRED`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request did not match the API contract. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    use_fact_api_v1_facts__fact_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseFactRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactAttachmentResponse"];
                 };
             };
             /** @description No valid session (`AUTHENTICATION_REQUIRED`). */

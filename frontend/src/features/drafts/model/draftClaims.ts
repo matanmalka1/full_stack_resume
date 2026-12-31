@@ -34,7 +34,7 @@ export const removability = (claim: DraftClaim, draft: EditableDocument): Remova
   if (draft.outline.contacts.some((contact) => contact.claim_id === claim.claim_id)) {
     return { route: "none" };
   }
-  if (claim.claim_type !== "pending" && STRUCTURAL_STYLES.has(claim.style)) {
+  if (STRUCTURAL_STYLES.has(claim.style)) {
     return {
       route: "none",
       reason: "השורה הזו נושאת את מבנה הסעיף ולא טענה בפני עצמה, ולכן היא אינה מוסרת בנפרד.",

@@ -156,7 +156,7 @@ def test_a_noncanonical_fact_is_dropped_and_positive_coverage_becomes_unknown(
     fact_store, profile_store
 ) -> None:
     facts = dict(fact_store.facts)
-    facts[CANONICAL_FACT] = facts[CANONICAL_FACT].model_copy(update={"status": FactStatus.PENDING})
+    facts[CANONICAL_FACT] = facts[CANONICAL_FACT].model_copy(update={"status": FactStatus.DELETED})
     noncanonical = FactStore(facts, dict(fact_store.source_versions))
 
     analysis = _normalize(

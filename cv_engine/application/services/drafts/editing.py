@@ -4,14 +4,14 @@
 `build_from_analysis` re-pins the document to another analysis, the only command that
 changes its `analysis_id`; it drops the content and clears every stamp in the same
 write. Kept apart from authoring because nothing here reaches a provider, while
-authoring is the AI's generation and regeneration. Free text the facts do not support is saved `pending`; reviewing it is the
-`regenerate_claim` Operation with `keep_text`, never part of the save.
+authoring is the AI's generation and regeneration. Free text is saved as written,
+linked to a fact or to none.
 """
 
 from __future__ import annotations
 
 from ....domain.document import content_check, preparation_state
-from ....domain.drafts import add_claim, apply_claim_edit, draft_claims, remove_claim, reorder_draft
+from ....domain.drafts import add_claim, apply_claim_edit, remove_claim, reorder_draft
 from ....util import utc_now
 from ...actor import Actor
 from ...commands import (
@@ -55,8 +55,8 @@ class DraftEditingService:
     ) -> DocumentMutationResult:
         """§14 autosave: apply one structured patch against one exact hash.
 
-        The whole patch commits as a single write. Nothing here validates: §15 owns
-        the content report, and a check on every keystroke would make a passed report
+        The whole patch commits as a single write. Nothing here checks: §15 owns
+        the content report, and a check on every keystroke would make a current report
         mean "recently saved" instead of "recently checked". Editing an approved or
         ready document is allowed; it changes the basis, so the document returns to
         draft on the next read.
@@ -95,15 +95,13 @@ class DraftEditingService:
                 raise UnknownRecord(f"unknown claim in the document: {claim_id}") from exc
             except ValueError as exc:
                 raise PreconditionFailed(f"claim removal rejected: {exc}") from exc
-        added_claim_ids: set[str] = set()
         for addition in command.claim_additions:
             try:
-                patched, new_claim_id = add_claim(patched, addition.section, addition.text)
+                patched, _claim_id = add_claim(patched, addition.section, addition.text)
             except KeyError as exc:
                 raise UnknownRecord(f"unknown section in the document: {addition.section}") from exc
             except ValueError as exc:
                 raise PreconditionFailed(f"claim addition rejected: {exc}") from exc
-            added_claim_ids.add(new_claim_id)
         try:
             patched = reorder_draft(patched, claim_orders=command.claim_orders)
         except KeyError as exc:
@@ -118,7 +116,6 @@ class DraftEditingService:
                 DocumentBody(analysis_id=document.analysis_id, content=patched),
                 updated_at=utc_now(),
             )
-        edited = {edit.claim_id for edit in command.claim_edits} | added_claim_ids
         new_basis = current_basis(updated, knowledge)
         return DocumentMutationResult(
             application_id=command.application_id,
@@ -126,11 +123,6 @@ class DraftEditingService:
             document_hash=updated.document_hash,
             preparation_state=preparation_state(updated, new_basis),
             content_check=content_check(updated, new_basis),
-            pending_claim_ids=sorted(
-                claim.claim_id
-                for claim in draft_claims(patched)
-                if claim.claim_type == "pending" and claim.claim_id in edited
-            ),
         )
 
     def set_document_template(

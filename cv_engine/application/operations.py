@@ -12,7 +12,6 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ..domain.claim_review import ReviewProblemCode
 from ..domain.gap_questions import FactDraftProblem
 from ..domain.writing_review import WritingReviewFinding
 from ..util import canonical_json, sha256_text
@@ -79,7 +78,7 @@ class OperationType(StrEnum):
     RENDER_DOCUMENT = "render_document"
     #: Ask one question per unsupported or partial requirement of one analysis.
     ASK_GAP_QUESTIONS = "ask_gap_questions"
-    #: Draft one pending fact from the user's answer to one gap question.
+    #: Draft one fact from the user's answer to one gap question.
     DRAFT_GAP_FACT = "draft_gap_fact"
     #: Read the document's prose lines and report weak writing; writes nothing.
     REVIEW_WRITING = "review_writing"
@@ -123,6 +122,8 @@ class OperationFailureCode(StrEnum):
     PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
     PROVIDER_REFUSED = "PROVIDER_REFUSED"
     INVALID_OUTPUT = "INVALID_OUTPUT"
+    #: Written only while a semantic review could refuse wording. Operations that failed
+    #: then keep their code; nothing writes these any more.
     CLAIM_REVIEW_UNCERTAIN = "CLAIM_REVIEW_UNCERTAIN"
     CLAIM_REVIEW_UNSUPPORTED = "CLAIM_REVIEW_UNSUPPORTED"
     RENDER_FAILED = "RENDER_FAILED"
@@ -142,10 +143,19 @@ class OperationFailureCode(StrEnum):
     #: Storage the run needed failed: the database, the payload store, or the
     #: Knowledge files. Nothing was activated; a retry may succeed once it recovers.
     INFRASTRUCTURE_FAILED = "INFRASTRUCTURE_FAILED"
+    #: The worker stopped while running it, twice. The first time it was requeued.
+    INTERRUPTED_TWICE = "INTERRUPTED_TWICE"
 
 
 class OperationModel(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class InterruptedClaim(OperationModel):
+    """A running Operation whose worker stopped, and the status it was given."""
+
+    operation_id: str
+    status: OperationStatus
 
 
 class OperationSources(OperationModel):
@@ -224,7 +234,7 @@ class CreateOperation(OperationModel):
 
 #: What an Operation can own as an output. Closed: analysis activates a JobAnalysis,
 #: document-mutating operations name the CVDocument they changed, `ask_gap_questions`
-#: names each question it asked, and `draft_gap_fact` the pending fact it created.
+#: names each question it asked, and `draft_gap_fact` the fact it created.
 #: Provider calls are not outputs: they are in the AI call log, keyed by the Operation.
 OperationOutputType = Literal["job_analysis", "cv_document", "gap_question", "fact"]
 
@@ -284,42 +294,8 @@ class FactDraftReason(OperationModel):
     unsupported: list[str] = Field(default_factory=list)
 
 
-class ClaimReviewSource(OperationModel):
-    """The canonical source as it was read for this failed review, not a live fact."""
-
-    fact_id: str
-    meaning: str
-    rendering: str
-
-
-class RejectedClaimReview(OperationModel):
-    claim_id: str
-    section: str
-    heading: str | None = None
-    text: str
-    #: `unattested`: the reviewer answered `supported`, but its evidence failed the
-    #: deterministic check (`problems` says which), so the line is not authorized.
-    #: `refused`: the engine refused the writer's wording or links before any review -
-    #: a fact outside the pool, no linked fact, or wording the edit path rejects.
-    verdict: Literal["uncertain", "unsupported", "unattested", "refused"]
-    sources: list[ClaimReviewSource]
-    #: The deterministic checks an `unattested` line's evidence failed; empty otherwise.
-    problems: list[ReviewProblemCode] = Field(default_factory=list)
-    #: The reviewer's own explanation for this line, as it answered. An opinion that
-    #: helps the user find what to fix, never evidence; failures recorded before it
-    #: was kept carry none.
-    rationale: str | None = None
-
-
-class ClaimReviewReason(OperationModel):
-    """Inactive proposed wording and exact sources; never approval evidence."""
-
-    code: Literal["claim_review"] = "claim_review"
-    claims: list[RejectedClaimReview]
-
-
 class TrimmedClaim(OperationModel):
-    """One line the page-fit step dropped, as it read in the document it left."""
+    """One line the page-fit rule named, as it read then."""
 
     claim_id: str
     section: str
@@ -327,23 +303,28 @@ class TrimmedClaim(OperationModel):
     text: str
 
 
-PageFitStatus = Literal["fits", "trimmed", "over", "unavailable"]
+PageFitStatus = Literal["fits", "proposed", "over", "unavailable", "trimmed"]
 
 
 class PageFitReport(OperationModel):
-    """What fitting a new draft to its page limit did (product-spec §10).
+    """How a new draft stands against its page limit (product-spec §10).
 
-    `fits`: it was within the limit as written. `trimmed`: lines were dropped until it
-    was. `over`: it is still past the limit with nothing left that may go - the draft
-    written is the shortest the rule allows, and approval will fail until it is
-    shortened by hand. `unavailable`: the page count could not be measured, so the
-    draft was written untrimmed. `pages` is the last count measured, if any.
+    The draft is always written as the writer chose it; `pages` is its count. `fits`: it
+    is within the limit. `proposed`: it is over, and removing the `proposed` lines would
+    bring it to `pages_after`, within the limit. `over`: it is over, and removing every
+    line the rule may name (`proposed`, possibly none) was not found to be enough.
+    `unavailable`: the page count could not be measured.
+
+    Reports from when the engine removed the lines itself list them in `trimmed`, under
+    `trimmed` (it then fit) or `over`; their `pages` is the count after the removal.
     """
 
     code: Literal["page_fit"] = "page_fit"
     status: PageFitStatus
     pages: int | None = Field(default=None, ge=1)
     maximum: int = Field(ge=1)
+    proposed: list[TrimmedClaim] = Field(default_factory=list)
+    pages_after: int | None = Field(default=None, ge=1)
     trimmed: list[TrimmedClaim] = Field(default_factory=list)
 
 
@@ -364,11 +345,7 @@ class WritingReviewReport(OperationModel):
 #: failures; this structured value lets a client explain supported failures in
 #: its own words without parsing that sentence. Both are written with the failure.
 FailureReason = Annotated[
-    PdfPageLimitReason
-    | MissingFactRenderingReason
-    | RenderCheckReason
-    | ClaimReviewReason
-    | FactDraftReason,
+    PdfPageLimitReason | MissingFactRenderingReason | RenderCheckReason | FactDraftReason,
     Field(discriminator="code"),
 ]
 
@@ -387,9 +364,6 @@ class OperationView(OperationModel):
     failure_code: OperationFailureCode | None = None
     safe_failure_detail: str | None = None
     failure_reason: FailureReason | None = None
-    #: A succeeded writer Operation's proposed lines that were withheld: each kept the
-    #: wording it had before the Operation, and the refused wording is listed here.
-    withheld_claims: ClaimReviewReason | None = None
     #: How a succeeded `create_draft` was fitted to its Profile's page limit.
     page_fit: PageFitReport | None = None
     #: What a succeeded `review_writing` found.

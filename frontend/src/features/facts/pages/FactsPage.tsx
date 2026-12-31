@@ -109,7 +109,6 @@ export const FactsPage = () => {
             <FactManagementDetail
               detail={detailQuery.data}
               mutationsBlocked={mutationsBlocked}
-              onCreated={selectFact}
               onDeleted={() => void navigate(poolHref)}
               poolHref={poolHref}
               selectedEventId={requestedEventId}

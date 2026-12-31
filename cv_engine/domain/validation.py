@@ -1,419 +1,77 @@
+"""The content check: what is worth a second look before the document is approved.
+
+Every finding is a warning. The user decides what their CV says, so nothing here - an
+unlinked line, a role left without bullets, a headline the Profile does not offer -
+withholds approval or a render. Nothing asks whether a line's facts carry its wording.
+"""
+
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Iterator
 
-from ..util import sha256_text
-from .claim_review import REVIEW_POLICY_VERSION, review_problems
-from .contracts.analysis import JobAnalysis
-from .contracts.drafts import ClaimLine, DraftDocument
+from .contracts.drafts import DraftDocument
 from .contracts.knowledge import Profile
 from .contracts.validation import ValidationIssue, ValidationReport
-from .draft_markdown import serialize_markdown
-from .drafts import (
-    draft_claims,
-    draft_content_hash,
-    render_composite_claim,
-    validate_derived_wording,
-)
-from .facts import FactStore, FactStoreError
+from .drafts import draft_claims
+from .facts import FactStore
 from .frame import dangling_heading, misplaced_role_claims
-from .presentations import PresentationStore
 from .writing_style import writing_findings
 
-
-@dataclass
-class _ValidationContext:
-    draft: DraftDocument
-    markdown: str
-    facts: FactStore
-    profile: Profile
-    analysis: JobAnalysis
-    presentations: PresentationStore | None
-    issues: list[ValidationIssue] = field(default_factory=list[ValidationIssue])
-    groups: dict[str, bool] = field(
-        default_factory=lambda: {
-            "content": True,
-            "profile": True,
-            "structure": True,
-            "headline_safety": True,
-        }
-    )
-
-    @property
-    def claims(self) -> list[ClaimLine]:
-        claims = [self.draft.headline, *self.draft.contacts]
-        claims.extend(claim for section in self.draft.sections for claim in section.claims)
-        return claims
-
-    def add_issue(
-        self,
-        group: str,
-        code: str,
-        message: str,
-        *,
-        hard: bool = True,
-    ) -> None:
-        if hard:
-            self.groups[group] = False
-        self.issues.append(ValidationIssue(group=group, code=code, message=message, hard=hard))
+GROUPS = ("content", "structure", "headline_safety")
 
 
-@dataclass
-class _ClaimContext:
-    validation: _ValidationContext
-    claim: ClaimLine
-    index: int
-    seen_ids: set[str]
-
-    @property
-    def is_headline(self) -> bool:
-        return self.index == 0
+def _warning(group: str, code: str, message: str) -> ValidationIssue:
+    return ValidationIssue(group=group, code=code, message=message, hard=False)
 
 
-DraftRule = Callable[[_ValidationContext], None]
-ClaimRule = Callable[[_ClaimContext], None]
+def _unlinked_lines(draft: DraftDocument) -> Iterator[ValidationIssue]:
+    """Lines no fact stands behind: the user's own text, which they may want as a fact."""
+    for section in draft.sections:
+        for claim in section.claims:
+            if not claim.fact_ids:
+                yield _warning("content", "unlinked-claim", claim.text)
 
 
-def _manifest_matches(context: _ValidationContext) -> None:
-    expected = serialize_markdown(context.draft)
-    if (
-        context.markdown != expected
-        or draft_content_hash(context.draft) != context.draft.content_hash
-    ):
-        context.add_issue(
-            "content",
-            "draft-manifest-mismatch",
-            "Markdown differs from its exact claim manifest; run claim linkage before approval.",
-        )
-
-
-def _headline_claim_is_placed(context: _ClaimContext) -> None:
-    claim = context.claim
-    if not context.is_headline and (claim.claim_type == "headline" or claim.style == "headline"):
-        context.validation.add_issue(
-            "structure",
-            "misplaced-headline-claim",
-            f"claim {claim.claim_id} uses the headline claim type or style outside the document headline",
-        )
-
-
-def _claim_id_is_unique(context: _ClaimContext) -> None:
-    claim_id = context.claim.claim_id
-    if claim_id in context.seen_ids:
-        context.validation.add_issue("content", "duplicate-claim-id", claim_id)
-    context.seen_ids.add(claim_id)
-
-
-def _claim_hash_matches(context: _ClaimContext) -> None:
-    claim = context.claim
-    if sha256_text(claim.text) != claim.text_hash:
-        context.validation.add_issue("content", "claim-hash-mismatch", claim.claim_id)
-
-
-def _claim_is_linked(context: _ClaimContext) -> None:
-    claim = context.claim
-    if not claim.fact_ids and not (context.is_headline and claim.claim_type == "headline"):
-        context.validation.add_issue("content", "unlinked-claim", claim.text)
-
-
-def _derived_claim_is_supported(context: _ClaimContext) -> None:
-    claim = context.claim
-    validation = context.validation
-    if claim.claim_type != "derived":
-        return
-    try:
-        validate_derived_wording(
-            claim.text,
-            claim.fact_ids,
-            validation.facts,
-            validation.draft.language,
-            claim.style,
-            claim.derivation_id or "",
-            claim.derivation_version or "",
-            validation.presentations,
-        )
-    except (FactStoreError, ValueError) as exc:
-        validation.add_issue(
-            "content",
-            "unsupported-derived-claim",
-            f"claim {claim.claim_id}: {exc}",
-        )
-
-
-def _claim_is_not_pending(context: _ClaimContext) -> None:
-    claim = context.claim
-    if claim.claim_type == "pending":
-        context.validation.add_issue(
-            "content", "pending-claim", f"claim {claim.claim_id}: {claim.pending_reason}"
-        )
-
-
-def _reviewed_claim_has_current_complete_evidence(context: _ClaimContext) -> None:
-    claim = context.claim
-    validation = context.validation
-    if claim.claim_type != "reviewed":
-        return
-    evidence = claim.review_evidence
-    if evidence is None or evidence.policy_version != REVIEW_POLICY_VERSION:
-        validation.add_issue("content", "invalid-review-evidence", claim.claim_id)
-        return
-    for problem in review_problems(
-        claim_id=claim.claim_id,
-        text=claim.text,
-        style=claim.style,
-        fact_ids=claim.fact_ids,
-        assertions=evidence.assertions,
-        facts=validation.facts,
-        language=validation.draft.language,
-    ):
-        validation.add_issue("content", problem.code, problem.message)
-
-
-def _canonical_claim_has_one_fact(context: _ClaimContext) -> None:
-    claim = context.claim
-    if claim.claim_type == "canonical" and len(claim.fact_ids) != 1:
-        context.validation.add_issue(
-            "content",
-            "canonical-claim-cardinality",
-            f"claim {claim.claim_id} must link exactly one canonical fact",
-        )
-
-
-def _composite_claim_matches_template(context: _ClaimContext) -> None:
-    claim = context.claim
-    validation = context.validation
-    if claim.claim_type != "composite":
-        return
-    try:
-        expected = render_composite_claim(
-            claim.fact_ids,
-            validation.facts,
-            validation.draft.language,
-            claim.style,
-            claim.template_id or "",
-            claim.template_version or "",
-            validation.presentations,
-        )
-    except (FactStoreError, ValueError) as exc:
-        validation.add_issue("content", "invalid-composite-claim", f"claim {claim.claim_id}: {exc}")
-    else:
-        if claim.text != expected:
-            validation.add_issue(
-                "content",
-                "composite-wording-mismatch",
-                f"claim {claim.claim_id} does not match its deterministic template",
-            )
-
-
-def _fact_links_are_canonical(context: _ClaimContext) -> None:
-    claim = context.claim
-    validation = context.validation
-    for fact_id in claim.fact_ids:
-        try:
-            fact = validation.facts.get(fact_id, canonical_only=True)
-        except FactStoreError as exc:
-            validation.add_issue("content", "invalid-fact-link", str(exc))
-            continue
-        if claim.claim_type != "canonical":
-            continue
-        expected = validation.facts.rendering(fact_id, validation.draft.language)
-        if claim.text != expected:
-            validation.add_issue(
-                "content",
-                "canonical-wording-mismatch",
-                (
-                    f"claim {claim.claim_id} does not equal the {validation.draft.language} "
-                    f"canonical rendering of {fact_id}"
-                ),
-            )
-        if claim.style != fact.resume_style:
-            validation.add_issue(
-                "content",
-                "canonical-style-mismatch",
-                f"claim {claim.claim_id} changes the canonical style of {fact_id}",
-            )
-
-
-CLAIM_RULES: tuple[ClaimRule, ...] = (
-    _headline_claim_is_placed,
-    _claim_id_is_unique,
-    _claim_hash_matches,
-    _claim_is_linked,
-    _derived_claim_is_supported,
-    _claim_is_not_pending,
-    _reviewed_claim_has_current_complete_evidence,
-    _canonical_claim_has_one_fact,
-    _composite_claim_matches_template,
-    _fact_links_are_canonical,
-)
-
-
-def _claims_are_valid(context: _ValidationContext) -> None:
-    seen_ids: set[str] = set()
-    for index, claim in enumerate(context.claims):
-        claim_context = _ClaimContext(context, claim, index, seen_ids)
-        for rule in CLAIM_RULES:
-            rule(claim_context)
-
-
-def _profile_matches(context: _ValidationContext) -> None:
-    draft = context.draft
-    profile = context.profile
-    if draft.profile is not profile.profile or draft.track is not profile.track:
-        context.add_issue("profile", "profile-mismatch", "Draft and selected Profile disagree.")
-    if draft.emphasis not in profile.allowed_emphases:
-        context.add_issue("profile", "emphasis-not-allowed", draft.emphasis.value)
-    # Neither low Fit nor an unaccepted hard gap is a validation finding. Both
-    # say the candidate is a poor match for this posting, which is the user's
-    # judgement to make and not a defect in the document: a CV may be submitted
-    # for a job its author knows they are a stretch for. What validation
-    # refuses is a document that is not truthful - an unsupported claim, a fact
-    # that is not canonical, a claim linked to nothing.
-    # An incomplete reading is no longer a validation finding: the analysis
-    # is kept and shown with its issues, and nothing about it stops the
-    # document. What validation still refuses is content - an unsupported
-    # claim reaching approval - which is where the guarantee belongs.
-
-
-def _sections_match_profile(context: _ValidationContext) -> None:
-    draft = context.draft
-    profile = context.profile
-    expected_sections = [
-        spec.name_he if draft.language == "he" else spec.name_en
-        for spec in profile.sections
-        if not spec.optional
-    ]
-    actual_sections = [section.name for section in draft.sections]
-    if actual_sections != expected_sections:
-        context.add_issue(
-            "structure", "section-order", f"expected {expected_sections}, got {actual_sections}"
-        )
-    # Each section is checked against the spec it is named after, not the one at its
-    # index: a section out of place is the one finding above, not a cascade of every
-    # fact in it reported as misplaced against its neighbour's spec.
+def _role_blocks(
+    draft: DraftDocument, facts: FactStore, profile: Profile
+) -> Iterator[ValidationIssue]:
+    """A role title nothing follows, and a line sitting under another role's title."""
     specs = {
         (spec.name_he if draft.language == "he" else spec.name_en): spec
         for spec in profile.sections
     }
     for section in draft.sections:
-        spec = specs.get(section.name)
-        if spec is None:
-            continue
-        allowed_fact_ids = set(spec.fact_ids)
-        for claim in section.claims:
-            disallowed = sorted(set(claim.fact_ids) - allowed_fact_ids)
-            if disallowed:
-                context.add_issue(
-                    "profile",
-                    "fact-outside-profile-section",
-                    f"claim {claim.claim_id} links facts outside {section.name}: {disallowed}",
-                )
-        # Section budgets, per-role minimums, tags and pins are guidance the writer
-        # received (product-spec §10). What is checked here is
-        # structure: no role title stands without evidence, and no line sits under a
-        # role its facts do not belong to.
-        trailing_structural = dangling_heading(section.claims)
-        if trailing_structural:
-            context.add_issue(
+        empty = dangling_heading(section.claims)
+        if empty:
+            yield _warning(
                 "structure",
                 "role-block-empty",
-                f"{section.name}: heading {trailing_structural} has no claims under it",
+                f"{section.name}: heading {empty} has no claims under it",
             )
-        misplaced = misplaced_role_claims(section.claims, spec, context.facts)
+        spec = specs.get(section.name)
+        misplaced = misplaced_role_claims(section.claims, spec, facts) if spec is not None else []
         if misplaced:
-            context.add_issue(
+            yield _warning(
                 "structure",
                 "role-claim-misplaced",
                 f"{section.name}: claims under a role their facts do not belong to: {misplaced}",
             )
 
 
-def _historical_titles_are_headings(context: _ValidationContext) -> None:
-    draft = context.draft
-    historical_title_ids = {
-        fact_id
-        for claim in draft_claims(draft)
-        for fact_id in claim.fact_ids
-        if fact_id in context.facts.facts and "historical-title" in context.facts.get(fact_id).tags
-    }
-    heading_ids = {
-        fact_id
-        for section in draft.sections
-        for claim in section.claims
-        if claim.style == "heading"
-        for fact_id in claim.fact_ids
-    }
-    # Containment, not equality. The rule exists so a historical job title can
-    # never be demoted out of a heading, where it would lose the prominence a
-    # recruiter reads it by. It was written as equality because at the time the
-    # only headings in any track were job titles. A Projects section broke that
-    # assumption: a project title is a heading and is deliberately not tagged
-    # `historical-title`, because it is not a role the candidate held. Equality
-    # would force the choice between mislabelling a project as employment and
-    # dropping it from the document - so it checks the direction that protects
-    # the fact, and stays silent on headings that were never job titles.
-    demoted = historical_title_ids - heading_ids
-    if demoted:
-        context.add_issue(
-            "structure",
-            "historical-title-placement",
-            "Historical titles must remain exact headings: " + ", ".join(sorted(demoted)),
-        )
-
-
-def _writing_style_is_advised(context: _ValidationContext) -> None:
-    """Style advice (weak openers, length, em dashes, date formats): warnings only."""
-    for finding in writing_findings(context.draft):
-        context.add_issue("content", finding.code, finding.message, hard=False)
-
-
-def _headline_is_safe(context: _ValidationContext) -> None:
-    if context.draft.headline.text not in context.profile.safe_headlines:
-        context.add_issue("headline_safety", "unsafe-headline", context.draft.headline.text)
-
-
-VALIDATION_RULES: tuple[DraftRule, ...] = (
-    _manifest_matches,
-    _claims_are_valid,
-    _profile_matches,
-    _sections_match_profile,
-    _historical_titles_are_headings,
-    _headline_is_safe,
-    _writing_style_is_advised,
-)
-
-
-def validate_draft(
-    draft: DraftDocument,
-    markdown: str,
-    facts: FactStore,
-    profile: Profile,
-    analysis: JobAnalysis,
-    *,
-    presentations: PresentationStore | None = None,
-) -> ValidationReport:
-    """Check a draft against the Profile, the facts, and the classification.
-
-    `markdown` is the stored document's exact text, read by the caller, so this
-    stays a decision about content rather than about files. A document that does
-    not exist is an empty string, which fails the manifest check as it should.
-    """
-    context = _ValidationContext(
-        draft=draft,
-        markdown=markdown,
-        facts=facts,
-        profile=profile,
-        analysis=analysis,
-        presentations=presentations,
-    )
-    for rule in VALIDATION_RULES:
-        rule(context)
+def content_warnings(draft: DraftDocument, facts: FactStore, profile: Profile) -> ValidationReport:
+    """The content check's report. It always passes; what it found is in `issues`."""
+    issues = [*_unlinked_lines(draft), *_role_blocks(draft, facts, profile)]
+    if draft.headline.text not in profile.safe_headlines:
+        issues.append(_warning("headline_safety", "unsafe-headline", draft.headline.text))
+    issues += [
+        _warning("content", finding.code, finding.message) for finding in writing_findings(draft)
+    ]
+    claims = draft_claims(draft)
     return ValidationReport.from_findings(
-        groups=context.groups,
-        issues=context.issues,
+        groups=dict.fromkeys(GROUPS, True),
+        issues=issues,
         evidence={
-            "claim_count": len(context.claims),
-            "fact_count": len({fact_id for claim in context.claims for fact_id in claim.fact_ids}),
+            "claim_count": len(claims),
+            "fact_count": len({fact_id for claim in claims for fact_id in claim.fact_ids}),
         },
     )

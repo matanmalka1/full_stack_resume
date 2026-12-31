@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -11,7 +10,6 @@ from ..util import canonical_json, sha256_text
 from .contracts.analysis import JobAnalysis
 from .contracts.drafts import (
     ClaimLine,
-    ClaimReviewEvidence,
     ClaimStyle,
     ClaimType,
     DraftDocument,
@@ -36,9 +34,7 @@ def draft_content_hash(draft: DraftDocument) -> str:
 
 CLAIM_NAMESPACE = uuid.UUID("e47cfc95-7f5c-4dd2-acd4-19be02c8f988")
 CANONICAL_JOIN_TEMPLATE = ("canonical-renderings", "1.0.0")
-EXTRACTIVE_DERIVATION = ("extractive-clauses", "1.0.0")
 EDITABLE_STYLES = frozenset({"paragraph", "bullet", "item"})
-MANUAL_CLAIM_PENDING_REASON = "שורה שנוספה ידנית וטרם קושרה לעובדה מאומתת."
 
 
 @dataclass(frozen=True)
@@ -69,8 +65,6 @@ def _claim(
     template_version: str | None = None,
     derivation_id: str | None = None,
     derivation_version: str | None = None,
-    pending_reason: str | None = None,
-    review_evidence: ClaimReviewEvidence | None = None,
 ) -> ClaimLine:
     identity: dict[str, Any] = {
         "style": style,
@@ -82,10 +76,6 @@ def _claim(
         identity.update({"template_id": template_id, "template_version": template_version})
     if derivation_id is not None or derivation_version is not None:
         identity.update({"derivation_id": derivation_id, "derivation_version": derivation_version})
-    if pending_reason is not None:
-        identity["pending_reason"] = pending_reason
-    if review_evidence is not None:
-        identity["review_evidence"] = review_evidence.model_dump(mode="json")
     return ClaimLine(
         claim_id=str(uuid.uuid5(CLAIM_NAMESPACE, canonical_json(identity))),
         style=style,
@@ -97,37 +87,7 @@ def _claim(
         template_version=template_version,
         derivation_id=derivation_id,
         derivation_version=derivation_version,
-        pending_reason=pending_reason,
-        review_evidence=review_evidence,
     )
-
-
-def authorize_reviewed_claim(
-    draft: DraftDocument,
-    claim_id: str,
-    facts: FactStore,
-    evidence: ClaimReviewEvidence,
-) -> DraftDocument:
-    """Promote exact pending wording after separate semantic review."""
-    try:
-        current = next(claim for claim in draft_claims(draft) if claim.claim_id == claim_id)
-    except StopIteration as exc:
-        raise KeyError(claim_id) from exc
-    if current.claim_type != "pending" or not current.fact_ids:
-        raise ValueError("semantic review may authorize only linked pending wording")
-    if current.style not in EDITABLE_STYLES:
-        raise ValueError("semantic review cannot authorize structural wording")
-    for fact_id in current.fact_ids:
-        facts.get(fact_id, canonical_only=True)
-    replacement = _claim(
-        current.style,
-        current.text,
-        list(current.fact_ids),
-        "reviewed",
-        review_evidence=evidence,
-    ).model_copy(update={"claim_id": current.claim_id})
-    _replace_claim(draft, claim_id, replacement)
-    return _reseal(draft)
 
 
 def build_draft(
@@ -293,9 +253,7 @@ def reorder_draft(
 ) -> DraftDocument:
     """Reorder claims within their sections without changing identity, ownership, or facts.
 
-    Sections themselves never move: their order is Profile policy, and validation refuses
-    any other order, so an edit that moved one could only produce a draft that cannot be
-    approved.
+    Sections themselves never move: their order is Profile policy.
     """
     reordered = draft.model_copy(deep=True)
     sections = {section.name: section for section in reordered.sections}
@@ -383,78 +341,9 @@ def _replace_claim(draft: DraftDocument, claim_id: str, replacement: ClaimLine) 
     raise KeyError(claim_id)
 
 
-def restore_claims(
-    draft: DraftDocument, original: DraftDocument, claim_ids: set[str]
-) -> DraftDocument:
-    """`draft` with each named claim put back exactly as `original` holds it.
-
-    How a withheld proposal leaves its line: the wording, links, type and proof it
-    had before, not a partial mix. A claim `original` does not hold is left alone.
-    """
-    before = {claim.claim_id: claim for claim in draft_claims(original)}
-    restored = draft.model_copy(deep=True)
-    for claim_id in claim_ids & set(before):
-        _replace_claim(restored, claim_id, before[claim_id].model_copy(deep=True))
-    return _reseal(restored)
-
-
 def _reseal(draft: DraftDocument) -> DraftDocument:
     """Restate the content hash after an edit."""
     return draft.model_copy(update={"content_hash": draft_content_hash(draft)})
-
-
-def _normalized_clause(text: str) -> str:
-    return re.sub(r"\s+", " ", text.strip().rstrip(".;!?")).casefold()
-
-
-def _canonical_clauses(text: str) -> list[str]:
-    return [part for part in re.split(r"(?<=[.;!?])\s+", text.strip()) if part.strip()]
-
-
-def validate_derived_wording(
-    text: str,
-    fact_ids: list[str],
-    facts: FactStore,
-    language: str,
-    style: str,
-    derivation_id: str,
-    derivation_version: str,
-    presentations: PresentationStore | None = None,
-) -> None:
-    if (derivation_id, derivation_version) != EXTRACTIVE_DERIVATION:
-        if presentations is None:
-            raise ValueError(f"unknown derivation contract: {derivation_id}@{derivation_version}")
-        expected = presentations.render_rule(
-            derivation_id,
-            derivation_version,
-            fact_ids,
-            language,
-            style,
-        )
-        if text != expected:
-            raise ValueError(
-                f"derived wording does not match presentation {derivation_id}@{derivation_version}"
-            )
-        return
-    if len(fact_ids) != 1:
-        raise ValueError("extractive derived wording must link exactly one canonical fact")
-    fact = facts.get(fact_ids[0], canonical_only=True)
-    if style not in EDITABLE_STYLES or fact.resume_style != style:
-        raise ValueError(
-            f"extractive derived wording requires matching editable styles; "
-            f"fact={fact.resume_style!r}, output={style!r}"
-        )
-    source_clauses = _canonical_clauses(facts.rendering(fact.fact_id, language))
-    candidate = _normalized_clause(text)
-    allowed = {
-        _normalized_clause(" ".join(source_clauses[start:end]))
-        for start in range(len(source_clauses))
-        for end in range(start + 1, len(source_clauses) + 1)
-    }
-    if not candidate or candidate not in allowed:
-        raise ValueError(
-            "derived wording must preserve one or more complete canonical clauses in their original order"
-        )
 
 
 def render_composite_claim(
@@ -543,17 +432,15 @@ def apply_claim_edit(
         edited = (text or "").strip()
         if not edited:
             raise ValueError("manual claim text cannot be empty")
-        replacement = None
+        # The free text is saved as written: nothing here asks whether its facts carry it.
+        replacement = _claim(current.style, edited, fact_ids, "written")
         # The headline is not a factual claim: it names the role the document argues
-        # for, and whether its wording is allowed is the Profile's safe-headline list,
-        # which validation enforces (`unsafe-headline`). Treating an edit as a factual
-        # derivation made every headline edit pending - even retyping the exact text -
-        # because its support is several historical titles, not one fact.
-        # Keyed on the slot rather than the claim type, so a headline an earlier edit
-        # left pending is recovered by the next edit.
+        # for, and its support is several historical titles, not one fact. Keyed on the
+        # slot rather than the claim type, so a headline an earlier version of the edit
+        # path stored as another type is recovered by the next edit.
         if draft.headline.claim_id == claim_id:
             replacement = _claim("headline", edited, list(current.fact_ids), "headline")
-        if replacement is None and len(fact_ids) == 1:
+        elif len(fact_ids) == 1:
             try:
                 fact = facts.get(fact_ids[0], canonical_only=True)
                 canonical_text = facts.rendering(fact.fact_id, draft.language)
@@ -562,34 +449,6 @@ def apply_claim_edit(
                 canonical_text = None
             if fact is not None and edited == canonical_text and fact.resume_style == current.style:
                 replacement = _claim(current.style, edited, fact_ids, "canonical")
-        if replacement is None:
-            try:
-                validate_derived_wording(
-                    edited,
-                    fact_ids,
-                    facts,
-                    draft.language,
-                    current.style,
-                    EXTRACTIVE_DERIVATION[0],
-                    EXTRACTIVE_DERIVATION[1],
-                )
-            except ValueError as exc:
-                replacement = _claim(
-                    current.style,
-                    edited,
-                    fact_ids,
-                    "pending",
-                    pending_reason=str(exc),
-                )
-            else:
-                replacement = _claim(
-                    current.style,
-                    edited,
-                    fact_ids,
-                    "derived",
-                    derivation_id=EXTRACTIVE_DERIVATION[0],
-                    derivation_version=EXTRACTIVE_DERIVATION[1],
-                )
     _replace_claim(draft, claim_id, replacement.model_copy(update={"claim_id": claim_id}))
     return _reseal(draft)
 
@@ -630,13 +489,10 @@ def add_claim(
     *,
     style: ClaimStyle = "bullet",
 ) -> tuple[DraftDocument, str]:
-    """Append a free-text line a person wrote, with nothing yet authorizing it.
+    """Append a free-text line a person wrote, linked to no fact.
 
-    It lands as `pending`, on the same footing as any other line nothing could
-    authorize: product-spec §10 already defines how a pending claim is resolved
-    (linked to a fact, edited into something a fact does authorize, or
-    removed), and the fact-resolution flow built for that case is exactly what
-    a manually added line needs.
+    It is saved as written and blocks nothing; the content check notes it is unlinked,
+    and the user may turn it into a fact.
     """
     draft = draft.model_copy(deep=True)
     stripped = text.strip()
@@ -650,9 +506,8 @@ def add_claim(
         style=style,
         text=stripped,
         fact_ids=[],
-        claim_type="pending",
+        claim_type="written",
         text_hash=sha256_text(stripped),
-        pending_reason=MANUAL_CLAIM_PENDING_REASON,
     )
     target.claims.append(claim)
     return _reseal(draft), claim.claim_id

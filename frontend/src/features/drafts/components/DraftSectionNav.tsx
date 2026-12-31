@@ -12,8 +12,7 @@ interface DraftSectionNavProps {
    the line being decided pages away from the fit and the approval it bears on.
 
    One list, two shapes. On a wide screen it is a card of rows in the column at the
-   editor's start, the open part marked and a dot on each part still holding a line to
-   decide; on a phone it is the grey segmented track above the open part, scrolling
+   editor's start, the open part marked; on a phone it is the grey segmented track above the open part, scrolling
    sideways when a CV has more parts than fit. Buttons rather than in-page links: a press
    swaps the part on screen instead of scrolling to it. The other parts stay mounted,
    only hidden, so text typed into one survives a visit to another. */
@@ -40,12 +39,6 @@ export const DraftSectionNav = ({ active, onSelect, parts }: DraftSectionNavProp
           type="button"
         >
           {part.name}
-          {part.pending ? (
-            <>
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-cv-text max-lg:hidden" />
-              <span className="sr-only"> (שורה ממתינה להחלטה)</span>
-            </>
-          ) : null}
         </button>
       );
     })}

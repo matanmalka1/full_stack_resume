@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from ...errors import (
     ApplicationError,
-    ClaimReviewUncertain,
-    ClaimReviewUnsupported,
     ExecutionStopped,
     FactDraftRejected,
     InfrastructureFailure,
@@ -39,8 +37,6 @@ FAILURE_CODE_BY_ERROR: dict[type[ApplicationError], OperationFailureCode] = {
     ProviderUnavailable: OperationFailureCode.PROVIDER_UNAVAILABLE,
     ProviderRefused: OperationFailureCode.PROVIDER_REFUSED,
     ProviderInvalidOutput: OperationFailureCode.INVALID_OUTPUT,
-    ClaimReviewUncertain: OperationFailureCode.CLAIM_REVIEW_UNCERTAIN,
-    ClaimReviewUnsupported: OperationFailureCode.CLAIM_REVIEW_UNSUPPORTED,
     ProposalRejected: OperationFailureCode.INVALID_OUTPUT,
     ProviderNotConfigured: OperationFailureCode.PROVIDER_NOT_CONFIGURED,
     ExecutionStopped: OperationFailureCode.CANCELLED_BEFORE_ACTIVATION,
@@ -64,12 +60,6 @@ _FAILURE_DETAIL: dict[OperationFailureCode, str] = {
     OperationFailureCode.PROVIDER_REFUSED: "The AI provider refused the request.",
     OperationFailureCode.PROVIDER_NOT_CONFIGURED: "No AI provider is configured.",
     OperationFailureCode.INVALID_OUTPUT: "The AI proposal was rejected.",
-    OperationFailureCode.CLAIM_REVIEW_UNCERTAIN: (
-        "Semantic review could not establish support for the proposed claim."
-    ),
-    OperationFailureCode.CLAIM_REVIEW_UNSUPPORTED: (
-        "Semantic review found an unsupported proposed claim."
-    ),
     OperationFailureCode.SOURCE_CHANGED: "Operation sources changed.",
     OperationFailureCode.MISSING_FACT_RENDERING: (
         "A selected fact has no rendering in the target language."
@@ -107,8 +97,4 @@ def failure_reason_for(error: ApplicationError) -> FailureReason | None:
         return MissingFactRenderingReason(fact_id=error.fact_id, language=error.language)
     if isinstance(error, FactDraftRejected):
         return error.fact_draft_reason
-    if isinstance(error, ProposalRejected):
-        # Set only by semantic review: an unsupported or uncertain line, or one whose
-        # supporting evidence failed the deterministic check. Other refusals carry none.
-        return error.review_reason
     return None

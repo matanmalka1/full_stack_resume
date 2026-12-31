@@ -379,7 +379,7 @@ def test_application_list_query_narrows_orders_and_pages_at_the_boundary(
     # Every row is at the first stage, and a state nothing reached is absent
     # rather than reported as zero.
     assert whole["stage_counts"] == {"needs_analysis": 3}
-    assert whole["preset_counts"] == {"all": 3, "needs_attention": 0, "ready_to_send": 0}
+    assert whole["preset_counts"] == {"all": 3, "ready_to_send": 0}
 
     found = api.get(f"{API_PREFIX}/applications", params={"search": "binat"}).json()
     assert [item["company"] for item in found["items"]] == ["Binat"]

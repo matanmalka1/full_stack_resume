@@ -5,25 +5,18 @@ import type { EditableDocument } from "./drafts.types";
 export interface DraftPart {
   id: string;
   name: string;
-  /* Holds a line nothing authorizes yet - one waiting on the reader's decision. */
-  pending: boolean;
 }
 
 export const IDENTITY_PART = "identity";
 export const sectionPartId = (index: number): string => `draft-section-${index}`;
 
 /* The parts the outline is read in, in the CV's own order: the opening lines, then every
-   section the projection named. Each says whether it still holds a line to decide. */
+   section the projection named. */
 export const draftParts = (draft: EditableDocument): DraftPart[] => [
-  {
-    id: IDENTITY_PART,
-    name: "פרטים",
-    pending: [draft.outline.headline, ...draft.outline.contacts].some((claim) => claim.claim_type === "pending"),
-  },
+  { id: IDENTITY_PART, name: "פרטים" },
   ...draft.outline.sections.map((section, index) => ({
     id: sectionPartId(index),
     name: section.name,
-    pending: section.claims.some((claim) => claim.claim_type === "pending"),
   })),
 ];
 
@@ -38,8 +31,6 @@ export const partOfClaim = (draft: EditableDocument, claimId: string): string | 
   return index === -1 ? undefined : sectionPartId(index);
 };
 
-/* The part opened when the reader has not chosen one: the first section with a line
-   waiting on them, as the design opens the editor - else the first section. The opening
-   lines come first only when the outline has no section. */
-export const defaultPart = (parts: DraftPart[]): string =>
-  (parts.find((part) => part.id !== IDENTITY_PART && part.pending) ?? parts[1] ?? parts[0])?.id ?? IDENTITY_PART;
+/* The part opened when the reader has not chosen one: the first section, or the opening
+   lines when the outline has no section. */
+export const defaultPart = (parts: DraftPart[]): string => (parts[1] ?? parts[0])?.id ?? IDENTITY_PART;

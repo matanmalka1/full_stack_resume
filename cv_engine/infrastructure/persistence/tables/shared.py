@@ -68,6 +68,7 @@ OPERATION_FAILURE_CODES = (
     "PROVIDER_NOT_CONFIGURED",
     "PRECONDITION_FAILED",
     "INFRASTRUCTURE_FAILED",
+    "INTERRUPTED_TWICE",
 )
 
 applications = Table(
@@ -153,12 +154,14 @@ operations = Table(
     Column("finished_at", IsoTimestamp()),
     Column("lease_owner", Text),
     Column("cancellation_requested_at", IsoTimestamp()),
+    # Set when the worker stopped mid-run and the Operation went back to the queue.
+    # That happens once: interrupted again, it fails.
+    Column("requeued_at", IsoTimestamp()),
     Column("failure_code", Text),
     Column("safe_failure_detail", Text),
     Column("failure_reason", JSONB),
-    # Lines a succeeded writer Operation withheld (each kept its prior wording), with
-    # the refused wording and the sources read - the success-side twin of a
-    # `claim_review` failure reason.
+    # Lines a writer Operation withheld while wording had to be proven. History only:
+    # nothing writes or reads it any more, and the rows that hold it are kept.
     Column("withheld_claims", JSONB),
     # How a succeeded `create_draft` was fitted to its page limit, and the lines it
     # dropped to get there.

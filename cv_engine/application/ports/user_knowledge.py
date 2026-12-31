@@ -24,6 +24,8 @@ class StoredKnowledge:
     bindings: dict[str, dict[str, Any]]
     fact_store_version: int = 0
     binding_versions: dict[str, int] = field(default_factory=dict)
+    #: The facts the user has edited in place, which no presentation rule words any more.
+    edited_fact_ids: frozenset[str] = frozenset()
 
 
 class UserKnowledgeRepository(Protocol):
@@ -62,6 +64,12 @@ class UserKnowledgeRepository(Protocol):
         self, tx: WriteTransaction, user_id: str, row: dict[str, Any], *, now: str
     ) -> None:
         """Write a fact's status and content; its identity columns are never written."""
+        ...
+
+    def set_contacts(
+        self, tx: WriteTransaction, user_id: str, candidate: dict[str, Any], *, now: str
+    ) -> None:
+        """Write which facts are the candidate's contacts and how each one links."""
         ...
 
     def set_binding(

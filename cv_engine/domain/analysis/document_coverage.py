@@ -2,7 +2,7 @@
 
 The analysis records, per requirement, the facts that answer it. Nothing
 downstream is bound to use them: the writer chooses which facts to cite, and
-the page-fit trim can drop the very line that carried a mandatory requirement.
+accepting a page-fit proposal can remove the very line that carried a mandatory requirement.
 This module compares the two after the fact. It decides nothing and stops
 nothing - the projection turns its answer into a non-blocking warning, and an
 evaluation harness can call it on its own to score drafts.

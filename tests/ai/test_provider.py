@@ -30,7 +30,6 @@ from fake_provider import FakeOpenAI, HTTPStatus, Timeout, envelope, refusal_env
 from cv_engine.application.ai_configuration import execution_cost
 from cv_engine.application.ports import (
     AnalysisContext,
-    AssessClaimSupportContext,
     DraftResumeContext,
     FactFromAnswerContext,
     GapFollowUpContext,
@@ -42,8 +41,6 @@ from cv_engine.application.ports import (
 from cv_engine.domain.contracts.analysis_proposal import AnalysisProposal
 from cv_engine.domain.contracts.providers import (
     ClaimProposal,
-    ClaimSupportAssessment,
-    ClaimSupportProposal,
     DraftProposal,
     FactDraftProposal,
     GapFollowUpProposal,
@@ -70,11 +67,6 @@ DRAFT_CONTEXT = DraftResumeContext(
     sections=[{"section": "Experience", "allowed_fact_ids": ["a.b"], "claims": []}],
     allowed_facts=[{"fact_id": "a.b"}],
     guidance={"required_tags": []},
-)
-REVIEW_CONTEXT = AssessClaimSupportContext(
-    language="en",
-    claims=[{"claim_id": "c1", "section": "Experience", "text": "t", "fact_ids": ["a.b"]}],
-    allowed_facts=[{"fact_id": "a.b", "meaning": "t", "rendering": "t"}],
 )
 SECTION_CONTEXT = RegenerateSectionContext(
     section="Experience",
@@ -133,12 +125,6 @@ SECTION = SectionProposal(
     rationale="r",
 )
 CLAIM = ClaimProposal(claim_id="c1", text="t", fact_ids=["a.b"], rationale="r")
-REVIEW = ClaimSupportProposal(
-    assessments=[
-        ClaimSupportAssessment(claim_id="c1", verdict="supported", assertions=[], rationale="r")
-    ]
-)
-
 GAP_QUESTIONS = GapQuestionsProposal(
     questions=[ProposedGapQuestion(requirement_id="r1", question="Have you sold SaaS?")]
 )
@@ -168,7 +154,6 @@ WRITING_REVIEW = WritingReviewProposal(
 TASKS = [
     ("propose_analysis", ANALYSIS_CONTEXT, ANALYSIS),
     ("draft_resume", DRAFT_CONTEXT, DRAFT),
-    ("assess_claim_support", REVIEW_CONTEXT, REVIEW),
     ("regenerate_section", SECTION_CONTEXT, SECTION),
     ("regenerate_claim", CLAIM_CONTEXT, CLAIM),
     ("propose_gap_questions", GAP_QUESTIONS_CONTEXT, GAP_QUESTIONS),

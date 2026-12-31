@@ -4,27 +4,10 @@ import { describe, expect, it } from "vitest";
 import { ValidationReportView } from "./ValidationReportView";
 
 describe("ValidationReportView", () => {
-  it("uses Hebrew copy for a known issue code and hides raw validation prose", () => {
-    render(
-      <ValidationReportView
-        report={{
-          passed: false,
-          groups: { content: false },
-          evidence: {},
-          issues: [
-            {
-              group: "content",
-              code: "unsupported-derived-claim",
-              hard: true,
-              message: "extractive derived wording must link exactly one canonical fact",
-            },
-          ],
-        }}
-      />,
-    );
+  it("says nothing was found when nothing was", () => {
+    render(<ValidationReportView report={{ passed: true, groups: { content: true }, evidence: {}, issues: [] }} />);
 
-    expect(screen.getByText("הניסוח שנגזר אינו נתמך באופן מלא בעובדה המקושרת.")).toBeInTheDocument();
-    expect(screen.queryByText(/extractive derived wording/)).not.toBeInTheDocument();
+    expect(screen.getByText("לא נמצאו הערות.")).toBeInTheDocument();
   });
 
   it("names a warning in Hebrew and quotes the line it is about, without the claim id", () => {
@@ -56,10 +39,10 @@ describe("ValidationReportView", () => {
     render(
       <ValidationReportView
         report={{
-          passed: false,
-          groups: { future: false },
+          passed: true,
+          groups: { future: true },
           evidence: {},
-          issues: [{ group: "future", code: "future-check", hard: true, message: "Safe future explanation." }],
+          issues: [{ group: "future", code: "future-check", hard: false, message: "Safe future explanation." }],
         }}
       />,
     );

@@ -15,7 +15,6 @@ from .outbound import (
     AIAttempt,
     AIProvider,
     AnalysisContext,
-    AssessClaimSupportContext,
     DraftResumeContext,
     FactFromAnswerContext,
     FetchedPage,
@@ -38,7 +37,6 @@ from .values import (
 
 __all__ = [
     "AIAttempt",
-    "AssessClaimSupportContext",
     "AnalysisContext",
     "AIProvider",
     "AuditLogWriter",

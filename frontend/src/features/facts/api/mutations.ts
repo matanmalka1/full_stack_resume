@@ -4,10 +4,11 @@ import type {
   AttachFactRequest,
   CaptureClaimFactRequest,
   CreateFactRequest,
+  EditFactRequest,
   FactAttachment,
   FactMutation,
 } from "@/api/contracts";
-import { attachFact, captureClaimFact, createPendingFact, deleteFact, invalidateFactViews } from "@/api/facts";
+import { attachFact, captureClaimFact, createFact, deleteFact, editFact, invalidateFactViews } from "@/api/facts";
 
 /* Every write below moves the permanent knowledge store (`invalidateFactViews`). */
 const useFactCacheRefresh = () => {
@@ -16,13 +17,13 @@ const useFactCacheRefresh = () => {
   return (factId?: string) => invalidateFactViews(queryClient, factId);
 };
 
-export const useCreatePendingFact = (
+export const useCreateFact = (
   onCreated?: (factId: string) => void,
 ): UseMutationResult<FactMutation, Error, CreateFactRequest> => {
   const refresh = useFactCacheRefresh();
 
   return useMutation({
-    mutationFn: createPendingFact,
+    mutationFn: createFact,
     onSuccess: (result) => {
       refresh(result.fact.fact_id);
       onCreated?.(result.fact.fact_id);
@@ -36,6 +37,21 @@ export const useCaptureClaimFact = (): UseMutationResult<FactMutation, Error, Ca
   return useMutation({
     mutationFn: captureClaimFact,
     onSuccess: (result) => refresh(result.fact.fact_id),
+  });
+};
+
+export const useEditFact = (
+  factId: string,
+  onSaved: () => void,
+): UseMutationResult<FactMutation, Error, EditFactRequest> => {
+  const refresh = useFactCacheRefresh();
+
+  return useMutation({
+    mutationFn: (body: EditFactRequest) => editFact(factId, body),
+    onSuccess: () => {
+      refresh(factId);
+      onSaved();
+    },
   });
 };
 

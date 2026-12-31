@@ -66,7 +66,7 @@ class DatabaseKnowledge:
             profiles=ProfileStore.from_documents(self._profiles(state.bindings), facts),
             policies=load_emphasis_policies(self._root),
             candidate=build_candidate_context(state.candidate, facts, origin=CANDIDATE_ORIGIN),
-            presentations=load_presentations(self._root, facts),
+            presentations=load_presentations(self._root, facts, edited=state.edited_fact_ids),
         )
 
     def _scope(self, tx: ReadTransaction | None):

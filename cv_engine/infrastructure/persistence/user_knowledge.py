@@ -12,7 +12,7 @@ from ...application.ports.transactions import ReadTransaction, WriteTransaction
 from ...application.ports.user_knowledge import StoredKnowledge
 from ...util import new_id
 from .connection import SqlAlchemyTransactionManager
-from .tables import candidate_contexts, profile_bindings
+from .tables import candidate_contexts, fact_events, profile_bindings
 from .tables import facts as facts_table
 
 _FACT_COLUMNS = (
@@ -43,6 +43,8 @@ _CANDIDATE_COLUMNS = (
     "track_contact_fact_ids",
     "link_schemes",
 )
+
+_CONTACT_COLUMNS = ("contact_fact_ids", "track_contact_fact_ids", "link_schemes")
 
 
 class SqlAlchemyUserKnowledgeRepository:
@@ -172,6 +174,13 @@ class SqlAlchemyUserKnowledgeRepository:
                 )
             )
         }
+        edited = frozenset(
+            connection.execute(
+                select(fact_events.c.fact_id)
+                .where(fact_events.c.user_id == user_id, fact_events.c.event_type == "fact_edited")
+                .distinct()
+            ).scalars()
+        )
         return StoredKnowledge(
             user_id=user_id,
             facts=rows,
@@ -179,6 +188,7 @@ class SqlAlchemyUserKnowledgeRepository:
             bindings=bindings,
             fact_store_version=fact_store_version,
             binding_versions=binding_versions,
+            edited_fact_ids=edited,
         )
 
     def insert_fact(
@@ -207,6 +217,15 @@ class SqlAlchemyUserKnowledgeRepository:
         )
         if cursor.rowcount != 1:
             raise StateConflict(f"fact {row['fact_id']} is not this user's")
+
+    def set_contacts(
+        self, tx: WriteTransaction, user_id: str, candidate: dict[str, Any], *, now: str
+    ) -> None:
+        self._transactions.connection_for(tx, access="write").execute(
+            update(candidate_contexts)
+            .where(candidate_contexts.c.user_id == user_id)
+            .values(**{column: candidate[column] for column in _CONTACT_COLUMNS}, updated_at=now)
+        )
 
     def set_binding(
         self,

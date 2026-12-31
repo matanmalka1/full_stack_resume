@@ -13,7 +13,7 @@ synchronous commands:
   `draft_fact_from_answer` words one fact from the answers alone. The engine refuses
   wording with a number or a named term the answers lack, then activation creates
   the fact, usable at once like every new fact, and records the answers beside it, in
-  one transaction. A correction is a new fact that replaces it.
+  one transaction. The user corrects it by editing it, like any fact.
 - `skip_gap_question` records that the user declined to answer.
 - `read` is the newest question set of the newest analysis, with each outcome.
 
@@ -574,7 +574,6 @@ class GapQuestionService:
                 "tags": fact_tags(proposal.tags, vocabulary, track),
                 "resume_style": proposal.resume_style,
                 "effective_dates": None,
-                "replaces": None,
             },
         )
 

@@ -37,13 +37,6 @@ class ApplicationView(BoundaryDTO):
     deleted_at: str | None = None
 
 
-class ReasonView(BoundaryDTO):
-    code: str
-    message: str
-    entity_references: dict[str, str] = {}
-    allowed_resolution_actions: list[str] = []
-
-
 class WarningView(BoundaryDTO):
     code: str
     message: str
@@ -60,7 +53,6 @@ class ApplicationStateView(BoundaryDTO):
 
     preparation_state: PreparationState
     content_check: ContentCheck
-    review_reasons: list[ReasonView] = []
     warnings: list[WarningView] = []
     active_operation: OperationView | None = None
     latest_operation: OperationView | None = None
@@ -135,18 +127,14 @@ class ApplicationPreset(StrEnum):
     """The board's named questions, as filters the application layer answers.
 
     Each one is a predicate over the §9 projection, which is why it lives here
-    rather than in a client: `preparation_state` and the reason lists are computed
-    by that projection and are not stored columns, so a client deriving these would
+    rather than in a client: `preparation_state` is computed
+    by that projection and is not a stored column, so a client deriving these would
     be forming a second opinion about where an Application stands.
 
     They are shorthands, not a second vocabulary. Every preset is expressible in
     the fields this layer already projects, and each narrows the same list the
     other filters narrow rather than replacing it.
     """
-
-    NEEDS_ATTENTION = "needs_attention"
-    """Waiting on the user: a review decision to make, or a warning raised against
-    the Application."""
 
     READY_TO_SEND = "ready_to_send"
     """The document is Ready: rendered at its current approved basis."""

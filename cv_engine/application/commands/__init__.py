@@ -17,7 +17,6 @@ from .gap_questions import (
     GapQuestionView,
 )
 from .knowledge import (
-    ConfirmAndUseFactResult,
     FactAttachmentProfileTarget,
     FactAttachmentResult,
     FactAttachmentSectionTarget,
@@ -42,7 +41,6 @@ from .prep import (
     CheckDocumentCommand,
     ClaimAddition,
     ClaimPatch,
-    DecisionMarkdownExport,
     DeleteApplicationCommand,
     DeletedApplication,
     DocumentCheckResult,
@@ -109,7 +107,6 @@ __all__ = [
     "RegenerationResult",
     "RenderResult",
     "UpdatedApplicationNotes",
-    "DecisionMarkdownExport",
     "KnowledgeVersionsResult",
     "FactEventView",
     "FactListItem",
@@ -121,7 +118,6 @@ __all__ = [
     "FactAttachmentProfileTarget",
     "FactAttachmentTargetsResult",
     "FactAttachmentResult",
-    "ConfirmAndUseFactResult",
     "FactReconciliationResult",
     "ReconciliationResult",
     "fact_event_view",

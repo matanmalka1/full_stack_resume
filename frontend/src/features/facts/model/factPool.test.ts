@@ -42,8 +42,8 @@ describe("the fact pool as the interface reads it", () => {
     expect(pool.outOfSyncCount).toBe(0);
   });
 
-  it("counts a non-canonical fact with no lifecycle event as out of sync", () => {
-    const pool = toFactPool({ items: [item("fact.a", "pending", null)] });
+  it("counts a deleted fact with no lifecycle event as out of sync", () => {
+    const pool = toFactPool({ items: [item("fact.a", "deleted", null)] });
 
     expect(pool.entries[0]?.outOfSync).toBe(true);
     expect(pool.outOfSyncCount).toBe(1);
@@ -54,7 +54,7 @@ describe("the fact pool as the interface reads it", () => {
       items: [
         item("fact.a", "canonical", "canonical"),
         item("fact.b", "canonical", "pending"),
-        item("fact.c", "pending", null),
+        item("fact.c", "deleted", null),
       ],
     });
 

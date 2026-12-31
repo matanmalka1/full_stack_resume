@@ -16,7 +16,7 @@ from pydantic import Field, model_validator
 
 from ...domain.contracts.drafts import (
     ClaimStyle,
-    ClaimType,
+    CurrentClaimType,
 )
 from .health import HttpSchema
 
@@ -24,8 +24,8 @@ from .health import HttpSchema
 class ClaimPatchRequest(HttpSchema):
     """One claim's replacement content.
 
-    Free text with no fact behind it is accepted and saved as a pending claim
-    carrying the reason it could not be authorized; it is never discarded.
+    Free text is saved as written, with the facts named here linked to it - or none.
+    It blocks nothing.
     """
 
     claim_id: str
@@ -38,9 +38,7 @@ class ClaimPatchRequest(HttpSchema):
 class ClaimAdditionRequest(HttpSchema):
     """One manually written line to append to a named section.
 
-    It is saved as a `pending` claim, exactly like free text an edit could not
-    authorize: resolved by linking it to a fact, editing it into wording a
-    fact does authorize, or removing it.
+    It is saved as written, linked to no fact, and blocks nothing.
     """
 
     section: str = Field(max_length=200)
@@ -98,19 +96,6 @@ class ContentPatchRequest(HttpSchema):
         return self
 
 
-class ClaimReviewAssertionResponse(HttpSchema):
-    claim_quote: str
-    fact_ids: list[str]
-    source_quotes: list[str]
-
-
-class ClaimReviewEvidenceResponse(HttpSchema):
-    """User-facing proof excerpts, without provider artifact IDs or input hashes."""
-
-    policy_version: str
-    assertions: list[ClaimReviewAssertionResponse]
-
-
 class DraftClaimResponse(HttpSchema):
     """One editable line: what a claim edit addresses, plus what it currently is.
 
@@ -122,10 +107,8 @@ class DraftClaimResponse(HttpSchema):
     claim_id: str
     style: ClaimStyle
     text: str
-    claim_type: ClaimType
+    claim_type: CurrentClaimType
     fact_ids: list[str]
-    pending_reason: str | None = None
-    review_evidence: ClaimReviewEvidenceResponse | None = None
 
 
 class DraftSectionResponse(HttpSchema):

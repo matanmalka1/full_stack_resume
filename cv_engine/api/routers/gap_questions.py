@@ -67,7 +67,7 @@ def ask_gap_questions(
     "/{question_id}/answer",
     response_model=OperationResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Answer one question; the AI asks a follow-up or drafts a pending fact",
+    summary="Answer one question; the AI asks a follow-up or drafts a fact",
 )
 def answer_gap_question(
     application_id: str,
@@ -79,7 +79,7 @@ def answer_gap_question(
     idempotency_key: IdempotencyKey = None,
 ) -> OperationResponse:
     """`202`. The Operation asks one follow-up question, or drafts a fact from every
-    answer so far; the fact is `pending` and counts only once the user confirms it.
+    answer so far; the fact is active at once.
     `412` when the first answer lacks `experience`, or an answer is empty without
     `finish`; `409` once the question has an outcome."""
     queued = services.operation_submissions.submit_gap_answer(

@@ -7,6 +7,7 @@ import { Callout } from "@/ui/Callout";
 import type { DraftClaimActions } from "../model/drafts.types";
 import { linkedFacts, removability } from "../model/draftClaims";
 import { type ClaimRequirements, requirementsForFacts } from "../model/draftFit";
+import { isUnlinked } from "../model/draftLabels";
 import { DraftClaimRow } from "./DraftClaimRow";
 
 /* The window a confirmed removal sits in before it actually reaches the server - long
@@ -18,8 +19,7 @@ interface DraftClaimListProps {
   actions: DraftClaimActions;
   claims: DraftClaim[];
   draft: EditableDocument;
-  /* Built only for a `pending` line, which is the only line that can be resolved into a
-     fact. Passed as a function so the sections that have that context supply it and the
+  /* Built only for a line that links no fact, the only line there is to turn into one. Passed as a function so the sections that have that context supply it and the
      identity card, which has no section to attach a fact to, simply does not. */
   factResolution?: (claim: DraftClaim) => ReactNode;
   facts: DocumentFacts | undefined;
@@ -122,7 +122,7 @@ export const DraftClaimList = ({
                 answers={requirements === undefined ? [] : requirementsForFacts(requirements, claim.fact_ids)}
                 claim={claim}
                 facts={linkedFacts(claim, facts)}
-                factResolution={claim.claim_type === "pending" ? factResolution?.(claim) : undefined}
+                factResolution={isUnlinked(claim) ? factResolution?.(claim) : undefined}
                 key={claim.claim_id}
                 move={
                   onMove === undefined || pendingRemoval !== null

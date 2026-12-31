@@ -30,9 +30,7 @@ import { PageShell } from "@/ui/PageShell";
 import { PhonePinned } from "@/ui/PhonePinned";
 import { QueryState } from "@/ui/QueryState";
 import { Skeleton } from "@/ui/Skeleton";
-import { StatusBadge } from "@/ui/StatusBadge";
 import { useIsPhone } from "@/ui/useIsPhone";
-import { applicationAttention } from "../model/resumePresentation";
 
 /* Every Application, newest first, in the endpoint's largest page; a list past the
    server's own bound is far beyond the product's scale. The list column pages it on the
@@ -61,12 +59,6 @@ const matchesQuery = (item: ApplicationListItem, query: string): boolean => {
   const needle = query.trim().toLocaleLowerCase();
   return needle === "" || `${item.company} ${item.target_role}`.toLocaleLowerCase().includes(needle);
 };
-
-const AttentionBadge = () => (
-  <StatusBadge icon={false} tone="progress" variant="soft">
-    דורש טיפול
-  </StatusBadge>
-);
 
 /* No Application exists yet: the offer to start one is the whole page - and, since a CV
    is built from the reader's facts, the way to fill those in first. */
@@ -209,7 +201,7 @@ export const ResumesPage = () => {
         </span>
       }
       {...(isReady(item) ? { onClick: () => select(item.id) } : { to: routePaths.application(item.id) })}
-      trailing={isReady(item) ? undefined : applicationAttention(item) !== null ? <AttentionBadge /> : "בהכנה"}
+      trailing={isReady(item) ? undefined : "בהכנה"}
     />
   );
 

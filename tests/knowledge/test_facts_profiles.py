@@ -93,23 +93,18 @@ def test_dated_role_coverage(fact_store, profile_store, project_root: Path) -> N
     The two Profiles absent from `DECLARED_ROLE_OMISSIONS` carry all three roles,
     so between them the ten Profiles account for every dated role in the store.
 
-    Only canonical roles are owed an account: a role still moving through
-    `pending -> confirmed -> canonical` is not a fact a CV may be built from, so
-    requiring every Profile to carry or decline it would wedge the profile set.
+    A deleted role is owed no account: requiring every Profile to carry or decline
+    it would wedge the profile set.
 
     Refused: dropping a role with no waiver; a waiver naming something that is not
-    a dated canonical role, or a role the Profile carries anyway; a waiver without
-    a reason, which leaves the omission as unexplained as never declaring it; and
-    a hole between two carried roles. Truncating either end of the history states
-    nothing about the months outside it, but dropping the role *between* two the
-    CV prints leaves them abutting, which their own dates deny - so declaring that
-    omission does not make it allowed.
+    a dated canonical role, or a role the Profile carries anyway; and a waiver without
+    a reason, which leaves the omission as unexplained as never declaring it.
     """
     dated = {
         fact.fact_id
         for fact in fact_store.facts.values()
         # Canonical, because that is the surface a CV may be built from and the
-        # set `from_documents` derives the requirement over. Counting a pending
+        # set `from_documents` derives the requirement over. Counting a deleted
         # role here would fail this guard while production stayed correct.
         if fact.status is FactStatus.CANONICAL
         and "historical-title" in fact.tags
@@ -134,7 +129,7 @@ def test_dated_role_coverage(fact_store, profile_store, project_root: Path) -> N
 
     facts = dict(fact_store.facts)
     proposed = facts["sales.role.field.title"].model_copy(
-        update={"fact_id": "sales.role.proposed.title", "status": FactStatus.PENDING}
+        update={"fact_id": "sales.role.proposed.title", "status": FactStatus.DELETED}
     )
     facts[proposed.fact_id] = proposed
     store = FactStore(facts, fact_store.source_versions)
@@ -156,19 +151,6 @@ def test_dated_role_coverage(fact_store, profile_store, project_root: Path) -> N
             "development.phdigital.role": "carried too"
         }
 
-    def hole(documents: dict) -> None:
-        target = _profile(documents, "tech-sales")
-        for section in documents[target]["sections"]:
-            for key in ("fact_ids", "pinned_fact_ids"):
-                section[key] = [
-                    fact_id
-                    for fact_id in section.get(key, [])
-                    if fact_id != "sales.role.leader.title"
-                ]
-        documents[target]["omitted_roles"] = {
-            "sales.role.leader.title": "declared, and still refused"
-        }
-
     def reasonless(documents: dict) -> None:
         documents[_profile(documents, "account-executive")]["omitted_roles"][
             "development.phdigital.role"
@@ -178,7 +160,6 @@ def test_dated_role_coverage(fact_store, profile_store, project_root: Path) -> N
         (dropped, "neither offers nor waives"),
         (stale, "not a dated canonical role"),
         (contradictory, "both offers and waives"),
-        (hole, "unexplained gap"),
         (reasonless, "omitted roles need a reason"),
     ):
         documents = profile_documents(project_root)

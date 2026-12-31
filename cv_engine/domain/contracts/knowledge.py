@@ -26,7 +26,6 @@ def filing_role(role: str) -> str:
 
 
 class FactStatus(StrEnum):
-    PENDING = "pending"
     CANONICAL = "canonical"
     DELETED = "deleted"
 
@@ -184,9 +183,7 @@ class Profile(StrictModel):
     # The dated roles this Profile deliberately does not offer, each against the
     # reason it does not. Employment-history coverage is checked against the
     # fact store, so a dated role that is neither offered nor named here fails
-    # the profile set instead of quietly vanishing from the CV. A waiver records
-    # a decision about the head or tail of the timeline; it cannot buy off a
-    # hole between two roles the Profile does offer.
+    # the profile set instead of quietly vanishing from the CV.
     omitted_roles: dict[str, str] = {}
     sections: list[ResumeSectionSpec]
     allow_two_pages: bool = False

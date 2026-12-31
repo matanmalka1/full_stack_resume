@@ -86,7 +86,7 @@ export const limitText = (requirement: Requirement, gapReason: string | undefine
       null);
 
 /* A requirement no fact supports offers to record one, in the row that names it: the
-   ordinary fact form, writing a pending fact (§17). The Profile picks its default file. */
+   ordinary fact form, writing a fact (§17). The Profile picks its default file. */
 export const factActionFor = (requirement: Requirement, profile: string | null) =>
   requirement.supportingFactIds.length === 0 ? (
     <RequirementFactAction profile={profile} requirement={requirement} />

@@ -9,8 +9,6 @@ to that projection, which is the part a client would otherwise be re-deriving.
 
 from __future__ import annotations
 
-import pytest
-
 from cv_engine.application.queries import (
     ApplicationListItemView,
     ApplicationListQuery,
@@ -18,8 +16,6 @@ from cv_engine.application.queries import (
     ApplicationSort,
     ContentCheck,
     PreparationState,
-    ReasonView,
-    WarningView,
     narrow_application_list,
 )
 
@@ -256,32 +252,4 @@ def test_preset_counts_respect_the_other_filters_but_not_the_preset() -> None:
     )
 
     assert ids(result.items) == ["ready-acme"]
-    assert result.preset_counts == {"all": 2, "needs_attention": 0, "ready_to_send": 1}
-
-
-def test_needs_attention_is_a_review_reason_and_a_warning_alone_is_not() -> None:
-    """A warning disables nothing (§8): the preset lists what waits on a decision."""
-    blocked = item("blocked").model_copy(
-        update={
-            "review_reasons": [ReasonView(code="PENDING_FACT_REQUIRES_RESOLUTION", message="m")]
-        }
-    )
-    warned = item("warned").model_copy(
-        update={"warnings": [WarningView(code="DOCUMENT_ON_OLDER_ANALYSIS", message="m")]}
-    )
-
-    result = narrow_application_list(
-        [blocked, warned, item("quiet")],
-        ApplicationListQuery(preset=ApplicationPreset.NEEDS_ATTENTION),
-    )
-
-    assert ids(result.items) == ["blocked"]
-    assert result.preset_counts["needs_attention"] == 1
-
-
-@pytest.mark.parametrize(("limit", "offset"), [(0, 0), (201, 0), (None, -1)])
-def test_the_query_refuses_a_page_it_cannot_answer(limit: int | None, offset: int) -> None:
-    """The bounds belong to the query rather than to one way of asking it, so a
-    caller that is not the HTTP boundary is held to them too."""
-    with pytest.raises(ValueError):
-        ApplicationListQuery(limit=limit, offset=offset)
+    assert result.preset_counts == {"all": 2, "ready_to_send": 1}

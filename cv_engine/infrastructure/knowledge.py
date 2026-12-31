@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -133,7 +134,9 @@ def load_emphasis_policies(knowledge_root: Path) -> EmphasisPolicyStore:
     return EmphasisPolicyStore.from_payload(payload, origin=str(path))
 
 
-def load_presentations(knowledge_root: Path, facts: FactStore) -> PresentationStore:
+def load_presentations(
+    knowledge_root: Path, facts: FactStore, *, edited: Collection[str] = ()
+) -> PresentationStore:
     path = knowledge_root / "rendering" / "rules" / "presentations.json"
     if not path.is_file():
         raise PresentationError(f"missing presentation rules: {path}")
@@ -141,7 +144,7 @@ def load_presentations(knowledge_root: Path, facts: FactStore) -> PresentationSt
         payload = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise PresentationError(f"invalid presentation rules {path}: {exc}") from exc
-    return PresentationStore.from_payload(payload, facts, origin=str(path))
+    return PresentationStore.from_payload(payload, facts, origin=str(path), edited=edited)
 
 
 def load_candidate_context(knowledge_root: Path, facts: FactStore) -> CandidateContext:

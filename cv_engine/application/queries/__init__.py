@@ -34,7 +34,6 @@ from .views_shared import (
     ApplicationStateView,
     ApplicationView,
     BlockedActionView,
-    ReasonView,
     WarningView,
 )
 
@@ -61,7 +60,6 @@ __all__ = (
     "JobAnalysisView",
     "JobPostingView",
     "PreparationState",
-    "ReasonView",
     "WarningView",
     "analysis_view",
     "application_list_item_view",

@@ -18,19 +18,19 @@ Every decision is **not built** unless it says otherwise.
 
 | # | Decision | Status |
 | --- | --- | --- |
-| U1 | No pending facts | partly built |
-| U2 | No proof gate on wording | not built |
-| U4 | No provenance screens | not built |
-| U5 | No `.txt` posting upload | not built |
-| U6 | PDF only, no HTML download | not built |
+| U1 | No pending facts | built |
+| U2 | No proof gate on wording | built |
+| U4 | No provenance screens | built |
+| U5 | No `.txt` posting upload | built |
+| U6 | PDF only, no HTML download | built |
 | U7 | Full account management | not built |
-| U8 | No provenance Markdown export | not built |
+| U8 | No provenance Markdown export | built |
 | U9 | Social sign-in: Google and LinkedIn | not built |
 | U10 | User instructions and a document chat | not built |
 | U11 | AI proposes facts from the user's own text | not built |
 | U12 | AI cleans an imported posting | not built |
-| U13 | Page fit is a proposal | not built |
-| U14 | Edit and delete any fact | not built |
+| U13 | Page fit is a proposal | built |
+| U14 | Edit and delete any fact | built |
 | U15 | No operator CLI for users | not built |
 | U16 | Always awake on the free tier | partly built |
 | F1–F7 | Follow-up decisions (§3) | not built |
@@ -55,10 +55,9 @@ U3 was withdrawn.
 ### U1. No pending facts
 
 Every fact the user enters is valid at once. There is no pending status, no
-confirmation step, and no `confirm_pending_facts`. *Partly built:* new facts are already
-canonical on creation (product-spec §17); `pending` survives on legacy facts, with
-`confirm_fact`, `edit_pending_fact`, and the `PENDING_FACT_REQUIRES_RESOLUTION` review
-reason. Once no pending fact remains, all of them go.
+confirmation step, and no `confirm_pending_facts`. Migration `0020` confirmed the pending
+facts that remained, each with its own fact event. Review reasons went with the last two
+codes they carried (U1, U14).
 
 The word *canonical* then means only "not deleted"; specs may keep it.
 
@@ -67,10 +66,10 @@ The word *canonical* then means only "not deleted"; specs may keep it.
 The user knows their own experience and is the last editor. There is no deterministic
 proof and no support gate:
 
-- `assess_claim_support` no longer gates AI wording, and no line is *withheld*.
+- `assess_claim_support` is gone, and no line is *withheld*.
 - Free text that links no fact is saved and never blocks approval.
-- The content check reports warnings only. Its states become `none`, `outdated`, and
-  `passed` (with or without warnings); `failed` and the `VALIDATION_FAILED` blocker go.
+- The content check reports warnings only. Its states are `none`, `outdated`, and
+  `passed` (with or without warnings); `failed` and the `VALIDATION_FAILED` blocker went.
 - `review_writing` stays as an optional check the user starts. Its findings are
   suggestions and block nothing (as today).
 
@@ -167,8 +166,9 @@ appends a fact event.
 
 A document line linked to an edited or deleted fact is neither changed nor flagged. The
 document as a whole still goes outdated through its basis (U4), without blocking
-anything. `FACT_DELETED_REQUIRES_RESOLUTION` and `FACT_SUPERSEDED` go; `replaces`
-remains only on old records.
+anything. `FACT_DELETED_REQUIRES_RESOLUTION` and `FACT_SUPERSEDED` are gone; `replaces`
+remains only on old records. The candidate's name is edited, not deleted: a CV cannot be
+built without one.
 
 ### U15. No operator CLI for users
 
@@ -184,9 +184,9 @@ Everything a user needs is in the UI:
 ### U16. Always awake on the free tier
 
 - An external pinger (for example UptimeRobot) calls `/api/v1/health` every 10 minutes
-  so Render never puts the service to sleep. `/health` touches no database.
-- **Worker idling.** Neon's free plan allows 100 CU-hours a month and suspends after 5
-  idle minutes; a worker that polls every 0.25 s and checks its lock every 5 s keeps it
+  so Render never puts the service to sleep; the setup is in the README. `/health` touches no database.
+- **Worker idling.** *Built (architecture.md §10).* Neon's free plan allows 100 CU-hours a month and suspends after 5
+  idle minutes; a worker that always polls every 0.25 s and checks its lock every 5 s keeps it
   awake around the clock (~180 CU-hours). With an empty queue the worker stops touching
   the database: the API wakes it with a local signal when it queues an Operation (both
   run in one container), and a backstop poll runs once an hour. The lock check and the
@@ -194,8 +194,9 @@ Everything a user needs is in the UI:
 - **Lost PDF.** A PDF the disk no longer holds is rendered again from the database, in
   the current template. *Built for Ready documents:* render admission accepts a Ready
   document whose file is gone, and the Ready page asks the worker for one render.
-- **Interrupted Operations.** An Operation found `interrupted` after a deploy or restart
-  is queued again automatically, once.
+- **Interrupted Operations.** *Built (state-and-use-cases.md §11).* An Operation
+  interrupted by a deploy or restart is queued again automatically, once; interrupted
+  again, it fails.
 
 ## 3. Follow-up decisions
 

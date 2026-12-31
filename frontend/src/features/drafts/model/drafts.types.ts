@@ -22,13 +22,10 @@ export interface DraftClaimActions {
   /* The edit is finished - a blur, or the row being closed - so the buffer may go now
      instead of waiting out the debounce. */
   onCommit: () => void;
-  /* A brand-new line, written free-hand into a named section. It lands `pending`, same
-     as any other line nothing has authorized yet. */
+  /* A brand-new line, written free-hand into a named section. It links no
+     fact and is kept as written. */
   onAdd: (section: string, text: string) => void;
   onRegenerate: (claim: DraftClaim) => void;
-  /* Semantic review of the line exactly as the user wrote it, against its own facts. It
-     runs as a regeneration Operation, so it shares that control's availability. */
-  onReview: (claim: DraftClaim) => void;
   onRemove: (claim: DraftClaim) => void;
   /* Regeneration freezes the saved version, so it is withheld while anything is unsaved
      or while a regeneration is already running, and when AI is unavailable. */
@@ -41,7 +38,7 @@ export interface DraftClaimActions {
   locked: boolean;
 }
 
-/* What turning an unsupported line into a confirmed fact needs from the Application,
+/* What turning a hand-written line into a fact needs from the Application,
    passed as a settled contract rather than by handing the whole projection downward. */
 export interface ClaimFactContext {
   beforeResolve?: () => Promise<void>;

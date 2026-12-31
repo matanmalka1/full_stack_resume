@@ -42,11 +42,10 @@ class FactStoreError(ValueError):
 class FactStore:
     """Every fact the repository knows, at every lifecycle status.
 
-    `version` covers only the canonical facts and the source versions that
-    declare them: it identifies the surface a CV may actually be built from, so
-    creating or confirming a `pending` fact for one application does not
-    invalidate another application's approved draft. `lifecycle_version` covers
-    every fact at every status and is what the lifecycle audit trail records.
+    `version` covers only the facts that are not deleted and the source versions that
+    declare them: it identifies the surface a CV may actually be built from.
+    `lifecycle_version` covers every fact at every status and is what the lifecycle
+    audit trail records.
     """
 
     def __init__(self, facts: dict[str, Fact], source_versions: dict[str, str]):
@@ -124,24 +123,11 @@ class FactStore:
             raise FactStoreError(f"fact {fact_id} has no {language!r} rendering")
         return value
 
-    def confirm(self, fact_id: str, *, explicitly_confirmed: bool) -> Fact:
-        """The one lifecycle step: `pending -> canonical`, on explicit attestation."""
-        fact = self.get(fact_id)
-        if fact.status is not FactStatus.PENDING:
-            raise FactStoreError(f"only a pending fact can be confirmed: {fact_id} ({fact.status})")
-        if not explicitly_confirmed:
-            raise FactStoreError("fact confirmation requires explicit confirmation")
-        confirmed = fact.model_copy(update={"status": FactStatus.CANONICAL})
-        self.facts[fact_id] = confirmed
-        return confirmed
-
     def delete(self, fact_id: str) -> Fact:
         """One-way transition to `deleted` from any live status.
 
-        Deletion is always permitted, regardless of Profile attachment or
-        active claim/gap-resolution dependency (state-and-use-cases.md §17):
-        nothing here pre-checks those, the downstream review
-        reason and warning do. Only an already-deleted fact is refused.
+        Permitted whatever depends on the fact (state-and-use-cases.md §17). Only an
+        already-deleted fact is refused.
         """
         fact = self.get(fact_id)
         if fact.status is FactStatus.DELETED:
@@ -180,16 +166,8 @@ def source_name_of(fact: Fact) -> str:
     return name
 
 
-def build_new_fact(
-    store: FactStore, source_name: str, payload: dict[str, Any], *, canonical: bool
-) -> Fact:
-    """The record a new fact would become, before anything is stored.
-
-    A new fact starts `pending` so its identity and canonical location never
-    move as it is confirmed. Only an explicit confirmation in the same request
-    (`canonical=True`, the spec's "add this to the source of truth") may make
-    it canonical directly.
-    """
+def build_new_fact(store: FactStore, source_name: str, payload: dict[str, Any]) -> Fact:
+    """The record a new fact would become, before anything is stored: active at once."""
     if source_name not in FACT_SOURCE_NAMES:
         raise FactStoreError(
             f"unknown canonical fact source: {source_name} "
@@ -201,55 +179,21 @@ def build_new_fact(
         raise FactStoreError(
             f"fact already exists: {fact_id} in {existing.source_file} ({existing.status})"
         )
-    status = FactStatus.CANONICAL if canonical else FactStatus.PENDING
     return Fact.model_validate(
         {
             **{
                 key: value for key, value in payload.items() if key not in {"status", "source_file"}
             },
-            "status": status.value,
-            "confirmed_at": payload.get("confirmed_at") or (utc_now()[:10] if canonical else None),
+            "status": FactStatus.CANONICAL.value,
+            "confirmed_at": payload.get("confirmed_at") or utc_now()[:10],
             "source_file": "",
         }
     )
 
 
-def with_new_fact(source: FactSource, record: Fact, *, canonical: bool) -> FactSource:
-    """The source file's next content with one fact appended.
-
-    The declared source version tracks canonical content only; a pending fact
-    is staging and must not invalidate drafts built from this file.
-    """
-    version = _next_source_version(source.source_version) if canonical else source.source_version
-    return FactSource(source_version=version, facts=[*source.facts, record])
-
-
-def with_confirmed_fact(source: FactSource, fact_id: str, confirmed_at: str) -> FactSource:
-    """The source file's next content with one fact made canonical.
-
-    Canonical content changed, so the declared source version advances.
-    """
-    facts = [
-        fact.model_copy(update={"status": FactStatus.CANONICAL, "confirmed_at": confirmed_at})
-        if fact.fact_id == fact_id
-        else fact
-        for fact in source.facts
-    ]
-    if all(fact.status is not FactStatus.CANONICAL or fact.fact_id != fact_id for fact in facts):
-        raise FactStoreError(f"fact {fact_id} is not present in this source")
-    return FactSource(source_version=_next_source_version(source.source_version), facts=facts)
-
-
-def with_deleted_fact(source: FactSource, fact_id: str) -> FactSource:
-    """The source file's next content with one fact marked `deleted`.
-
-    Unlike `with_confirmed_fact`, deletion never sets `confirmed_at`: it is not
-    a confirmation and must not manufacture one for a fact that never had it.
-    """
-    facts = [
-        fact.model_copy(update={"status": FactStatus.DELETED}) if fact.fact_id == fact_id else fact
-        for fact in source.facts
-    ]
-    if all(fact.status is not FactStatus.DELETED or fact.fact_id != fact_id for fact in facts):
-        raise FactStoreError(f"fact {fact_id} is not present in this source")
-    return FactSource(source_version=source.source_version, facts=facts)
+def with_new_fact(source: FactSource, record: Fact) -> FactSource:
+    """The source file's next content with one fact appended, at its next version."""
+    return FactSource(
+        source_version=_next_source_version(source.source_version),
+        facts=[*source.facts, record],
+    )

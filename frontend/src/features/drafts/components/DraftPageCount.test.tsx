@@ -3,7 +3,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { json } from "@/test/fixtures";
-import { DraftPageCount, PAGE_COUNT_SETTLE_MS } from "./DraftPageCount";
+import { PAGE_COUNT_SETTLE_MS } from "../hooks/useDraftPageCount";
+import { DraftPageCount } from "./DraftPageCount";
 
 const count = (pages: number | null, maximum: number | null, hash: string) => ({
   application_id: "app-1",

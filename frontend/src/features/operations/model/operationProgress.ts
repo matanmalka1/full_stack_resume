@@ -12,7 +12,7 @@ export const operationProgressLabel = (operation: Operation): string => {
     operation.phase === "executing" &&
     ["create_draft", "regenerate_section", "regenerate_claim"].includes(operation.operation_type)
   ) {
-    return "מנסחת ובודקת את הטענות";
+    return "מנסחת את השורות";
   }
 
   if (operation.phase === "queued" || operation.phase === "executing") {

@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { invalidateApplicationViews } from "@/api/applications";
-import type { ConfirmAndUseFactRequest, EditPendingFactRequest } from "@/api/contracts";
+import type { UseFactRequest } from "@/api/contracts";
 import { invalidateDocumentViews } from "@/api/documents";
-import { confirmAndUseFact, editPendingFact, invalidateFactViews } from "@/api/facts";
+import { applyFactToDocument, invalidateFactViews } from "@/api/facts";
 import {
   type GapAnswerTurn,
   answerGapQuestion,
@@ -80,7 +80,7 @@ export const useSkipGapQuestion = (applicationId: string, questionId: string) =>
 };
 
 /* A fact write moves the knowledge store and the question that shows the fact. */
-const useFactRefresh = (applicationId: string, factId: string) => {
+export const useGapFactRefresh = (applicationId: string, factId: string) => {
   const queryClient = useQueryClient();
   return () => {
     invalidateFactViews(queryClient, factId);
@@ -88,27 +88,14 @@ const useFactRefresh = (applicationId: string, factId: string) => {
   };
 };
 
-export const useEditGapFact = (applicationId: string, factId: string, onSaved: () => void) => {
-  const refresh = useFactRefresh(applicationId, factId);
-  return useMutation({
-    mutationFn: (changes: Omit<EditPendingFactRequest, "reason">) =>
-      editPendingFact(factId, { ...changes, reason: "edited from a gap question answer" }),
-    onSuccess: () => {
-      refresh();
-      onSaved();
-    },
-  });
-};
-
-/* Attaches the fact to a section (§17 `confirm_and_use_fact`, which also confirms a fact
-   written before facts were saved ready to use): the document and its projection move with
-   the Profile's pool, so both are read again. */
-export const useConfirmAndUseGapFact = (applicationId: string, factId: string) => {
-  const refresh = useFactRefresh(applicationId, factId);
+/* Attaches the fact to a section (§17 `use_fact`): the document and its projection move
+   with the Profile's pool, so both are read again. */
+export const useGapFactInDocument = (applicationId: string, factId: string) => {
+  const refresh = useGapFactRefresh(applicationId, factId);
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (target: Pick<ConfirmAndUseFactRequest, "job_analysis_id" | "profile" | "section">) =>
-      confirmAndUseFact(factId, {
+    mutationFn: (target: Pick<UseFactRequest, "job_analysis_id" | "profile" | "section">) =>
+      applyFactToDocument(factId, {
         ...target,
         application_id: applicationId,
         reason: "used from a gap question answer",

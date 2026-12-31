@@ -3,14 +3,14 @@ import { useId, useState } from "react";
 
 import type { Fact, GapQuestionSet, ProfileName } from "@/api/contracts";
 import { factAttachmentTargetsQueryOptions } from "@/api/facts";
+import { FactEditDialog } from "@/features/facts";
 import { Button } from "@/ui/Button";
 import { Callout } from "@/ui/Callout";
 import { ErrorCallout } from "@/ui/ErrorCallout";
 import { Field } from "@/ui/Field";
 import { Select } from "@/ui/Select";
-import { useConfirmAndUseGapFact } from "../../../api/gapQuestions";
+import { useGapFactInDocument, useGapFactRefresh } from "../../../api/gapQuestions";
 import { gapFactRendering } from "../../../model/gapQuestions";
-import { GapFactEditDialog } from "./GapFactEditDialog";
 
 /* Where the fact can be put to use at once: the document built on the analysis these
    questions are about, under its Profile. Absent, the fact is only saved. */
@@ -19,10 +19,9 @@ export interface GapFactUseTarget {
   profile: ProfileName;
 }
 
-/* The fact drafted from the interview's answers: its wording, and the reader's way on from it - use it
-   in the document. A fact is saved ready to use, as every fact is; coverage moves only
-   when the analysis runs again, and the copy says so. A fact written before facts were
-   saved ready to use can still be corrected in place, and using it confirms it. */
+/* The fact drafted from the interview's answers: its wording, and the reader's way on from it -
+   edit it, or use it in the document. A fact is saved ready to use, as every fact is;
+   coverage moves only when the analysis runs again, and the copy says so. */
 export const GapFactPanel = ({
   applicationId,
   fact,
@@ -36,7 +35,8 @@ export const GapFactPanel = ({
 }) => {
   const id = useId();
   const [editing, setEditing] = useState(false);
-  const use = useConfirmAndUseGapFact(applicationId, fact.fact_id);
+  const use = useGapFactInDocument(applicationId, fact.fact_id);
+  const refresh = useGapFactRefresh(applicationId, fact.fact_id);
 
   if (fact.status === "deleted") return null;
 
@@ -58,13 +58,11 @@ export const GapFactPanel = ({
           <p className="text-support leading-6 text-cv-text-muted">
             העובדה נשמרה. כדי שהכיסוי של הדרישה יתעדכן יש להריץ את הניתוח מחדש.
           </p>
-          {fact.status === "pending" ? (
-            <div>
-              <Button onClick={() => setEditing(true)} size="compact" variant="secondary">
-                עריכה
-              </Button>
-            </div>
-          ) : null}
+          <div>
+            <Button onClick={() => setEditing(true)} size="compact" variant="secondary">
+              עריכה
+            </Button>
+          </div>
           {useTarget === null ? null : (
             <UseInDraft
               factId={fact.fact_id}
@@ -85,12 +83,13 @@ export const GapFactPanel = ({
         </>
       )}
       {editing ? (
-        <GapFactEditDialog
-          applicationId={applicationId}
+        <FactEditDialog
           fact={fact}
           headingId={`${id}-edit`}
           onClose={() => setEditing(false)}
+          onSaved={refresh}
           open={editing}
+          reason="edited from a gap question answer"
         />
       ) : null}
     </div>

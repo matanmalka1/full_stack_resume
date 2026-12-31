@@ -36,7 +36,7 @@ const fact = (overrides: Partial<Fact> = {}): Fact => ({
   renderings: { en: "Sold cloud deals", he: "מכר עסקאות ענן" },
   resume_style: "bullet",
   source: "situational_skills.json",
-  status: "pending",
+  status: "canonical",
   tags: ["sales"],
   ...overrides,
 });

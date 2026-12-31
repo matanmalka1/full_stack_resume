@@ -84,17 +84,6 @@ class FactAttachmentResult(FactMutationResult):
     profile_store_version: str
 
 
-class ConfirmAndUseFactResult(BoundaryDTO):
-    fact: Fact
-    event_ids: list[str]
-    #: The Application's document, unchanged by the command, and its token.
-    document_id: str
-    document_hash: str
-    facts_version: str
-    lifecycle_version: str
-    profile_store_version: str
-
-
 class FactReconciliationResult(BoundaryDTO):
     passed: bool
     fact_counts: dict[str, int]

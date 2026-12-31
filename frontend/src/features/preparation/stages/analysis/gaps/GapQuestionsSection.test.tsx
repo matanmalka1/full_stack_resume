@@ -154,7 +154,7 @@ describe("GapQuestionsSection", () => {
     // The fact is saved ready to use: no status to read, no confirmation to give.
     expect(answered.getByText(/העובדה נשמרה/)).toBeInTheDocument();
     expect(answered.queryByText("ממתינה לאישור")).toBeNull();
-    expect(answered.queryByRole("button", { name: "עריכה" })).toBeNull();
+    expect(answered.getByRole("button", { name: "עריכה" })).toBeInTheDocument();
 
     const skipped = await card("skipped");
     expect(skipped.getByText("דולג")).toBeInTheDocument();

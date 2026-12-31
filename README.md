@@ -86,9 +86,20 @@ the API, the worker, and the built UI in one container. PostgreSQL is Neon.
 On Render's free plan the service sleeps after about 15 idle minutes and the worker
 with it; rendered HTML/PDF live on the container's disk and are lost on every restart or
 deploy. One render's Chromium peaks near
-the plan's 512 MB, which is why the Blueprint sets `CV_WORKER_CONCURRENCY=1`. Keeping
-the service awake keeps Neon's compute awake too (the worker polls every 0.25 s), which
-spends the free plan's 100 compute hours in about two weeks.
+the plan's 512 MB, which is why the Blueprint sets `CV_WORKER_CONCURRENCY=1`.
+
+**Keeping it awake.** An external pinger calls the health endpoint every 10 minutes, so
+Render never sees 15 idle minutes. Health reads no database, and a worker with no work
+goes dormant after a minute, so the pings do not wake Neon. The worker's hourly check
+does, briefly. With [cron-job.org](https://cron-job.org) (free):
+
+1. Create a cronjob with the URL `https://<service>.onrender.com/api/v1/health`.
+2. Schedule: every 10 minutes. Method: `GET` (the endpoint refuses `HEAD`, which some
+   uptime monitors send by default).
+3. Turn on the notification for failed executions.
+
+Then watch Neon's *Compute* usage for a week: it should stay under about 23 CU-hours a
+week, the pace of the free plan's 100 a month.
 
 ## Architecture
 
@@ -120,8 +131,8 @@ the Operation worker - over one database:
 
 The API serves HTTP and starts no background work; the worker claims queued
 Operations, so neither process supervises the other. Only one worker runs per database:
-a second one refuses to start. Work a dead worker left claimed is interrupted when the
-next worker starts.
+a second one refuses to start. Work a stopped worker left unfinished runs once more
+when the next worker starts.
 
 Both terminals show concise lifecycle summaries. Complete rotating JSONL logs are
 written under `logs/`: `server.jsonl` for API requests and failures, and
@@ -145,19 +156,18 @@ the same application services the API exposes.
 **Create → analyze → draft → review → approve → render → Ready.** A job posting is
 stored as text on the Application and never fetched, and stays editable. Drafting stops
 for review
-and never renders by default; unsupported wording is retained as `pending` rather than
-discarded, and cannot be approved. Approval stamps the current document basis after its
-content check passes, and rendering then runs the same content, claim, PDF, ATS, link,
-direction, filename, and visual gates every time. Low fit and requirement gaps are
+and never renders by default; text the user writes is kept as written and blocks nothing.
+Approval runs the content check, which reports warnings only, and stamps the current
+document basis. Rendering then runs the page-limit, PDF, ATS, link, direction, filename, and
+visual gates every time. Low fit and requirement gaps are
 diagnostic information, not workflow blockers.
 
 ## Fact lifecycle
 
-New information follows `pending -> canonical` on one explicit confirmation
-(`docs/spec/product-spec.md` §17); every confirmation writes to the canonical source file under `base/` and appends an
-immutable event to `fact_events`. Correcting a canonical fact means creating a
-replacement that `replaces` it via `POST /api/v1/facts` — identity is always generated,
-and a correction never mutates the fact it supersedes.
+A fact is in use from the moment it is saved, and can be edited or deleted at any time,
+whatever relies on it (`docs/spec/product-spec.md` §17). Every change appends an immutable
+event to `fact_events`, so earlier wording is never lost; a document that uses the fact
+keeps its text and goes outdated.
 
 ## Maintenance
 
@@ -179,10 +189,9 @@ configured provider, with no rules-based fallback (`docs/spec/product-spec.md` �
 "Semantic analysis authority"). Everything downstream of existing content — editing,
 validation, approval, rendering, Ready, and export — runs with no key at all.
 
-A configured key enables five structured OpenAI tasks: `propose_analysis`,
-`draft_resume` (which chooses the facts and words them), `regenerate_section`,
-`regenerate_claim`, and `assess_claim_support`, the separate reviewer every writing
-Operation runs after the writer.
+A configured key enables the structured AI tasks, among them `propose_analysis`,
+`draft_resume` (which chooses the facts and words them), `regenerate_section`, and
+`regenerate_claim`.
 The Web settings page offers a closed model catalog and low/medium/high reasoning
 effort, frozen onto each queued AI Operation:
 

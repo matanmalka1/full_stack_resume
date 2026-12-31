@@ -4,7 +4,6 @@ import { expect, json, settleAnimations, test } from "./fixtures";
 const detail = {
   preparation_state: "needs_analysis",
   content_check: "none",
-  review_reasons: [],
   warnings: [],
   job_text_hash: "c".repeat(64),
   available_actions: ["analyze"],

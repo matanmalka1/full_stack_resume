@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from cv_engine.domain.validation import validate_draft
+from cv_engine.domain.validation import content_warnings
 from cv_engine.domain.writing_style import writing_findings
 
 WRITING_CODES = {
@@ -136,7 +136,7 @@ def test_writing_findings_are_warnings_that_do_not_block(draft_factory) -> None:
     facts, profile, analysis, draft, markdown = draft_factory(
         "Account Manager retention portfolio customer relationships", write=True
     )
-    report = validate_draft(draft, markdown.read_text(encoding="utf-8"), facts, profile, analysis)
+    report = content_warnings(draft, facts, profile)
 
     assert report.passed, report.model_dump()
     writing = [issue for issue in report.issues if issue.code in WRITING_CODES]

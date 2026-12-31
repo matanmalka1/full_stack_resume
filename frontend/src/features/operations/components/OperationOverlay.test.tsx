@@ -90,82 +90,6 @@ describe("OperationReport", () => {
     vi.useRealTimers();
   });
 
-  it("shows rejected wording as inactive evidence with explicit correction destinations", () => {
-    const value = failed({
-      operation_type: "regenerate_claim",
-      failure_code: "CLAIM_REVIEW_UNCERTAIN",
-      failure_reason: {
-        code: "claim_review",
-        claims: [
-          {
-            claim_id: "claim-1",
-            section: "Experience",
-            heading: "Account Manager",
-            text: "<script>unsupported claim</script>",
-            verdict: "uncertain",
-            sources: [{ fact_id: "sales.one", rendering: "Managed accounts.", meaning: "Account management" }],
-            rationale: "The fact does not mention quotas.",
-          },
-        ],
-      },
-    });
-    render(
-      <QueryClientProvider client={client()}>
-        <MemoryRouter>
-          <OperationReport onQueued={vi.fn()} operation={value} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-    const clarification = screen.getByRole("region", { name: "בירור הניסוח שנדחה" });
-    expect(within(clarification).getByText("Experience · Account Manager")).toBeVisible();
-    /* The panel owns the next steps; the callout above keeps only its title. */
-    expect(screen.queryByText(/הניסוח לא הופעל ודבר לא השתנה/)).not.toBeInTheDocument();
-    expect(within(clarification).getByText("<script>unsupported claim</script>")).toBeVisible();
-    expect(within(clarification).getByText("The fact does not mention quotas.")).toBeVisible();
-    expect(clarification.querySelector("script")).toBeNull();
-    expect(within(clarification).getByText("Managed accounts.")).toBeVisible();
-    expect(within(clarification).getByRole("link", { name: "פתיחת השורה במסמך" })).toHaveAttribute(
-      "href",
-      "/applications/application-1/draft?claim=claim-1",
-    );
-    expect(within(clarification).getByRole("link", { name: "פתיחת העובדה הנוכחית" })).toHaveAttribute(
-      "href",
-      "/facts?fact=sales.one",
-    );
-    expect(within(clarification).queryByRole("button", { name: /אישור/ })).not.toBeInTheDocument();
-  });
-
-  it("says why a line the reviewer approved was still refused", () => {
-    const value = failed({
-      operation_type: "create_draft",
-      failure_code: "INVALID_OUTPUT",
-      failure_reason: {
-        code: "claim_review",
-        claims: [
-          {
-            claim_id: "claim-1",
-            section: "Professional Summary",
-            text: "Full-Stack Developer with backend experience.",
-            verdict: "unattested",
-            problems: ["review-fact-coverage-mismatch"],
-            sources: [{ fact_id: "summary.backend", rendering: "Backend experience.", meaning: "Backend experience." }],
-            rationale: "The title and summary are supported.",
-          },
-        ],
-      },
-    });
-    render(
-      <QueryClientProvider client={client()}>
-        <MemoryRouter>
-          <OperationReport onQueued={vi.fn()} operation={value} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-    const clarification = screen.getByRole("region", { name: "בירור הניסוח שנדחה" });
-    expect(within(clarification).getByText("Full-Stack Developer with backend experience.")).toBeVisible();
-    expect(within(clarification).getByText(/נשענת על עובדה שאינה מקושרת אליה/)).toBeVisible();
-  });
-
   it("presents a queued operation as one status", () => {
     renderOverlay({ operation: operation({ status: "queued", phase: "queued" }) });
 
@@ -182,10 +106,10 @@ describe("OperationReport", () => {
     expect(screen.queryByText("בביצוע")).not.toBeInTheDocument();
   });
 
-  it("makes the writer and reviewer stage visible during draft generation", () => {
+  it("makes the writing stage visible during draft generation", () => {
     renderOverlay({ operation: operation({ operation_type: "create_draft" }) });
 
-    expect(screen.getByRole("status")).toHaveTextContent("מנסחת ובודקת את הטענות");
+    expect(screen.getByRole("status")).toHaveTextContent("מנסחת את השורות");
   });
 
   it("prefers a specific waiting phase over a generic running status", () => {
@@ -203,7 +127,7 @@ describe("OperationReport", () => {
     expect(screen.queryByText("בביצוע")).not.toBeInTheDocument();
   });
 
-  it("warns that a draft still over its page limit will fail approval until shortened", () => {
+  it("still lists what an earlier run dropped from a draft that stayed too long", () => {
     renderPanel(
       succeeded({
         operation_type: "create_draft",
@@ -241,6 +165,24 @@ describe("OperationReport", () => {
     );
     expect(screen.queryByText(/קוצרו כדי להיכנס|עדיין ארוכים|לא ניתן היה לבדוק/)).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "שורות שהוסרו" })).not.toBeInTheDocument();
+  });
+
+  it.each(["proposed", "over"] as const)("leaves a draft that is too long (%s) to the editor's own panel", (status) => {
+    renderPanel(
+      succeeded({
+        operation_type: "create_draft",
+        page_fit: {
+          code: "page_fit",
+          status,
+          pages: 2,
+          maximum: 1,
+          proposed: [{ claim_id: "claim-3", section: "Skills", text: "Proposed skill" }],
+          trimmed: [],
+        },
+      }),
+    );
+    expect(screen.queryByText("Proposed skill")).not.toBeInTheDocument();
+    expect(screen.queryByText(/עדיין ארוכים|קוצרו/)).not.toBeInTheDocument();
   });
 
   it("offers a re-run of finished work as a secondary action", () => {
@@ -634,43 +576,6 @@ describe("OperationOverlay", () => {
     expect(chip()).toHaveTextContent("נכשלה");
     fireEvent.click(chip());
     expect(overlay().open).toBe(true);
-  });
-
-  it("opens the report on a success that withheld lines, and lists them", () => {
-    const { update } = renderOverlay({ operation: operation({ operation_type: "regenerate_section" }) });
-
-    update({
-      operation: succeeded({
-        operation_type: "regenerate_section",
-        withheld_claims: {
-          code: "claim_review",
-          claims: [
-            {
-              claim_id: "claim-2",
-              section: "Experience",
-              heading: "Account Manager",
-              text: "Refused wording",
-              verdict: "refused",
-              sources: [{ fact_id: "sales.one", rendering: "Managed accounts.", meaning: "Account management" }],
-            },
-          ],
-        },
-      }),
-      settled: true,
-    });
-
-    /* The result stands, but one line kept its old wording: that is for the reader. */
-    expect(overlay().open).toBe(true);
-    const listed = within(overlay()).getByRole("region", { name: "שורות שלא עודכנו" });
-    expect(within(listed).getByText("Refused wording")).toBeVisible();
-    expect(within(listed).getByText("נדחה לפני בדיקה")).toBeVisible();
-    expect(within(listed).getByRole("link", { name: "פתיחת השורה במסמך" })).toHaveAttribute(
-      "href",
-      "/applications/application-1/draft?claim=claim-2",
-    );
-
-    fireEvent.click(within(overlay()).getByRole("button", { name: "סגירה" }));
-    expect(chip()).toHaveTextContent("שורה אחת לא עודכנה");
   });
 
   it("opens the report on a draft trimmed to its page limit, and lists what went", () => {

@@ -18,11 +18,7 @@ export const DraftValidationPanel = ({ check }: DraftValidationPanelProps) => {
   return (
     <section aria-labelledby="validation-summary" className="flex flex-col gap-3 border-t border-cv-border pt-4">
       <h2 className="text-heading-sm font-bold text-cv-text" id="validation-summary">
-        {contentCheck === "passed"
-          ? "הקובץ עבר בדיקה"
-          : contentCheck === "failed"
-            ? "נדרשים תיקונים בקובץ"
-            : "בדיקת הקובץ"}
+        {contentCheck === "passed" ? "הקובץ נבדק" : "בדיקת הקובץ"}
       </h2>
 
       {stale ? (
@@ -44,8 +40,8 @@ export const DraftValidationPanel = ({ check }: DraftValidationPanelProps) => {
 
       {report === null ? (
         <p className="text-support leading-6 text-cv-text-muted">
-          עוד לא הורצה בדיקה על הגרסה הזו. הכפתור "בדיקה והכנת PDF" מריץ אותה ומוודא שהמבנה, העובדות והמספרים תקינים
-          לפני האישור.
+          עוד לא הורצה בדיקה על הגרסה הזו. הכפתור "בדיקה והכנת PDF" מריץ אותה ומציג הערות על התוכן לפני האישור. ההערות
+          אינן חוסמות.
         </p>
       ) : (
         <div className={contentCheck === "outdated" ? "opacity-70" : undefined}>

@@ -1,7 +1,7 @@
 """§16 rendering of the approved CV document, its PDF export, and its preview.
 
-A render validates the content, writes HTML and PDF to a unique per-attempt path,
-and checks the output - all outside database scopes. Activation locks the document
+A render writes HTML and PDF to a unique per-attempt path and checks the output -
+both outside database scopes. What the content check warns about never stops it. Activation locks the document
 row and requires `approved_basis == basis` and `document_hash == expected`; only
 then are the files swapped in and `rendered_basis` stamped with the basis in the
 document's template. Render activation is
@@ -49,9 +49,8 @@ from .documents import (
     lock_document_source,
     read_document_source,
     refuse_deleted,
-    refuse_review_reasons,
+    require_bound,
     require_hash,
-    validate_document,
 )
 
 
@@ -112,7 +111,6 @@ class RenderingService:
                 f"only an approved document can be rendered; it is {state.value}",
                 code=DOCUMENT_NOT_APPROVED,
             )
-        refuse_review_reasons(source.document, knowledge)
 
     def _files_lost(self, document: CVDocument, state: DocumentState) -> bool:
         """A Ready document whose PDF the disk no longer holds renders again.
@@ -128,19 +126,12 @@ class RenderingService:
         )
 
     def prepare(self, actor: Actor, command: RenderCommand) -> PreparedRender:
-        """Validate the content against the current context before any browser starts."""
+        """Read everything the render needs before any browser starts."""
         source = self._source(actor, command.application_id)
         refuse_deleted(command.application_id, source.deleted_at)
         require_hash(source.document, command.expected_document_hash)
         knowledge = self.load_knowledge(actor)
-        report = validate_document(source, knowledge)
-        if not report.passed:
-            raise ValidationBlocked(
-                "render blocked: the content no longer passes its check", report
-            )
-        content = source.document.content
-        if content is None:
-            raise PreconditionFailed("the document has no content to render")
+        content = require_bound(source)
         try:
             profile = knowledge.profiles.get(content.profile)
         except (KeyError, ValueError) as exc:

@@ -156,7 +156,7 @@ def test_golden_outputs_pass_render_validation(
         setup = _build_case(services, case)
 
         approved = approve_active_draft(services, setup.document.application_id)
-        assert approved.passed, approved.report
+        assert approved.report.passed, approved.report
         rendered = services.rendering.render(
             actor_of(services),
             RenderCommand(

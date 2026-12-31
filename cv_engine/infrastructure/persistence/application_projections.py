@@ -9,6 +9,7 @@ from ...application.operations import (
     MATCHING_CONTEXT_OPERATION_TYPES,
     OperationType,
     OperationView,
+    PageFitReport,
     WritingReviewReport,
     as_operation_view,
 )
@@ -146,6 +147,23 @@ class SqlAlchemyApplicationProjectionReader:
             .scalar_one_or_none()
         )
         return None if report is None else WritingReviewReport.model_validate(report)
+
+    def page_fit(self, tx: ReadTransaction, application_id: str) -> PageFitReport | None:
+        report = (
+            self._connection(tx)
+            .execute(
+                select(operations.c.page_fit)
+                .where(
+                    operations.c.application_id == application_id,
+                    operations.c.operation_type == OperationType.CREATE_DRAFT.value,
+                    operations.c.status == "succeeded",
+                )
+                .order_by(operations.c.finished_at.desc(), operations.c.id.desc())
+                .limit(1)
+            )
+            .scalar_one_or_none()
+        )
+        return None if report is None else PageFitReport.model_validate(report)
 
     def has_active_matching_context_operation(
         self, tx: ReadTransaction, application_id: str

@@ -11,18 +11,16 @@ import { useIsPhone } from "@/ui/useIsPhone";
 import { QueryState } from "@/ui/QueryState";
 import { cardClasses } from "@/ui/surface";
 import { useFactAttachmentTargets } from "../api/queries";
-import { replacementFactForm } from "../model/factForm";
 import { factContextLine, factLabel, factStyleLabel } from "../model/factLabels";
 import { FactAttachmentControl } from "./FactAttachmentControl";
-import { FactCreationDialog } from "./FactCreationDialog";
 import { FactDeletionControl } from "./FactDeletionControl";
+import { FactEditDialog } from "./FactEditDialog";
 import { FactEventHistory } from "./FactEventHistory";
 import { FactStatusBadge } from "./FactStatusBadge";
 
 interface FactManagementDetailProps {
   detail: FactDetail;
   mutationsBlocked?: boolean;
-  onCreated: (factId: string) => void;
   onDeleted: () => void;
   poolHref: string;
   selectedEventId?: string | null;
@@ -63,31 +61,28 @@ const WordingCard = ({
 export const FactManagementDetail = ({
   detail,
   mutationsBlocked = false,
-  onCreated,
   onDeleted,
   poolHref,
   selectedEventId,
 }: FactManagementDetailProps) => {
   const { fact } = detail;
   const targets = useFactAttachmentTargets(fact.fact_id);
-  const [correcting, setCorrecting] = useState(false);
-  const correctable = fact.status === "canonical" && !mutationsBlocked;
+  const [editing, setEditing] = useState(false);
+  const editable = fact.status === "canonical" && !mutationsBlocked;
   const context = factContextLine(fact);
   const hebrew = fact.renderings.he;
   const english = fact.renderings.en;
   const isPhone = useIsPhone();
-  /* A fact is never edited in place: correcting one creates a new fact that replaces it,
-     and the original stays as it is. */
-  const correctCommand = (
-    <Button className={pinnedCommand} onClick={() => setCorrecting(true)} size="default" variant="secondary">
-      יצירת תיקון לעובדה
+  const editCommand = (
+    <Button className={pinnedCommand} onClick={() => setEditing(true)} size="default" variant="secondary">
+      עריכת העובדה
     </Button>
   );
 
   return (
     <section
       aria-labelledby="route-heading"
-      className={cx("page-frame cv-page-enter w-full [--page-measure:65rem]", correctable && "max-lg:pb-24")}
+      className={cx("page-frame cv-page-enter w-full [--page-measure:65rem]", editable && "max-lg:pb-24")}
       key={fact.fact_id}
     >
       {/* A wide screen's breadcrumb, with the fact's menu at its end. A phone has neither
@@ -159,15 +154,15 @@ export const FactManagementDetail = ({
 
           {/* The fact's one command. A phone pins it above the tab bar, where a thumb finds
               it; a wide screen keeps it under the wording it acts on. */}
-          {correctable ? (
+          {editable ? (
             isPhone ? (
               <PhonePinned>
                 <div className="fixed inset-x-0 bottom-(--cv-bottom-nav-height) z-(--cv-z-sticky) flex gap-2.5 border-t border-cv-hairline bg-cv-surface/95 px-4 py-3">
-                  {correctCommand}
+                  {editCommand}
                 </div>
               </PhonePinned>
             ) : (
-              <div className="flex gap-2.5">{correctCommand}</div>
+              <div className="flex gap-2.5">{editCommand}</div>
             )
           ) : null}
 
@@ -229,24 +224,13 @@ export const FactManagementDetail = ({
         </aside>
       </div>
 
-      {correctable ? (
-        <FactCreationDialog
-          formId="fact-correction-form"
-          headingId="fact-correction-heading"
-          initialValues={replacementFactForm(fact)}
-          intro={
-            <Callout title="העובדה המקורית לא תשתנה" tone="warning">
-              התיקון ייווצר כעובדה חדשה שמחליפה את העובדה הזו. השדות נטענו מהעובדה הקיימת - יש לשנות רק את מה שצריך
-              לתקן.
-            </Callout>
-          }
-          onClose={() => setCorrecting(false)}
-          onCreated={onCreated}
-          open={correcting}
-          reason="canonical correction created from the candidate facts page"
-          replaces={fact.fact_id}
-          submitLabel="יצירת עובדת תיקון"
-          title="יצירת תיקון לעובדה"
+      {editable ? (
+        <FactEditDialog
+          fact={fact}
+          headingId="fact-edit-heading"
+          onClose={() => setEditing(false)}
+          open={editing}
+          reason="edited from the candidate facts page"
         />
       ) : null}
     </section>

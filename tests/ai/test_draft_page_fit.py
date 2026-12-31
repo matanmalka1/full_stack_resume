@@ -1,7 +1,8 @@
-"""`create_draft` fits the draft it writes to the Profile's page limit (product-spec §10).
+"""`create_draft` proposes how to fit its draft to the page limit (product-spec §10).
 
-The writer's choice is measured, and lines are dropped by the page-fit rule until
-it fits; the Operation reports what happened and every line it dropped. Pages are
+The writer's choice is written whole and measured; when it runs over, the Operation
+reports the lines the page-fit rule would remove. The user decides, and nothing leaves
+the document before that. Pages are
 counted by `PageCountingRenderer`, so each test sets how many lines fit on a page.
 """
 
@@ -23,13 +24,16 @@ from helpers import (
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
-from cv_engine.application.commands import AnalyzeCommand, DraftCommand, IngestCommand
+from cv_engine.application.commands import (
+    AnalyzeCommand,
+    DraftCommand,
+    IngestCommand,
+    UpdateDocumentCommand,
+)
 from cv_engine.application.errors import InfrastructureFailure
 from cv_engine.application.operations import (
-    ClaimReviewReason,
     OperationStatus,
     PageFitReport,
-    RejectedClaimReview,
 )
 from cv_engine.application.services.drafts import authoring
 from cv_engine.domain.drafts import draft_claims, drop_claims
@@ -111,7 +115,7 @@ def test_a_draft_within_its_limit_is_written_as_chosen(ai_services, fake_openai)
     assert content is not None and evidence_lines(content) == frame_lines
 
 
-def test_an_overflowing_draft_is_trimmed_until_it_fits_and_says_what_went(
+def test_an_overflowing_draft_is_written_whole_with_the_lines_to_cut_proposed(
     ai_services, fake_openai: FakeOpenAI
 ) -> None:
     application_id = _analyzed(ai_services)
@@ -125,13 +129,17 @@ def test_an_overflowing_draft_is_trimmed_until_it_fits_and_says_what_went(
 
     assert completed.status is OperationStatus.SUCCEEDED, completed.safe_failure_detail
     report = completed.page_fit
-    assert report is not None and report.status == "trimmed"
+    assert report is not None and report.status == "proposed"
     assert report.maximum == maximum
-    assert report.pages is not None and report.pages <= maximum
-    assert len(report.trimmed) == 2
+    assert report.pages is not None and report.pages > maximum
+    assert report.pages_after is not None and report.pages_after <= maximum
+    assert len(report.proposed) == 2 and report.trimmed == []
+    # Page fit changes nothing without approval: every line is still in the document.
+    content = stored_document(ai_services, application_id).content
+    assert content is not None and evidence_lines(content) == frame_lines
     held = _content_ids(ai_services, application_id)
-    for line in report.trimmed:
-        assert line.claim_id not in held
+    for line in report.proposed:
+        assert line.claim_id in held
         assert line.text and line.section
     # The report is what the Operation recorded, not something recomputed on read.
     stored = ai_services.operation_lifecycle.get(actor_of(ai_services), completed.id)
@@ -161,7 +169,7 @@ def _fits_after(services, application_id: str, drops: int) -> None:
     _renderer(services).claims_per_page = per_page
 
 
-def test_a_draft_needing_many_drops_drops_the_fewest_that_fit(ai_services, fake_openai) -> None:
+def test_a_draft_needing_many_cuts_proposes_the_fewest_that_fit(ai_services, fake_openai) -> None:
     application_id = _analyzed(ai_services)
     frame_lines = evidence_lines(composed_content(ai_services, application_id))
     # More drops than one measurement per drop could reach within the cap.
@@ -174,17 +182,15 @@ def test_a_draft_needing_many_drops_drops_the_fewest_that_fit(ai_services, fake_
 
     assert completed.status is OperationStatus.SUCCEEDED, completed.safe_failure_detail
     report = completed.page_fit
-    assert report is not None and report.status == "trimmed"
-    assert len(report.trimmed) == drops
-    assert report.pages is not None and report.pages <= report.maximum
+    assert report is not None and report.status == "proposed"
+    assert len(report.proposed) == drops
+    assert report.pages_after is not None and report.pages_after <= report.maximum
     assert len(_renderer(ai_services).measured) <= authoring.MAX_PAGE_MEASUREMENTS
     content = stored_document(ai_services, application_id).content
-    assert content is not None and evidence_lines(content) == frame_lines - drops
-    held = _content_ids(ai_services, application_id)
-    assert not {line.claim_id for line in report.trimmed} & held
+    assert content is not None and evidence_lines(content) == frame_lines
 
 
-def test_a_draft_that_never_fits_is_written_with_every_droppable_line_gone(
+def test_a_draft_no_proposal_can_fit_is_reported_over_and_written_whole(
     ai_services, fake_openai
 ) -> None:
     application_id = _analyzed(ai_services)
@@ -199,14 +205,15 @@ def test_a_draft_that_never_fits_is_written_with_every_droppable_line_gone(
     report = completed.page_fit
     assert report is not None and report.status == "over"
     assert len(_renderer(ai_services).measured) <= authoring.MAX_PAGE_MEASUREMENTS
-    assert len(report.trimmed) == droppable
+    assert len(report.proposed) == droppable
+    assert (report.pages, report.pages_after) == (frame_lines, frame_lines - droppable)
     content = stored_document(ai_services, application_id).content
-    assert content is not None
-    assert evidence_lines(content) == frame_lines - droppable
-    assert report.pages == evidence_lines(content)
+    assert content is not None and evidence_lines(content) == frame_lines
 
 
-def test_a_measurement_failing_after_a_fit_keeps_the_fit_found(ai_services, fake_openai) -> None:
+def test_a_measurement_failing_after_a_fit_keeps_the_proposal_found(
+    ai_services, fake_openai
+) -> None:
     application_id = _analyzed(ai_services)
     frame_lines = evidence_lines(composed_content(ai_services, application_id))
     droppable = _drop_order(ai_services, application_id)
@@ -221,15 +228,14 @@ def test_a_measurement_failing_after_a_fit_keeps_the_fit_found(ai_services, fake
 
     assert completed.status is OperationStatus.SUCCEEDED, completed.safe_failure_detail
     report = completed.page_fit
-    assert report is not None and report.status == "trimmed"
-    assert len(report.trimmed) == (droppable + 1) // 2
+    assert report is not None and report.status == "proposed"
+    assert len(report.proposed) == (droppable + 1) // 2
     assert len(renderer.measured) == 3
     content = stored_document(ai_services, application_id).content
-    assert content is not None
-    assert evidence_lines(content) == frame_lines - len(report.trimmed)
+    assert content is not None and evidence_lines(content) == frame_lines
 
 
-def test_a_draft_with_nothing_left_to_drop_is_reported_over(
+def test_a_draft_with_nothing_to_propose_is_reported_over(
     ai_services, fake_openai, monkeypatch
 ) -> None:
     application_id = _analyzed(ai_services)
@@ -241,11 +247,11 @@ def test_a_draft_with_nothing_left_to_drop_is_reported_over(
 
     assert completed.status is OperationStatus.SUCCEEDED, completed.safe_failure_detail
     report = completed.page_fit
-    assert report is not None and report.status == "over" and report.trimmed == []
+    assert report is not None and report.status == "over" and report.proposed == []
     assert len(_renderer(ai_services).measured) == 1
 
 
-def test_an_unmeasurable_draft_is_written_untrimmed_and_says_so(ai_services, fake_openai) -> None:
+def test_an_unmeasurable_draft_says_so(ai_services, fake_openai) -> None:
     application_id = _analyzed(ai_services)
     frame_lines = evidence_lines(composed_content(ai_services, application_id))
     _renderer(ai_services).failure = InfrastructureFailure("no browser here")
@@ -261,7 +267,7 @@ def test_an_unmeasurable_draft_is_written_untrimmed_and_says_so(ai_services, fak
     assert content is not None and evidence_lines(content) == frame_lines
 
 
-def test_a_measurement_failing_mid_trim_keeps_the_untrimmed_draft(ai_services, fake_openai) -> None:
+def test_a_measurement_failing_before_a_fit_proposes_nothing(ai_services, fake_openai) -> None:
     application_id = _analyzed(ai_services)
     frame_lines = evidence_lines(composed_content(ai_services, application_id))
     renderer = _renderer(ai_services)
@@ -275,56 +281,53 @@ def test_a_measurement_failing_mid_trim_keeps_the_untrimmed_draft(ai_services, f
     assert completed.status is OperationStatus.SUCCEEDED, completed.safe_failure_detail
     report = completed.page_fit
     assert report is not None
-    assert (report.status, report.pages, report.trimmed) == ("unavailable", frame_lines, [])
+    assert (report.status, report.pages, report.proposed) == ("over", frame_lines, [])
     content = stored_document(ai_services, application_id).content
     assert content is not None and evidence_lines(content) == frame_lines
 
 
-@pytest.mark.parametrize("also_withheld", [False, True])
-def test_a_trimmed_line_leaves_the_withheld_lines(ai_services, also_withheld: bool) -> None:
+def test_the_document_offers_what_is_left_of_the_proposal(ai_services, fake_openai) -> None:
+    """The user removes one proposed line; the document keeps offering only the other."""
     application_id = _analyzed(ai_services)
+    _fits_after(ai_services, application_id, 2)
+    fake_openai.script_draft()
+    report = _create_draft(ai_services, application_id).page_fit
+    assert report is not None and len(report.proposed) == 2
     actor = actor_of(ai_services)
-    frame = composed_content(ai_services, application_id)
-    knowledge = ai_services.drafts.load_knowledge(actor)
-    profile = knowledge.profiles.get(
-        ai_services.drafts.document_source(actor, application_id).analysis.profile
-    )
-    first = next_trim(frame, profile, knowledge.facts)
-    assert first is not None
-    other = next(
-        claim
-        for section in frame.sections
-        for claim in section.claims
-        if claim.claim_id != first and claim.style not in {"heading", "date", "contact"}
-    )
 
-    def rejected(claim_id: str) -> RejectedClaimReview:
-        return RejectedClaimReview(
-            claim_id=claim_id, section="s", text="t", verdict="uncertain", sources=[]
-        )
+    view = ai_services.queries.document(actor, application_id)
+    assert view.page_fit == report
 
-    withheld = ClaimReviewReason(
-        claims=[rejected(first), *([rejected(other.claim_id)] if also_withheld else [])]
+    removed, kept = report.proposed
+    ai_services.draft_editing.update_document(
+        actor,
+        UpdateDocumentCommand(
+            application_id=application_id,
+            expected_document_hash=view.document_hash,
+            claim_removals=[removed.claim_id],
+        ),
     )
-    # Over as written, within the limit one line shorter.
-    lines = evidence_lines(frame)
-    maximum = page_limit(profile)
-    renderer = _renderer(ai_services)
-    renderer.claims_per_page = math.ceil((lines - 1) / maximum)
-    assert math.ceil(lines / renderer.claims_per_page) > maximum
+    after = ai_services.queries.document(actor, application_id).page_fit
+    assert after is not None and after.proposed == [kept]
 
-    fitted, remaining, report = ai_services.drafts._fit_to_pages(
-        frame, withheld, profile, knowledge, None, frozenset()
-    )
 
-    assert report.status == "trimmed"
-    assert [line.claim_id for line in report.trimmed] == [first]
-    assert first not in {claim.claim_id for claim in draft_claims(fitted)}
-    if also_withheld:
-        assert remaining is not None
-        assert [item.claim_id for item in remaining.claims] == [other.claim_id]
-    else:
-        assert remaining is None
+def test_a_draft_that_fits_offers_no_proposal(ai_services, fake_openai) -> None:
+    application_id = _analyzed(ai_services)
+    fake_openai.script_draft()
+    _create_draft(ai_services, application_id)
+    assert ai_services.queries.document(actor_of(ai_services), application_id).page_fit is None
+
+
+def test_a_report_from_when_the_engine_removed_lines_still_reads() -> None:
+    stored = {
+        "code": "page_fit",
+        "status": "trimmed",
+        "pages": 1,
+        "maximum": 1,
+        "trimmed": [{"claim_id": "c1", "section": "Tools", "heading": None, "text": "Excel"}],
+    }
+    report = PageFitReport.model_validate(stored)
+    assert report.proposed == [] and report.trimmed[0].text == "Excel"
 
 
 def test_a_page_fit_report_is_recorded_only_on_a_succeeded_operation(

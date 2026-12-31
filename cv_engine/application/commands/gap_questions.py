@@ -67,8 +67,7 @@ class GapQuestionView(BoundaryDTO):
     `open`: no outcome and nothing drafting; `current_question` is what the user is
     asked now - the opening question, or the AI's newest follow-up. `drafting`: a
     `draft_gap_fact` for it is queued or running. `answered`: the answers became
-    `fact`, pending until the user confirms it (or already confirmed, or deleted -
-    `fact.status` says which). `skipped`: the user declined to answer.
+    `fact` (`fact.status` says whether it was deleted since). `skipped`: the user declined to answer.
     `draft_operation` is the newest `draft_gap_fact` for the question, live or
     terminal, so a failed turn can be explained and retried. `answers_left` is how many
     more answers the interview takes before the fact is drafted.

@@ -19,9 +19,6 @@ interface DraftApprovalDialogProps {
   draft: EditableDocument | undefined;
   /* The approval landed: the document is approved at the hash the result names. */
   onApproved: (result: DocumentCheck) => void;
-  /* The check ran again under approval and failed. The report is data (§15), shown by the
-     check panel once the document is read back. */
-  onCheckFailed: () => void;
   onClose: () => void;
   /* Refused because the document changed: the editor shows the reason on its check panel
      rather than sending the user to a screen for it. */
@@ -33,13 +30,12 @@ interface DraftApprovalDialogProps {
 
    §15 `approve_document` is synchronous and runs the check itself, so the dialog is the
    one explicit confirmation - including of the non-blocking warnings the stored report
-   carries - and the command either approves this exact document or returns why not. */
+   carries - and the command approves this exact document. */
 export const DraftApprovalDialog = ({
   applicationId,
   detail,
   draft,
   onApproved,
-  onCheckFailed,
   onClose,
   onStale,
   open,
@@ -57,8 +53,7 @@ export const DraftApprovalDialog = ({
     },
     onSuccess: async (result) => {
       await invalidateDocumentViews(queryClient, applicationId);
-      if (result.passed && result.preparation_state !== "draft_in_progress") onApproved(result);
-      else onCheckFailed();
+      onApproved(result);
     },
     onError: (error) => {
       if (error instanceof ApiProblem && error.problem.code === "DOCUMENT_CHANGED") {

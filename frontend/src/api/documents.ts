@@ -9,7 +9,6 @@ import type {
   ClaimPatch,
   CreateDraftRequest,
   CVDocument,
-  DecisionExport,
   DocumentActionRequest,
   DocumentCheck,
   DocumentMutation,
@@ -278,18 +277,14 @@ export const regenerateSection = async (
   );
 };
 
-/* `keepText` reviews the user's own wording instead of writing new wording: the claim's
-   current text goes to semantic review against its own facts (product spec §10). */
 export const regenerateClaim = async (
   document: CVDocument,
   claimId: string,
   idempotencyKey: string,
-  keepText = false,
 ): Promise<QueuedOperation> => {
   const body: Omit<RegenerateDocumentClaimRequest, "instruction"> = {
     expected_document_hash: document.document_hash,
     claim_id: claimId,
-    keep_text: keepText,
   };
   return queuedOperation(
     await apiRequest<Operation>(documentPath(document.application_id, "/regenerate-claim"), {
@@ -346,13 +341,3 @@ export const renderDocument = async (
     }),
   );
 };
-
-/* §16 `export_decision_markdown`: the provenance export of the current document. Keyed by
-   the hash, because it describes the document as it stands and a changed document is a
-   different export. */
-export const decisionExportQueryOptions = (applicationId: string, documentHash: string) =>
-  queryOptions({
-    queryKey: ["decision-export", applicationId, documentHash] as const,
-    queryFn: async ({ signal }): Promise<DecisionExport> =>
-      (await apiRequest<DecisionExport>(documentPath(applicationId, "/decision-markdown"), { signal })).data,
-  });

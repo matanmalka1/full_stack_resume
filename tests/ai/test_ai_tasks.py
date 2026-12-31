@@ -1,11 +1,11 @@
-"""The five AI tasks as the product runs them: Operations, evidence, refusals.
+"""The AI tasks as the product runs them: Operations, evidence, refusals.
 
 Every test here drives the real Operation runner over the real adapter with a
 scripted transport, so a passing test says the product behaves this way, not
 that a stub does. `OPENAI_API_KEY` is never set.
 
 Covers the application half of test-and-acceptance-plan §6: per-task Proposal
-parsing through to committed state, semantic support beyond fact IDs, no silent
+parsing through to committed state, wording linked to supplied facts, no silent
 fallback, raw sanitization and artifact registration, exact metadata, minimal
 context, one transient retry, zero retries for everything else, and the five
 prompt-injection fixtures. The transport half is `test_provider.py`.
@@ -14,7 +14,6 @@ prompt-injection fixtures. The transport half is `test_provider.py`.
 from __future__ import annotations
 
 import urllib.error
-from decimal import Decimal
 
 import pytest
 from fake_provider import FakeOpenAI, HTTPStatus, Timeout, envelope, refusal_envelope
@@ -23,8 +22,8 @@ from helpers import (
     ACCOUNT_MANAGER_JOB,
     actor_of,
     analysis_proposal,
+    claim_by_id,
     composed_content,
-    edit_document_claim,
     seed_analysis_for_command,
     seed_draft,
     services_transactions,
@@ -32,18 +31,18 @@ from helpers import (
 )
 from sqlalchemy import select
 
-from cv_engine.application.ai_configuration import execution_cost, usd
 from cv_engine.application.commands import (
     AnalyzeCommand,
+    ClaimAddition,
     DraftCommand,
     IngestCommand,
     RegenerateClaimCommand,
     RegenerateSectionCommand,
+    UpdateDocumentCommand,
     UpdateJobTextCommand,
 )
-from cv_engine.application.errors import StateConflict
+from cv_engine.application.errors import PreconditionFailed, StateConflict
 from cv_engine.application.operations import (
-    ClaimReviewReason,
     OperationAction,
     OperationFailureCode,
     OperationStatus,
@@ -54,11 +53,8 @@ from cv_engine.application.settings import UpdateSettings
 from cv_engine.domain.analysis.projection import fit_level, fit_score
 from cv_engine.domain.contracts.providers import (
     ClaimProposal,
-    ClaimSupportAssessment,
-    ClaimSupportProposal,
     DraftProposal,
     ProposedClaim,
-    ReviewedAssertion,
     SectionProposal,
 )
 from cv_engine.domain.drafts import draft_claims
@@ -272,7 +268,7 @@ def test_ai_preferences_are_frozen_before_settings_can_change(
 
 
 @pytest.mark.parametrize("change_composite", [False, True])
-def test_draft_resume_commits_wording_its_facts_support(
+def test_draft_resume_commits_the_writers_wording_linked_to_its_facts(
     ai_services,
     fake_openai: FakeOpenAI,
     change_composite: bool,
@@ -290,8 +286,6 @@ def test_draft_resume_commits_wording_its_facts_support(
             emphasis_override="tech-consultative-sales",
         ),
     )
-    # Build a supported document from the existing analysis first, so the
-    # proposal can echo wording the validation contract accepts.
     frame = composed_content(ai_services, ingested.application_id)
     working = stored_document(ai_services, ingested.application_id).model_copy(
         update={"content": frame}
@@ -303,44 +297,15 @@ def test_draft_resume_commits_wording_its_facts_support(
         for claim in section.claims
         if claim.claim_type == "composite"
     )
-    if change_composite:
-        changed_text = composite.text + " Consistently exceeded every quota by 400%."
-        facts = ai_services.drafts.load_knowledge(
-            actor_of(ai_services),
-        ).facts
-        fake_openai.script(
-            "assess_claim_support",
-            ClaimSupportProposal(
-                assessments=[
-                    ClaimSupportAssessment(
-                        claim_id=composite.claim_id,
-                        verdict="supported",
-                        assertions=[
-                            ReviewedAssertion(
-                                claim_quote=changed_text,
-                                fact_ids=list(composite.fact_ids),
-                                source_quotes=[
-                                    facts.rendering(fact_id, working.content.language)
-                                    for fact_id in composite.fact_ids
-                                ],
-                            )
-                        ],
-                        rationale="Scripted false positive; hard numeric policy must win.",
-                    )
-                ]
-            ),
-        )
+    suffix = " Consistently exceeded every quota by 400%." if change_composite else ""
+    changed_text = composite.text + suffix
     fake_openai.script_draft(
         DraftProposal(
             claims=[
                 ProposedClaim(
                     section=section.name,
                     claim_id=claim.claim_id,
-                    text=(
-                        changed_text
-                        if change_composite and claim.claim_id == composite.claim_id
-                        else claim.text
-                    ),
+                    text=changed_text if claim.claim_id == composite.claim_id else claim.text,
                     fact_ids=list(claim.fact_ids),
                 )
                 for section in working.content.sections
@@ -364,21 +329,6 @@ def test_draft_resume_commits_wording_its_facts_support(
     )
     completed = _run(ai_services, queued)
     assert completed.status.value == "succeeded", completed.safe_failure_detail
-    if change_composite:
-        # The one line review refused is withheld, not the draft: the composite keeps
-        # its frame wording, every other line stands, and the refused sentence is
-        # listed with its verdict.
-        assert isinstance(completed.withheld_claims, ClaimReviewReason)
-        [withheld] = completed.withheld_claims.claims
-        assert withheld.claim_id == composite.claim_id
-        assert withheld.text == changed_text
-        assert withheld.verdict == "unsupported"
-        assert (
-            ai_services.operation_lifecycle.get(actor_of(ai_services), completed.id).withheld_claims
-            == completed.withheld_claims
-        )
-    else:
-        assert completed.withheld_claims is None
     draft_call = fake_openai.calls_for("draft_resume")[-1]
     for section in draft_call.payload["sections"]:
         assert set(section["allowed_fact_ids"]) == {
@@ -392,7 +342,17 @@ def test_draft_resume_commits_wording_its_facts_support(
     )
     actual = stored_document(ai_services, ingested.application_id)
     assert actual.content is not None
-    assert actual.content.sections == working.content.sections
+    # Written as proposed, whatever its facts say: the user reads it, no gate does.
+    # The line keeps its links, and every other line is the frame's.
+    expected = {claim.claim_id: claim.text for claim in draft_claims(working.content)}
+    expected[composite.claim_id] = changed_text
+    lines = {claim.claim_id: claim for claim in draft_claims(actual.content)}
+    assert {claim_id: claim.text for claim_id, claim in lines.items()} == expected
+    written = lines[composite.claim_id]
+    assert written.fact_ids == composite.fact_ids
+    assert written.claim_type == ("written" if change_composite else "composite")
+    calls = [row["task"] for row in _ai_calls(transaction_manager, ingested.application_id)]
+    assert calls == ["draft_resume"]
 
 
 @pytest.mark.parametrize("bare_role", [False, True])
@@ -494,151 +454,6 @@ def test_create_draft_keeps_the_claims_the_writer_chose_and_its_structure(
     assert used(drafted.content) < used(frame)
 
 
-@pytest.mark.parametrize("reviewer_undelivered_once", [False, True])
-def test_draft_resume_accepts_separately_reviewed_paraphrase(
-    ai_services,
-    fake_openai: FakeOpenAI,
-    transaction_manager,
-    monkeypatch,
-    reviewer_undelivered_once: bool,
-) -> None:
-    """A reviewed paraphrase activates, and every provider attempt is logged.
-
-    A review that provably never reached the provider is retried by itself: the
-    writer's answer, already logged, is not asked for again. The undelivered attempt
-    is logged too; it used nothing, so the Operation's totals are the two calls that
-    were delivered, not unknown.
-    """
-    delays: list[float] = []
-    monkeypatch.setattr(ai_services.drafts.ai_calls, "sleeper", delays.append)
-    ingested = _ingested(ai_services, "Reviewed Draft Co")
-    seed_analysis_for_command(
-        ai_services,
-        AnalyzeCommand(
-            application_id=ingested.application_id,
-            job_text_hash=ingested.job_text_hash,
-        ),
-    )
-    frame = composed_content(ai_services, ingested.application_id)
-    working = stored_document(ai_services, ingested.application_id).model_copy(
-        update={"content": frame}
-    )
-    assert working.content is not None
-    section, claim = next(
-        (section, claim)
-        for section in working.content.sections
-        for claim in section.claims
-        if claim.claim_type == "canonical" and claim.style in {"paragraph", "bullet", "item"}
-    )
-    wording = f"Proven experience: {claim.text}"
-    # The writer keeps every line of the frame, so every role keeps its bullets, and
-    # rewords one of them.
-    writer = DraftProposal(
-        claims=[
-            ProposedClaim(
-                section=line_section.name,
-                claim_id=line.claim_id,
-                text=wording if line.claim_id == claim.claim_id else line.text,
-                fact_ids=list(line.fact_ids),
-            )
-            for line_section in working.content.sections
-            for line in line_section.claims
-        ],
-        rationale="Tailored emphasis",
-    )
-    fake_openai.script_draft(writer)
-    undelivered = urllib.error.URLError(ConnectionRefusedError(111, "refused"))
-    fake_openai.script(
-        "assess_claim_support",
-        *([undelivered] if reviewer_undelivered_once else []),
-        ClaimSupportProposal(
-            assessments=[
-                ClaimSupportAssessment(
-                    claim_id=claim.claim_id,
-                    verdict="supported",
-                    assertions=[
-                        ReviewedAssertion(
-                            claim_quote=wording,
-                            fact_ids=list(claim.fact_ids),
-                            source_quotes=[claim.text],
-                        )
-                    ],
-                    rationale="The wording preserves the supplied fact.",
-                )
-            ]
-        ),
-    )
-    queued = ai_services.operation_submissions.submit_draft(
-        actor_of(ai_services),
-        DraftCommand(
-            application_id=ingested.application_id,
-            expected_document_hash=stored_document(
-                ai_services, ingested.application_id
-            ).document_hash,
-            provider="openai",
-        ),
-        idempotency_key=new_id(),
-        draft_service=ai_services.drafts,
-    )
-    completed = _run(ai_services, queued)
-
-    assert completed.status.value == "succeeded", completed.safe_failure_detail
-    assert [output.output_type for output in completed.outputs] == ["cv_document"]
-    # The writer is called once either way; only the review is attempted again.
-    assert len(fake_openai.calls_for("draft_resume")) == 1
-    reviews = 2 if reviewer_undelivered_once else 1
-    assert len(fake_openai.calls_for("assess_claim_support")) == reviews
-    assert len(delays) == reviews - 1
-    logged = [
-        (row["task"], row["attempt"], row["outcome"])
-        for row in _ai_calls(transaction_manager, ingested.application_id)
-    ]
-    assert logged == [
-        ("draft_resume", 1, "succeeded"),
-        *([("assess_claim_support", 1, "not_delivered")] if reviewer_undelivered_once else []),
-        ("assess_claim_support", reviews, "succeeded"),
-    ]
-    # Every delivered call counts once - the writer and the successful review; an
-    # undelivered attempt adds zero.
-    assert completed.input_tokens == 11 * 2
-    assert completed.cached_input_tokens == 3 * 2
-    assert completed.cache_write_tokens == 0
-    assert completed.output_tokens == 22 * 2
-    assert completed.total_tokens == 33 * 2
-    one_call = execution_cost(
-        completed.model,
-        input_tokens=11,
-        cached_input_tokens=3,
-        cache_write_tokens=0,
-        output_tokens=22,
-    )
-    assert one_call is not None
-    assert completed.cost_usd == usd(Decimal(one_call["total_usd"]) * 2)
-    actual = stored_document(ai_services, ingested.application_id)
-    assert actual.content is not None
-    reviewed = next(
-        item
-        for section in actual.content.sections
-        for item in section.claims
-        if item.claim_id == claim.claim_id
-    )
-    assert reviewed.text == wording
-    assert reviewed.claim_type == "reviewed"
-    assert reviewed.review_evidence is not None
-    public = ai_services.queries.document(actor_of(ai_services), ingested.application_id)
-    public_reviewed = next(
-        item
-        for section in public.outline.sections
-        for item in section.claims
-        if item.claim_id == claim.claim_id
-    )
-    assert public_reviewed.review_evidence is not None
-    assert public_reviewed.review_evidence.assertions[0].source_quotes == [claim.text]
-    public_evidence_fields = type(public_reviewed.review_evidence).model_fields
-    assert "ai_call_id" not in public_evidence_fields
-    assert "input_hash" not in public_evidence_fields
-
-
 def _regenerate_section(services, ingested, analysed, working, section, claims):
     return services.operation_submissions.submit_regeneration(
         actor_of(services),
@@ -713,194 +528,50 @@ def test_regeneration_commits_against_the_exact_frozen_version(
     assert any(output.output_type == "cv_document" for output in completed.outputs)
 
 
-def test_the_users_own_wording_is_reviewed_as_written_and_nothing_else(
+def test_ai_wording_replaces_a_line_and_stays_linked_to_its_facts(
     ai_services,
     fake_openai: FakeOpenAI,
     transaction_manager,
     application_projection_reader,
 ) -> None:
-    """§10: a free-text edit reaches `reviewed` through semantic review, not a rewrite.
-
-    `keep_text` runs no writer. Only the named line is reviewed: another pending line
-    the user wrote stays pending, and does not fail this review.
-    """
     ingested, analysed, working = _drafted(
-        ai_services, "Own Wording Co", transaction_manager, application_projection_reader
-    )
-    assert working.content is not None
-    edited = [
-        claim
-        for section in working.content.sections
-        for claim in section.claims
-        if claim.claim_type == "canonical" and len(claim.fact_ids) == 1
-    ][:2]
-    assert len(edited) == 2
-    for claim in edited:
-        edit_document_claim(
-            ai_services,
-            ingested.application_id,
-            claim.claim_id,
-            list(claim.fact_ids),
-            text=f"In short: {claim.text}",
-        )
-    working = stored_document(ai_services, ingested.application_id)
-    assert working.content is not None
-    target, other = (
-        next(item for item in draft_claims(working.content) if item.claim_id == claim.claim_id)
-        for claim in edited
-    )
-    assert target.claim_type == other.claim_type == "pending"
-    fake_openai.script(
-        "assess_claim_support",
-        ClaimSupportProposal(
-            assessments=[
-                ClaimSupportAssessment(
-                    claim_id=target.claim_id,
-                    verdict="supported",
-                    assertions=[
-                        ReviewedAssertion(
-                            claim_quote=target.text,
-                            fact_ids=list(target.fact_ids),
-                            source_quotes=[edited[0].text],
-                        )
-                    ],
-                    rationale="The wording preserves the supplied fact.",
-                )
-            ]
-        ),
-    )
-    queued = ai_services.operation_submissions.submit_regeneration(
-        actor_of(ai_services),
-        RegenerateClaimCommand(
-            application_id=ingested.application_id,
-            expected_document_hash=working.document_hash,
-            claim_id=target.claim_id,
-            keep_text=True,
-        ),
-        idempotency_key=new_id(),
-        draft_service=ai_services.drafts,
-    )
-    completed = _run(ai_services, queued)
-
-    assert completed.status.value == "succeeded", completed.safe_failure_detail
-    assert fake_openai.calls_for("regenerate_claim") == []
-    assert len(fake_openai.calls_for("assess_claim_support")) == 1
-    actual = stored_document(ai_services, ingested.application_id)
-    assert actual.content is not None
-    claims = {item.claim_id: item for item in draft_claims(actual.content)}
-    assert claims[target.claim_id].claim_type == "reviewed"
-    assert claims[target.claim_id].text == target.text
-    assert claims[other.claim_id].claim_type == "pending"
-
-
-# --------------------------------------------------------------------------
-# Semantic support, beyond the fact ID
-# --------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("verdict", "expected_code", "expected_verdict", "expected_problems"),
-    [
-        ("unsupported", OperationFailureCode.CLAIM_REVIEW_UNSUPPORTED, "unsupported", []),
-        ("uncertain", OperationFailureCode.CLAIM_REVIEW_UNCERTAIN, "uncertain", []),
-        # A `supported` answer with no assertions attests nothing; the refused line
-        # still reaches the reader, with the check its evidence failed.
-        (
-            "supported",
-            OperationFailureCode.INVALID_OUTPUT,
-            "unattested",
-            ["invalid-review-evidence"],
-        ),
-    ],
-)
-def test_a_valid_fact_id_with_unapproved_wording_fails_with_the_review_outcome(
-    ai_services,
-    fake_openai: FakeOpenAI,
-    transaction_manager,
-    application_projection_reader,
-    verdict,
-    expected_code,
-    expected_verdict,
-    expected_problems,
-) -> None:
-    """§6 and invariant 12: the ID is not the proof.
-
-    The fact is real, it is in the pool, and it is the one this claim was built
-    from. The wording is not derivable from it, so the Proposal is refused - not
-    saved as a pending claim, which is what a *person's* unsupported text
-    becomes - and kept only as inactive evidence.
-    """
-    ingested, analysed, working = _drafted(
-        ai_services, "Strengthened Co", transaction_manager, application_projection_reader
+        ai_services, "Reworded Co", transaction_manager, application_projection_reader
     )
     _section, claim = _canonical_claim(working)
+    wording = f"In short: {claim.text}"
     fake_openai.script(
         "regenerate_claim",
         ClaimProposal(
-            claim_id=claim.claim_id,
-            text="Consistently exceeded every quota by 400% across all regions.",
-            fact_ids=list(claim.fact_ids),
-            rationale="r",
-        ),
-    )
-    fake_openai.script(
-        "assess_claim_support",
-        ClaimSupportProposal(
-            assessments=[
-                ClaimSupportAssessment(
-                    claim_id=claim.claim_id,
-                    verdict=verdict,
-                    assertions=[],
-                    rationale="The supplied fact does not support the strengthened quota claim.",
-                )
-            ]
+            claim_id=claim.claim_id, text=wording, fact_ids=list(claim.fact_ids), rationale="r"
         ),
     )
     completed = _run(
         ai_services, _regenerate_claim(ai_services, ingested, analysed, working, claim)
     )
 
-    assert completed.status.value == "failed"
-    assert completed.failure_code is expected_code
-    assert isinstance(completed.failure_reason, ClaimReviewReason)
-    [rejected] = completed.failure_reason.claims
-    assert rejected.claim_id == claim.claim_id
-    assert rejected.section == _section.name
-    assert rejected.text == "Consistently exceeded every quota by 400% across all regions."
-    assert rejected.verdict == expected_verdict
-    assert rejected.problems == expected_problems
-    assert rejected.rationale == "The supplied fact does not support the strengthened quota claim."
-    assert [source.fact_id for source in rejected.sources] == claim.fact_ids
-    facts = ai_services.drafts.load_knowledge(
-        actor_of(ai_services),
-    ).facts
-    for source in rejected.sources:
-        assert source.meaning == facts.get(source.fact_id).meaning
-        assert source.rendering == facts.rendering(source.fact_id, working.content.language)
-    # A fresh lifecycle read must round-trip the stored context, not reconstruct it.
-    assert (
-        ai_services.operation_lifecycle.get(actor_of(ai_services), completed.id).failure_reason
-        == completed.failure_reason
-    )
-    unchanged = stored_document(ai_services, ingested.application_id)
-    assert unchanged.document_hash == working.document_hash
-
-    # §6 invariant 15: the refused answers exist in the AI call log - the writer's
-    # and the reviewer's - and never become current: the Operation failed and the
-    # document is unchanged.
-    logged = [
-        (row["task"], row["outcome"])
-        for row in _ai_calls(transaction_manager, ingested.application_id)
-        if row["operation_id"] == completed.id
-    ]
-    assert logged == [("regenerate_claim", "succeeded"), ("assess_claim_support", "succeeded")]
-    assert all(output.output_type != "cv_document" for output in completed.outputs)
+    assert completed.status.value == "succeeded", completed.safe_failure_detail
+    actual = stored_document(ai_services, ingested.application_id)
+    assert actual.content is not None
+    written = claim_by_id(actual.content, claim.claim_id)
+    assert (written.text, written.claim_type) == (wording, "written")
+    assert written.fact_ids == claim.fact_ids
 
 
-def test_a_fact_outside_the_claims_own_support_is_refused(
-    ai_services, fake_openai: FakeOpenAI, transaction_manager, application_projection_reader
+# --------------------------------------------------------------------------
+# AI wording is always linked to supplied facts
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("links", ["outside", "none"])
+def test_ai_wording_not_linked_to_the_supplied_facts_is_refused(
+    ai_services,
+    fake_openai: FakeOpenAI,
+    transaction_manager,
+    application_projection_reader,
+    links: str,
 ) -> None:
-    """A fact the task was never given cannot enter by being named in an answer."""
+    """A fact the task was never given cannot enter by being named in an answer, and
+    wording that names no fact is not the AI's to write."""
     ingested, analysed, working = _drafted(
         ai_services, "Outside Co", transaction_manager, application_projection_reader
     )
@@ -910,7 +581,7 @@ def test_a_fact_outside_the_claims_own_support_is_refused(
         ClaimProposal(
             claim_id=claim.claim_id,
             text=claim.text,
-            fact_ids=[*claim.fact_ids, "not.a.supplied.fact"],
+            fact_ids=[*claim.fact_ids, "not.a.supplied.fact"] if links == "outside" else [],
             rationale="r",
         ),
     )
@@ -920,20 +591,43 @@ def test_a_fact_outside_the_claims_own_support_is_refused(
 
     assert completed.status.value == "failed"
     assert completed.failure_code is OperationFailureCode.INVALID_OUTPUT
-    # The refusal still names the line, as a deterministic one.
-    assert isinstance(completed.failure_reason, ClaimReviewReason)
-    assert [item.verdict for item in completed.failure_reason.claims] == ["refused"]
+    assert completed.failure_reason is None
+    unchanged = stored_document(ai_services, ingested.application_id)
+    assert unchanged.document_hash == working.document_hash
 
 
-def test_a_section_answer_keeps_its_good_lines_and_withholds_the_bad_one(
+def test_a_line_the_user_wrote_without_a_fact_is_never_the_ais_to_reword(
     ai_services, fake_openai: FakeOpenAI, transaction_manager, application_projection_reader
 ) -> None:
-    """One refused line costs only itself: it keeps its prior wording and is listed.
+    """There is no fact to link the new wording to, so nothing is asked of a provider."""
+    ingested, analysed, working = _drafted(
+        ai_services, "Free Text Co", transaction_manager, application_projection_reader
+    )
+    section, _claim = _canonical_claim(working)
+    ai_services.draft_editing.update_document(
+        actor_of(ai_services),
+        UpdateDocumentCommand(
+            application_id=ingested.application_id,
+            expected_document_hash=working.document_hash,
+            claim_additions=[ClaimAddition(section=section.name, text="My own line")],
+        ),
+    )
+    working = stored_document(ai_services, ingested.application_id)
+    assert working.content is not None
+    mine = next(claim for claim in draft_claims(working.content) if claim.text == "My own line")
 
-    Two lines of one section are answered. One is sound; the other names a fact the
-    task was never given and an ID the document does not hold rides along. The sound
-    line is written, the refused one stays exactly as it was, and the unknown ID
-    names no line at all.
+    with pytest.raises(PreconditionFailed, match="linked to a fact"):
+        _regenerate_claim(ai_services, ingested, analysed, working, mine)
+    assert fake_openai.calls == []
+
+
+def test_a_section_answer_keeps_its_good_lines_and_drops_the_bad_one(
+    ai_services, fake_openai: FakeOpenAI, transaction_manager, application_projection_reader
+) -> None:
+    """One unusable line costs only itself: it keeps the wording it had.
+
+    One answered line is sound. Another names a fact the task was never given, a third
+    rewords a structural line, and an ID the document does not hold rides along.
     """
     ingested, analysed, working = _drafted(
         ai_services, "Partial Co", transaction_manager, application_projection_reader
@@ -942,39 +636,28 @@ def test_a_section_answer_keeps_its_good_lines_and_withholds_the_bad_one(
     section = next(
         section
         for section in working.content.sections
-        if sum(
-            claim.claim_type == "canonical" and len(claim.fact_ids) == 1 for claim in section.claims
-        )
-        >= 2
+        if sum(claim.style == "bullet" for claim in section.claims) >= 2
+        and any(claim.style == "heading" for claim in section.claims)
     )
-    good, bad = [
-        claim
-        for claim in section.claims
-        if claim.claim_type == "canonical" and len(claim.fact_ids) == 1
-    ][:2]
+    good, bad = [claim for claim in section.claims if claim.style == "bullet"][:2]
+    heading = next(claim for claim in section.claims if claim.style == "heading")
+
+    def proposed(claim_id: str, text: str, fact_ids: list[str]) -> ProposedClaim:
+        return ProposedClaim(
+            section=section.name, claim_id=claim_id, text=text, fact_ids=list(fact_ids)
+        )
+
     fake_openai.script(
         "regenerate_section",
         SectionProposal(
             section=section.name,
             claims=[
-                ProposedClaim(
-                    section=section.name,
-                    claim_id=good.claim_id,
-                    text=good.text,
-                    fact_ids=list(good.fact_ids),
+                proposed(good.claim_id, f"Better: {good.text}", good.fact_ids),
+                proposed(
+                    bad.claim_id, f"Refused: {bad.text}", [*bad.fact_ids, "not.a.supplied.fact"]
                 ),
-                ProposedClaim(
-                    section=section.name,
-                    claim_id=bad.claim_id,
-                    text=f"Refused: {bad.text}",
-                    fact_ids=[*bad.fact_ids, "not.a.supplied.fact"],
-                ),
-                ProposedClaim(
-                    section=section.name,
-                    claim_id="claim-not-in-this-draft",
-                    text="Anything",
-                    fact_ids=list(good.fact_ids),
-                ),
+                proposed(heading.claim_id, "Chief Everything Officer", heading.fact_ids),
+                proposed("claim-not-in-this-draft", "Anything", good.fact_ids),
             ],
             rationale="r",
         ),
@@ -985,17 +668,12 @@ def test_a_section_answer_keeps_its_good_lines_and_withholds_the_bad_one(
     )
 
     assert completed.status.value == "succeeded", completed.safe_failure_detail
-    assert isinstance(completed.withheld_claims, ClaimReviewReason)
-    [withheld] = completed.withheld_claims.claims
-    assert withheld.claim_id == bad.claim_id
-    assert withheld.section == section.name
-    assert withheld.text == f"Refused: {bad.text}"
-    assert withheld.verdict == "refused"
     actual = stored_document(ai_services, ingested.application_id)
     assert actual.content is not None
     claims = {item.claim_id: item for item in draft_claims(actual.content)}
     assert claims[bad.claim_id] == bad
-    assert claims[good.claim_id].text == good.text
+    assert claims[heading.claim_id] == heading
+    assert claims[good.claim_id].text == f"Better: {good.text}"
     assert "claim-not-in-this-draft" not in claims
 
 

@@ -42,7 +42,6 @@ from ..application.errors import KnowledgeRejected, ProviderRefused
 from ..application.ports import (
     AIAttempt,
     AnalysisContext,
-    AssessClaimSupportContext,
     DraftResumeContext,
     FactFromAnswerContext,
     GapFollowUpContext,
@@ -60,7 +59,6 @@ from ..domain.contracts.providers import (
     AICallOutcome,
     AICallRecord,
     ClaimProposal,
-    ClaimSupportProposal,
     DraftProposal,
     FactDraftProposal,
     GapFollowUpProposal,
@@ -265,7 +263,6 @@ class _TransportFailure(Exception):
 TASK_OUTPUT_MODELS: dict[str, type[StrictModel]] = {
     "propose_analysis": AnalysisProposal,
     "draft_resume": DraftProposal,
-    "assess_claim_support": ClaimSupportProposal,
     "regenerate_section": SectionProposal,
     "regenerate_claim": ClaimProposal,
     "propose_gap_questions": GapQuestionsProposal,
@@ -437,20 +434,6 @@ class ContractedTasks:
         return cast(
             AIAttempt[DraftProposal],
             self._run("draft_resume", context, model=model, reasoning_effort=reasoning_effort),
-        )
-
-    def assess_claim_support(
-        self,
-        context: AssessClaimSupportContext,
-        *,
-        model: str | None = None,
-        reasoning_effort: str | None = None,
-    ) -> AIAttempt[ClaimSupportProposal]:
-        return cast(
-            AIAttempt[ClaimSupportProposal],
-            self._run(
-                "assess_claim_support", context, model=model, reasoning_effort=reasoning_effort
-            ),
         )
 
     def regenerate_section(

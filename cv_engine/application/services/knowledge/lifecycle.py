@@ -12,18 +12,19 @@ The cross-store journal this replaced (§7.2) is retired, and its table is dropp
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
 from ....domain.contracts.knowledge import Fact, FactStatus
 from ....domain.facts import FactStore, FactStoreError, build_new_fact, source_id_of_name
+from ....domain.frame import ROLE_BLOCK_TAG
 from ....domain.knowledge import Knowledge
 from ....domain.knowledge_import import fact_from_row, fact_row, split_profile
 from ....domain.profiles import attach_fact_to_section
 from ....util import new_id, utc_now
 from ...actor import Actor
-from ...commands import ConfirmAndUseFactResult, FactAttachmentResult, FactMutationResult
+from ...commands import FactAttachmentResult, FactMutationResult
 from ...errors import InfrastructureFailure, KnowledgeRejected, UnknownRecord
 from ...ports.analysis_plans import AnalysisContextSourceReader
 from ...ports.documents import DocumentStore
@@ -32,6 +33,11 @@ from ...ports.transactions import ReadTransaction, TransactionManager, WriteTran
 from ...ports.user_knowledge import StoredKnowledge, UserKnowledgeRepository, UserKnowledgeSource
 
 __all__ = ["FactLifecycleService"]
+
+#: What an edit may change. Identity, source and status are not a fact's wording.
+EDITABLE_FACT_FIELDS = frozenset(
+    {"meaning", "renderings", "tags", "effective_dates", "resume_style", "link_target"}
+)
 
 
 def _transition(store: FactStore, fact_id: str, change: Callable[[str], Fact]) -> tuple[Fact, Fact]:
@@ -54,6 +60,51 @@ def _with_fact(state: StoredKnowledge, fact: Fact) -> StoredKnowledge:
             fact_row(fact, row["source"], row["ordinal"]) if row["fact_id"] == fact.fact_id else row
             for row in state.facts
         ],
+    )
+
+
+def _released(state: StoredKnowledge, fact: Fact) -> StoredKnowledge:
+    """`state` without the references `fact`, as it now stands, can no longer serve.
+
+    A deleted contact leaves the contact line, and a role a Profile waives stops being
+    waived once it is no longer a dated role: either reference would otherwise refuse
+    the user's own change. Profile pools need nothing, since they offer only facts that
+    are not deleted.
+    """
+    if fact.status is FactStatus.CANONICAL and ROLE_BLOCK_TAG in fact.tags:
+        return state
+    bindings = {
+        profile_id: {
+            **binding,
+            "omitted_roles": {
+                fact_id: why
+                for fact_id, why in binding["omitted_roles"].items()
+                if fact_id != fact.fact_id
+            },
+        }
+        for profile_id, binding in state.bindings.items()
+    }
+    if fact.status is FactStatus.CANONICAL:
+        return replace(state, bindings=bindings)
+    candidate = state.candidate
+    return replace(
+        state,
+        bindings=bindings,
+        candidate={
+            **candidate,
+            "contact_fact_ids": [
+                fact_id for fact_id in candidate["contact_fact_ids"] if fact_id != fact.fact_id
+            ],
+            "track_contact_fact_ids": {
+                track: [fact_id for fact_id in fact_ids if fact_id != fact.fact_id]
+                for track, fact_ids in candidate["track_contact_fact_ids"].items()
+            },
+            "link_schemes": {
+                fact_id: scheme
+                for fact_id, scheme in candidate["link_schemes"].items()
+                if fact_id != fact.fact_id
+            },
+        },
     )
 
 
@@ -116,6 +167,8 @@ class FactLifecycleService:
                 self._repo.insert_fact(tx, current.user_id, row, now=now)
             elif stored != row:
                 self._repo.update_fact(tx, current.user_id, row, now=now)
+        if proposed.candidate != current.candidate:
+            self._repo.set_contacts(tx, current.user_id, proposed.candidate, now=now)
         for profile_id, binding in proposed.bindings.items():
             if binding != current.bindings.get(profile_id):
                 self._repo.set_binding(
@@ -183,19 +236,11 @@ class FactLifecycleService:
         reason: str = "",
         application_id: str | None = None,
         claim_id: str | None = None,
-        confirm: bool = True,
     ) -> FactMutationResult:
-        """Create a new fact in its source, confirmed in the same transaction.
+        """Create a new fact in its source, active at once.
 
-        The app is the user's own and everything in it is what they entered, so a new
-        fact is usable at once: there is no staging step between writing it and a CV
-        using it. The lifecycle still records both steps - `fact_created` as pending,
-        then `fact_confirmed` - so the event trail reads as it always has.
-
-        `confirm=False` writes the fact as facts were written before this: `pending`,
-        with its creation event only. Nothing in the product asks for it; it exists so a
-        fact of that kind - the state `confirm_fact`, `edit_pending_fact` and
-        `confirm_pending_facts` still handle - can be made deliberately.
+        Everything in the app is what its user entered, so there is no step between
+        writing a fact and a CV using it.
         """
         with self.transactions.write() as tx:
             if application_id is not None:
@@ -209,7 +254,6 @@ class FactLifecycleService:
                 reason=reason,
                 application_id=application_id,
                 claim_id=claim_id,
-                confirm=confirm,
             )
 
     def add_fact_in(
@@ -222,7 +266,6 @@ class FactLifecycleService:
         reason: str = "",
         application_id: str | None = None,
         claim_id: str | None = None,
-        confirm: bool = True,
     ) -> FactMutationResult:
         """`add_fact` inside a scope the caller owns: an Operation's activation.
 
@@ -233,7 +276,7 @@ class FactLifecycleService:
         current = self._state(tx, actor)
         store = self._build(current).facts
         try:
-            record = build_new_fact(store, source, payload, canonical=False)
+            record = build_new_fact(store, source, payload)
         except (FactStoreError, ValueError) as exc:
             raise KnowledgeRejected(str(exc)) from exc
         source_id = source_id_of_name(source)
@@ -241,31 +284,7 @@ class FactLifecycleService:
             (row["ordinal"] for row in current.facts if row["source"] == source_id),
             default=0,
         )
-        created = fact_from_row(fact_row(record, source_id, ordinal))
-        if not confirm:
-            knowledge, event_ids = self._commit(
-                tx,
-                current,
-                replace(current, facts=[*current.facts, fact_row(created, source_id, ordinal)]),
-                [
-                    self._event(
-                        created,
-                        event_type="fact_created",
-                        from_status=None,
-                        reason=reason or "new pending fact",
-                        application_id=application_id,
-                        claim_id=claim_id,
-                    )
-                ],
-            )
-            return self._result(created, knowledge, event_ids)
-        confirmed = created.model_copy(
-            update={
-                "status": FactStatus.CANONICAL,
-                "confirmed_at": created.confirmed_at or utc_now()[:10],
-            }
-        )
-        row = fact_row(confirmed, source_id, ordinal)
+        row = fact_row(record, source_id, ordinal)
         fact = fact_from_row(row)
         knowledge, event_ids = self._commit(
             tx,
@@ -273,26 +292,18 @@ class FactLifecycleService:
             replace(current, facts=[*current.facts, row]),
             [
                 self._event(
-                    created,
+                    fact,
                     event_type="fact_created",
                     from_status=None,
                     reason=reason or "new fact",
                     application_id=application_id,
                     claim_id=claim_id,
-                ),
-                self._event(
-                    fact,
-                    event_type="fact_confirmed",
-                    from_status=created.status.value,
-                    reason="confirmed on creation",
-                    application_id=application_id,
-                    claim_id=claim_id,
-                ),
+                )
             ],
         )
         return self._result(fact, knowledge, event_ids)
 
-    def create_pending_fact(
+    def create_fact(
         self,
         actor: Actor,
         source: str,
@@ -313,75 +324,6 @@ class FactLifecycleService:
             claim_id=claim_id,
         )
 
-    @staticmethod
-    def _confirmed(store: FactStore, fact_id: str) -> tuple[Fact, Fact]:
-        """§17: `pending -> canonical`; the date of confirmation unless one is recorded."""
-        before, confirmed = _transition(
-            store, fact_id, lambda fid: store.confirm(fid, explicitly_confirmed=True)
-        )
-        return before, confirmed.model_copy(
-            update={"confirmed_at": before.confirmed_at or utc_now()[:10]}
-        )
-
-    def confirm_fact(
-        self,
-        actor: Actor,
-        fact_id: str,
-        *,
-        explicitly_confirmed: bool,
-        reason: str = "",
-    ) -> FactMutationResult:
-        """§17: `pending -> canonical` on one explicit attestation."""
-        if not explicitly_confirmed:
-            raise KnowledgeRejected("fact confirmation requires explicit confirmation")
-        with self.transactions.write() as tx:
-            current = self._state(tx, actor)
-            before, after = self._confirmed(self._build(current).facts, fact_id)
-            knowledge, event_ids = self._commit(
-                tx,
-                current,
-                _with_fact(current, after),
-                [
-                    self._event(
-                        after,
-                        event_type="fact_confirmed",
-                        from_status=before.status.value,
-                        reason=reason or "explicit confirmation",
-                    )
-                ],
-            )
-        return self._result(after, knowledge, event_ids)
-
-    def confirm_pending_facts(self, actor: Actor) -> int:
-        """Confirm every fact of `actor`'s still `pending`, in one transaction.
-
-        New facts are confirmed when they are created, so `pending` is only what was
-        written before that: the staging step is retired, and what it held is confirmed
-        the way a press would have - one `fact_confirmed` event each, appended. Nothing
-        recorded is rewritten. Writes nothing when no fact is pending.
-        """
-        with self.transactions.write() as tx:
-            current = self._state(tx, actor)
-            store = self._build(current).facts
-            pending = [fact.fact_id for fact in store.by_status(FactStatus.PENDING)]
-            if not pending:
-                return 0
-            proposed = current
-            events: list[dict[str, Any]] = []
-            for fact_id in pending:
-                before, after = self._confirmed(store, fact_id)
-                proposed = _with_fact(proposed, after)
-                events.append(
-                    self._event(
-                        after,
-                        event_type="fact_confirmed",
-                        from_status=before.status.value,
-                        reason="confirmed: the pending step was retired",
-                    )
-                )
-            self._commit(tx, current, proposed, events)
-        return len(pending)
-
     def delete_fact(
         self,
         actor: Actor,
@@ -392,10 +334,10 @@ class FactLifecycleService:
     ) -> FactMutationResult:
         """One-way transition to `deleted`.
 
-        Always permitted regardless of Profile attachment or a document that depends
-        on the fact. It writes nothing to any document: the document's basis changes,
-        and the `FACT_DELETED_REQUIRES_RESOLUTION` review reason reports the
-        consequence rather than this command refusing it (§17).
+        Permitted whatever uses the fact: a Profile, the contact line, a document. It
+        writes nothing to any document; one that links the fact goes outdated through
+        its basis (§17). The candidate's name is the one fact that can only be edited,
+        since no CV can be built without it.
         """
         if not explicitly_confirmed:
             raise KnowledgeRejected("fact deletion requires explicit confirmation")
@@ -403,10 +345,14 @@ class FactLifecycleService:
             current = self._state(tx, actor)
             store = self._build(current).facts
             before, after = _transition(store, fact_id, store.delete)
+            if fact_id == current.candidate["name_fact_id"]:
+                raise KnowledgeRejected(
+                    "the candidate's name can be edited but not deleted: every CV carries it"
+                )
             knowledge, event_ids = self._commit(
                 tx,
                 current,
-                _with_fact(current, after),
+                _released(_with_fact(current, after), after),
                 [
                     self._event(
                         after,
@@ -418,35 +364,24 @@ class FactLifecycleService:
             )
         return self._result(after, knowledge, event_ids)
 
-    def edit_pending_fact(
+    def edit_fact(
         self,
         actor: Actor,
         fact_id: str,
+        changes: Mapping[str, Any],
         *,
-        meaning: str | None = None,
-        renderings: dict[str, str] | None = None,
-        tags: list[str] | None = None,
-        effective_dates: str | None = None,
         reason: str = "",
     ) -> FactMutationResult:
-        """§17: change what a pending fact says, in place, before it is confirmed.
+        """§17: change what a fact says, in place, whatever already uses it.
 
-        Only a `pending` fact: it reaches no CV until confirmed, so its wording is
-        still the user's to settle (a gap answer's draft is reviewed this way). A
-        canonical fact is corrected by a replacement, and a deleted one not at all.
-        Identity, source, style, and status do not change. Appends a
-        `fact_edited` event carrying the fact as it now reads.
+        `changes` holds only the fields to change (`EDITABLE_FACT_FIELDS`); identity,
+        source and status are not among them. Appends a `fact_edited` event carrying the
+        fact as it now reads, so the earlier wording stays in the trail. No document is
+        written: one that links the fact goes outdated through its basis.
         """
-        changes: dict[str, Any] = {
-            name: value
-            for name, value in (
-                ("meaning", meaning),
-                ("renderings", renderings),
-                ("tags", tags),
-                ("effective_dates", effective_dates),
-            )
-            if value is not None
-        }
+        refused = sorted(set(changes) - EDITABLE_FACT_FIELDS)
+        if refused:
+            raise KnowledgeRejected(f"not editable on a fact: {', '.join(refused)}")
         if not changes:
             raise KnowledgeRejected("an edit must change at least one field")
         with self.transactions.write() as tx:
@@ -456,10 +391,8 @@ class FactLifecycleService:
                 before = store.get(fact_id)
             except FactStoreError as exc:
                 raise UnknownRecord(f"Unknown fact: {fact_id}") from exc
-            if before.status is not FactStatus.PENDING:
-                raise KnowledgeRejected(
-                    f"only a pending fact can be edited: {fact_id} ({before.status.value})"
-                )
+            if before.status is FactStatus.DELETED:
+                raise KnowledgeRejected(f"a deleted fact cannot be edited: {fact_id}")
             try:
                 after = Fact.model_validate({**before.model_dump(mode="json"), **changes})
             except ValueError as exc:
@@ -469,13 +402,16 @@ class FactLifecycleService:
             knowledge, event_ids = self._commit(
                 tx,
                 current,
-                _with_fact(current, after),
+                replace(
+                    _released(_with_fact(current, after), after),
+                    edited_fact_ids=current.edited_fact_ids | {fact_id},
+                ),
                 [
                     self._event(
                         after,
                         event_type="fact_edited",
                         from_status=before.status.value,
-                        reason=reason or "edited before confirmation",
+                        reason=reason or "explicit edit",
                     )
                 ],
             )
@@ -493,15 +429,12 @@ class FactLifecycleService:
         english: str | None = None,
         hebrew: str | None = None,
         effective_dates: str | None = None,
-        replaces: str | None = None,
         reason: str = "",
     ) -> FactMutationResult:
-        """Turn an unsupported manual claim into a tracked fact.
+        """Turn a line the user wrote into a tracked fact.
 
-        This is the product entry point into the lifecycle: a manual edit whose
-        wording the fact store cannot support becomes a `pending` claim, and the
-        claim's own text becomes the candidate fact rather than being retyped,
-        so nothing is strengthened on the way in.
+        The claim's own text becomes the fact rather than being retyped, so nothing
+        is strengthened on the way in.
         """
         with self.transactions.read() as tx:
             self._sources.require_owned(tx, application_id, actor.user_id)
@@ -544,7 +477,6 @@ class FactLifecycleService:
                 "renderings": renderings,
                 "tags": tags,
                 "effective_dates": effective_dates,
-                "replaces": replaces,
                 "resume_style": claim.style,
             },
             reason=reason or f"captured from claim {claim_id}",
@@ -580,31 +512,46 @@ class FactLifecycleService:
     ) -> FactAttachmentResult:
         """Offer a canonical fact to one Profile section's candidate pool."""
         with self.transactions.write() as tx:
-            current = self._state(tx, actor)
-            loaded = self._build(current)
-            try:
-                fact = loaded.facts.get(fact_id)
-            except FactStoreError as exc:
-                raise UnknownRecord(f"Unknown fact: {fact_id}") from exc
-            if fact.status is not FactStatus.CANONICAL:
-                raise KnowledgeRejected("only canonical facts may enter a Profile pool")
-            proposed, updated, origin = self._attached(
-                loaded, current, fact_id, profile, section, pin=pin
-            )
-            knowledge, event_ids = self._commit(
-                tx,
-                current,
-                proposed,
-                [
-                    self._event(
-                        fact,
-                        event_type="fact_attached_to_profile",
-                        from_status=fact.status.value,
-                        reason=f"attached to {updated.profile.value} / {section}"
-                        + (" (pinned)" if pin else ""),
-                    )
-                ],
-            )
+            return self._attach(tx, actor, fact_id, profile, section, pin=pin)
+
+    def _attach(
+        self,
+        tx: WriteTransaction,
+        actor: Actor,
+        fact_id: str,
+        profile: str,
+        section: str,
+        *,
+        pin: bool,
+        application_id: str | None = None,
+        reason: str = "",
+    ) -> FactAttachmentResult:
+        current = self._state(tx, actor)
+        loaded = self._build(current)
+        try:
+            fact = loaded.facts.get(fact_id)
+        except FactStoreError as exc:
+            raise UnknownRecord(f"Unknown fact: {fact_id}") from exc
+        if fact.status is FactStatus.DELETED:
+            raise KnowledgeRejected("a deleted fact cannot enter a Profile pool")
+        proposed, updated, origin = self._attached(
+            loaded, current, fact_id, profile, section, pin=pin
+        )
+        attached = f"attached to {updated.profile.value} / {section}" + (" (pinned)" if pin else "")
+        knowledge, event_ids = self._commit(
+            tx,
+            current,
+            proposed,
+            [
+                self._event(
+                    fact,
+                    event_type="fact_attached_to_profile",
+                    from_status=fact.status.value,
+                    reason=f"{attached}: {reason}" if reason else attached,
+                    application_id=application_id,
+                )
+            ],
+        )
         record = self._result(fact, knowledge, event_ids)
         return FactAttachmentResult(
             **record.model_dump(),
@@ -615,7 +562,7 @@ class FactLifecycleService:
             profile_store_version=knowledge.profiles.version,
         )
 
-    def confirm_and_use_fact(
+    def use_fact(
         self,
         actor: Actor,
         fact_id: str,
@@ -625,12 +572,11 @@ class FactLifecycleService:
         profile: str,
         section: str,
         reason: str = "",
-    ) -> ConfirmAndUseFactResult:
-        """Confirm one pending fact and attach it to a Profile section, together (§17).
+    ) -> FactAttachmentResult:
+        """Attach one fact, pinned, to a section of the document's Profile (§17).
 
         The document must be built on the named analysis, whose Profile is `profile`.
-        Nothing is written to the document: a claim already linking the fact stops
-        raising the pending-fact review reason, and the next draft can choose it.
+        Nothing is written to the document: the next draft can choose the fact.
         """
         with self.transactions.write() as tx:
             self._sources.require_owned(tx, application_id, actor.user_id)
@@ -650,50 +596,13 @@ class FactLifecycleService:
                     f"analysis Profile {analysis.profile.value} does not match requested {profile}"
                 )
 
-            current = self._state(tx, actor)
-            store = self._build(current).facts
-            confirmation: list[dict[str, Any]] = []
-            if fact_id in store.facts and store.facts[fact_id].status is FactStatus.CANONICAL:
-                # A fact is confirmed when it is created, so this is usually only the
-                # attachment; a fact from before that still takes its confirmation here.
-                canonical = store.facts[fact_id]
-                confirmed = current
-            else:
-                before, canonical = self._confirmed(store, fact_id)
-                confirmed = _with_fact(current, canonical)
-                confirmation.append(
-                    self._event(
-                        canonical,
-                        event_type="fact_confirmed",
-                        from_status=before.status.value,
-                        reason=reason or "explicit confirmation",
-                        application_id=application_id,
-                    )
-                )
-            proposed, _updated, _origin = self._attached(
-                self._build(confirmed), confirmed, fact_id, profile, section, pin=True
-            )
-            knowledge, event_ids = self._commit(
+            return self._attach(
                 tx,
-                current,
-                proposed,
-                [
-                    *confirmation,
-                    self._event(
-                        canonical,
-                        event_type="fact_attached_to_profile",
-                        from_status=canonical.status.value,
-                        reason=f"attached to {profile} / {section} (pinned)",
-                        application_id=application_id,
-                    ),
-                ],
+                actor,
+                fact_id,
+                profile,
+                section,
+                pin=True,
+                application_id=application_id,
+                reason=reason,
             )
-        return ConfirmAndUseFactResult(
-            fact=canonical,
-            event_ids=event_ids,
-            document_id=document.id,
-            document_hash=document.document_hash,
-            facts_version=knowledge.facts.version,
-            lifecycle_version=knowledge.facts.lifecycle_version,
-            profile_store_version=knowledge.profiles.version,
-        )

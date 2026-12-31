@@ -3,7 +3,7 @@
 `gap_questions` is what one `ask_gap_questions` Operation asked about one analysis;
 `gap_interview_turns` is each answer the user gave in the interview on one question,
 and the follow-up question the AI asked after it, if any; `gap_answers` is the user's
-one outcome per question - the answers turned into a pending fact, or a skip. No row
+one outcome per question - the answers turned into a fact, or a skip. No row
 changes once written (the shared guard triggers), and every one reaches its user
 through its Application.
 """
@@ -95,7 +95,7 @@ gap_answers = Table(
     Column("outcome", Text, nullable=False),
     # The user's answers, verbatim and joined; NULL for a skip.
     Column("answer", Text),
-    # The pending fact drafted from the answer, and the Operation that drafted it.
+    # The fact drafted from the answer, and the Operation that drafted it.
     Column("fact_id", String),
     Column("operation_id", UUID(as_uuid=False), ForeignKey("operations.id")),
     Column("created_at", IsoTimestamp(), nullable=False),

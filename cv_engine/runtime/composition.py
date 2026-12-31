@@ -8,10 +8,8 @@ from pathlib import Path
 from .. import __version__
 from ..api import ApiLimits, ApiServices, InstanceIdentity
 from ..api.app import API_VERSION
-from ..application.actor import Actor
 from ..application.ai_configuration import AIProviderName
 from ..application.commands import RegenerateClaimCommand, RegenerateSectionCommand
-from ..application.errors import InfrastructureFailure, KnowledgeRejected
 from ..application.operation_runner import OperationRunner
 from ..application.operations import OperationType
 from ..application.ports import (
@@ -33,7 +31,6 @@ from ..application.services.drafts import (
     WritingReviewService,
 )
 from ..application.services.drafts.activation import DraftActivation
-from ..application.services.drafts.history import DraftHistoryService
 from ..application.services.drafts.review import DraftReviewService
 from ..application.services.gap_questions import GapQuestionActivation, GapQuestionService
 from ..application.services.knowledge import (
@@ -76,9 +73,6 @@ from ..infrastructure.persistence.application_projections import (
 )
 from ..infrastructure.persistence.audit_log import SqlAlchemyAuditLog
 from ..infrastructure.persistence.documents import SqlAlchemyDocumentStore
-from ..infrastructure.persistence.draft_history_sources import (
-    SqlAlchemyDraftHistoryApplicationReader,
-)
 from ..infrastructure.persistence.gap_questions import SqlAlchemyGapQuestionStore
 from ..infrastructure.persistence.intake_application_store import SqlAlchemyApplicationStore
 from ..infrastructure.persistence.knowledge_lifecycle import (
@@ -93,6 +87,7 @@ from ..infrastructure.persistence.worker_lock import worker_exclusivity
 from ..infrastructure.providers import ContractedTasks, OpenAIProvider
 from ..infrastructure.rendering import PlaywrightRenderer
 from ..infrastructure.web_pages import SafeWebPageFetcher
+from ..infrastructure.worker_wake import WorkerWakeFile
 from ..util import new_id
 from .config import API_MAX_BODY_BYTES_DEFAULT, RuntimeConfig, resolve_config
 from .execution import OperationWorker
@@ -125,7 +120,6 @@ class Services:
     analysis: AnalysisService
     drafts: DraftAuthoringService
     draft_editing: DraftEditingService
-    draft_history: DraftHistoryService
     draft_review: DraftReviewService
     writing_review: WritingReviewService
     rendering: RenderingService
@@ -239,21 +233,16 @@ def build_services(
         knowledge=resolved_knowledge,
         provider=resolved_provider,
     )
-    draft_history = DraftHistoryService(
-        transactions=transactions,
-        documents=documents,
-        sources=analysis_sources,
-        applications=SqlAlchemyDraftHistoryApplicationReader(transactions),
-        knowledge=resolved_knowledge,
-    )
+    worker_wake = WorkerWakeFile(paths.temp_root)
     operation_submissions = OperationSubmissionService(
         transactions=transactions,
         operations=operation_client,
         settings=SqlAlchemySettingsStore(transactions),
         default_ai_model=str(resolved_config.get("model")),
+        wake_worker=worker_wake.send,
     )
     operation_lifecycle = OperationLifecycleService(
-        transactions, operation_client, documents=documents
+        transactions, operation_client, documents=documents, wake_worker=worker_wake.send
     )
     draft_editing = DraftEditingService(
         transactions=transactions,
@@ -356,38 +345,12 @@ def build_services(
         operation_event_logger=failure_logger.record_event,
     )
 
-    def cancel_for_its_owner(operation_id: str) -> object:
-        """The worker cancels its own running Operations when it loses its lock. It holds
-        only their IDs, so it reads each one's owner the way it reads it on a claim: from
-        the database, through the Operation's Application (architecture §18.3)."""
-        with transactions.read() as tx:
-            owner = operation_execution.operation(tx, operation_id).owner_user_id
-        return operation_lifecycle.cancel(Actor(user_id=owner), operation_id)
-
-    def worker_maintenance() -> None:
-        """The worker's periodic upkeep, run at startup and on an interval.
-
-        Besides the rate-limit cleanup it confirms facts left `pending` from before new
-        facts were confirmed on creation - per user, as that user, and a no-op once
-        none are left."""
-        account_service.cleanup_rate_limits()
-        with transactions.read() as tx:
-            user_ids = maintenance_inspection.user_ids(tx)
-        for user_id in user_ids:
-            try:
-                confirmed = knowledge_service.confirm_pending_facts(Actor(user_id=user_id))
-            except (KnowledgeRejected, InfrastructureFailure):
-                logger.exception("confirming pending facts failed user_id=%s", user_id)
-                continue
-            if confirmed:
-                logger.info("confirmed pending facts user_id=%s count=%s", user_id, confirmed)
-
     worker = OperationWorker(
         runner,
-        request_cancellation=cancel_for_its_owner,
         exclusive=lambda: worker_exclusivity(engine),
         concurrency=int(resolved_config.get("worker_concurrency")),
-        maintenance=worker_maintenance,
+        maintenance=account_service.cleanup_rate_limits,
+        wake=worker_wake.consume,
     )
     settings_service = SettingsService(
         transactions,
@@ -414,7 +377,6 @@ def build_services(
         analysis=analysis_service,
         drafts=draft_service,
         draft_editing=draft_editing,
-        draft_history=draft_history,
         draft_review=draft_review,
         writing_review=writing_review,
         rendering=rendering_service,
@@ -473,7 +435,6 @@ def build_api_services(
         analysis=services.analysis,
         drafts=services.drafts,
         draft_editing=services.draft_editing,
-        draft_history=services.draft_history,
         draft_review=services.draft_review,
         writing_review=services.writing_review,
         rendering=services.rendering,

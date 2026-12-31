@@ -1,8 +1,8 @@
 """The real renderer, with the page count `create_draft` measures made deterministic.
 
-Fitting a new draft to its page limit renders it through Chromium on every
+Measuring a new draft against its page limit renders it through Chromium on every
 measurement. A test whose subject is not that would pay for a browser - and have
-its draft trimmed by whatever the real layout says - so the services the fixtures
+its page fit decided by whatever the real layout says - so the services the fixtures
 build count pages from the content instead. Everything else is the real
 `PlaywrightRenderer`: HTML, PDF, and validation are untouched.
 
@@ -23,7 +23,7 @@ from cv_engine.infrastructure.rendering import PlaywrightRenderer
 
 
 def evidence_lines(draft: DraftDocument) -> int:
-    """The section lines a page-fit trim may count: every non-structural one."""
+    """The section lines a page count is made from: every non-structural one."""
     return sum(
         1
         for section in draft.sections

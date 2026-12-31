@@ -10,10 +10,22 @@ from .base import StrictModel
 from .taxonomy import Emphasis, ProfileName, Track
 
 ClaimStyle = Literal["paragraph", "heading", "date", "bullet", "item", "contact", "headline"]
-ClaimType = Literal["canonical", "composite", "derived", "reviewed", "pending", "headline"]
+#: How a line's wording came about. `written` is wording someone wrote - the AI from the
+#: facts the line links, or the user, whose line may link none. The last two are read
+#: only: documents saved while wording had to be proven hold them, and rewriting stored
+#: content would move the hash its approval was given for.
+ClaimType = Literal[
+    "canonical", "composite", "derived", "written", "headline", "reviewed", "pending"
+]
+
+#: What a line's type can still mean to a reader: a line stored under a read-only type
+#: is `written` wording like any other.
+CurrentClaimType = Literal["canonical", "composite", "derived", "written", "headline"]
 
 
 class ClaimReviewAssertion(StrictModel):
+    """Read only: evidence stored with a `reviewed` line. Nothing writes or checks it."""
+
     claim_quote: str = Field(min_length=1)
     fact_ids: list[str]
     source_quotes: list[str]
@@ -39,6 +51,12 @@ class ClaimLine(StrictModel):
     derivation_version: str | None = None
     pending_reason: str | None = None
     review_evidence: ClaimReviewEvidence | None = None
+
+    @property
+    def current_type(self) -> CurrentClaimType:
+        if self.claim_type == "reviewed" or self.claim_type == "pending":
+            return "written"
+        return self.claim_type
 
     @model_validator(mode="after")
     def validate_template_identity(self) -> ClaimLine:

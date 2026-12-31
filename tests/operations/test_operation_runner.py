@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from threading import Barrier, Event, Lock, Thread
 from time import monotonic
 
@@ -61,6 +62,7 @@ from cv_engine.application.operations import (
     OperationSources,
     OperationStatus,
     OperationType,
+    PdfPageLimitReason,
 )
 from cv_engine.domain.document import PreparationState
 from cv_engine.infrastructure.knowledge import FileKnowledge
@@ -70,7 +72,7 @@ from cv_engine.infrastructure.persistence.operation_execution import (
     SqlAlchemyOperationExecutionStore,
     _lost_claim,
 )
-from cv_engine.infrastructure.persistence.tables import operations
+from cv_engine.infrastructure.persistence.tables import audit_records, operations
 from cv_engine.infrastructure.persistence.worker_lock import (
     WORKER_LOCK_KEY,
     worker_exclusivity,
@@ -152,9 +154,6 @@ def test_racing_claimants_produce_one_claim_and_one_execution(
             {OperationType.ANALYZE_JOB: handler},
             runner_id="worker-racer",
         ),
-        request_cancellation=lambda operation_id: services.operation_lifecycle.cancel(
-            actor_of(services), operation_id
-        ),
         exclusive=_held_slot,
         concurrency=1,
         poll_interval_seconds=0,
@@ -192,7 +191,7 @@ def test_worker_reads_knowledge_for_the_operations_owner(
     other = Actor(user_id=other_user.id)
 
     def canonical_fact(actor: Actor, text: str) -> None:
-        created = ai_services.knowledge_lifecycle.create_pending_fact(
+        created = ai_services.knowledge_lifecycle.create_fact(
             actor,
             "situational_skills.json",
             {
@@ -248,9 +247,6 @@ def test_worker_logs_claim_and_terminal_result_but_not_an_empty_poll(
             operation_failure_logger=event_logger.record_operation_failure,
             operation_event_logger=event_logger.record_event,
         ),
-        request_cancellation=lambda operation_id: services.operation_lifecycle.cancel(
-            actor_of(services), operation_id
-        ),
         exclusive=_held_slot,
         concurrency=1,
     )
@@ -282,14 +278,17 @@ def test_worker_logs_claim_and_terminal_result_but_not_an_empty_poll(
 
 def test_worker_runs_maintenance_before_recovery_or_claiming(services) -> None:
     calls: list[str] = []
+    stop = Event()
+
+    def maintain() -> None:
+        calls.append("maintenance")
+        stop.set()
+
     worker = OperationWorker(
         _runner(services, {}, runner_id="maintenance-worker"),
-        request_cancellation=lambda _operation_id: None,
         exclusive=_held_slot,
-        maintenance=lambda: calls.append("maintenance"),
+        maintenance=maintain,
     )
-    stop = Event()
-    stop.set()
 
     worker.serve(stop)
 
@@ -527,11 +526,11 @@ def test_only_a_serialization_failure_or_a_claim_guard_is_a_lost_claim(
     assert _lost_claim(error) is lost
 
 
-def test_startup_interrupts_work_held_by_previous_runners_and_one_worker_runs(
+def test_startup_requeues_work_held_by_previous_runners_and_one_worker_runs(
     services,
     database_engine,
 ) -> None:
-    """Startup interrupts every running Operation, which is safe only with one worker.
+    """Startup takes back every running Operation, which is safe only with one worker.
 
     A running row belongs to a worker that no longer exists; only a running row can
     hold a lease, which the schema enforces. A queued Operation is left for the new
@@ -554,10 +553,10 @@ def test_startup_interrupts_work_held_by_previous_runners_and_one_worker_runs(
             .values(status="running", lease_owner="dead-runner")
         )
 
-    interrupted = _execution_write(services, "interrupt_claims_from_previous_runners")
+    interrupted = services.operation_runner.recover_previous_runner_claims()
 
-    assert interrupted == [running.id]
-    assert _operation(services, running.id).status is OperationStatus.INTERRUPTED
+    assert [claim.operation_id for claim in interrupted] == [running.id]
+    assert _operation(services, running.id).status is OperationStatus.QUEUED
     assert _operation(services, waiting.id).status is OperationStatus.QUEUED
 
     with worker_exclusivity(database_engine):
@@ -577,9 +576,6 @@ def test_worker_stops_when_its_lock_session_ends(services, database_engine) -> N
     """
     worker = OperationWorker(
         _runner(services, {}, runner_id="lock-loser"),
-        request_cancellation=lambda operation_id: services.operation_lifecycle.cancel(
-            actor_of(services), operation_id
-        ),
         exclusive=lambda: worker_exclusivity(database_engine),
         concurrency=1,
         poll_interval_seconds=0.01,
@@ -731,27 +727,79 @@ def _runner_touches_row(database_engine, operation_id: str) -> None:
         )
 
 
-def test_worker_shutdown_requests_cancellation_and_prevents_activation(
+def _interruptions(database_engine, operation_id: str) -> list[dict]:
+    with database_engine.connect() as connection:
+        return list(
+            connection.execute(
+                select(audit_records.c.details_json)
+                .where(
+                    audit_records.c.entity_id == operation_id,
+                    audit_records.c.action == "operation_interrupted",
+                )
+                .order_by(audit_records.c.seq)
+            ).scalars()
+        )
+
+
+def test_an_interrupted_operation_runs_once_more_and_then_fails(services, database_engine) -> None:
+    operation = _operation_for_runner(services, "Interrupted Co")
+
+    for runner_id in ("first-runner", "second-runner"):
+        assert _claim_operation(services, operation.id, runner_id=runner_id) is not None
+        services.operation_runner.recover_previous_runner_claims()
+
+    failed = _operation(services, operation.id)
+    assert failed.status is OperationStatus.FAILED
+    assert failed.failure_code is OperationFailureCode.INTERRUPTED_TWICE
+    assert _claim_operation(services, operation.id, runner_id="third-runner") is None
+    recorded = _interruptions(database_engine, operation.id)
+    assert [(entry["attempt"], entry["runner_id"]) for entry in recorded] == [
+        (1, "first-runner"),
+        (2, "second-runner"),
+    ]
+    assert [entry["resulting_status"] for entry in recorded] == ["queued", "failed"]
+    assert all(entry["started_at"] for entry in recorded)
+
+
+def test_a_requeued_operation_completes_on_its_second_run(services) -> None:
+    operation = _operation_for_runner(services, "Second Run Co")
+    runner = _runner(
+        services, {OperationType.ANALYZE_JOB: _Handler()}, runner_id="surviving-runner"
+    )
+    _claim_operation(services, operation.id, runner_id="dead-runner")
+    runner.recover_previous_runner_claims()
+
+    assert runner.run(operation.id).status is OperationStatus.SUCCEEDED
+
+
+def test_an_interrupted_operation_the_user_cancelled_is_not_run_again(services) -> None:
+    operation = _operation_for_runner(services, "Cancelled Then Interrupted Co")
+    _claim_operation(services, operation.id, runner_id="dead-runner")
+    services.operation_lifecycle.cancel(actor_of(services), operation.id)
+
+    services.operation_runner.recover_previous_runner_claims()
+
+    assert _operation(services, operation.id).status is OperationStatus.CANCELLED
+
+
+def test_worker_shutdown_requeues_held_work_and_prevents_activation(
     services, monkeypatch, database_engine
 ) -> None:
     operation = _operation_for_runner(services, "Worker Shutdown Co")
     started = Event()
-    original_cancel = services.operation_lifecycle.operations.request_cancellation
-    cancellation_attempts = []
+    store = services.operation_runner.execution_store
+    original_interrupt = store.interrupt_claims
+    attempts = []
 
-    def cancel_after_runner_write(tx, operation_id, user_id):
-        cancellation_attempts.append(operation_id)
-        if len(cancellation_attempts) == 1:
-            # Establish the cancellation snapshot, then commit a runner write to the
-            # row on another connection. It must force cancellation to retry.
-            services.operation_runner.execution_store.operation(tx, operation_id)
+    def interrupt_after_a_rival_write(tx, **options):
+        attempts.append(options)
+        if len(attempts) == 1:
+            # Establish the snapshot, then commit a write to the row on another
+            # connection. It must force the hand-back to retry.
+            store.operation(tx, operation.id)
             with ThreadPoolExecutor(max_workers=1) as pool:
-                pool.submit(_runner_touches_row, database_engine, operation_id).result(timeout=2)
-        return original_cancel(tx, operation_id, user_id)
-
-    monkeypatch.setattr(
-        services.operation_lifecycle.operations, "request_cancellation", cancel_after_runner_write
-    )
+                pool.submit(_runner_touches_row, database_engine, operation.id).result(timeout=2)
+        return original_interrupt(tx, **options)
 
     def execute(_operation, still_owned):
         started.set()
@@ -766,9 +814,6 @@ def test_worker_shutdown_requests_cancellation_and_prevents_activation(
     )
     worker = OperationWorker(
         runner,
-        request_cancellation=lambda operation_id: services.operation_lifecycle.cancel(
-            actor_of(services), operation_id
-        ),
         exclusive=_held_slot,
         concurrency=1,
         poll_interval_seconds=0.01,
@@ -777,13 +822,15 @@ def test_worker_shutdown_requests_cancellation_and_prevents_activation(
     thread = Thread(target=worker.serve, args=(stop,))
     thread.start()
     assert started.wait(timeout=2)
+    monkeypatch.setattr(store, "interrupt_claims", interrupt_after_a_rival_write)
 
     stop.set()
-    thread.join(timeout=2)
+    thread.join(timeout=5)
 
     assert not thread.is_alive()
-    assert _operation(services, operation.id).status is OperationStatus.CANCELLED
-    assert len(cancellation_attempts) == 2
+    assert _operation(services, operation.id).status is OperationStatus.QUEUED
+    assert _operation(services, operation.id).outputs == []
+    assert [options["held_by"] for options in attempts] == ["shutdown-worker"] * 2
 
 
 def _run(services: Services, operation_id: str):
@@ -861,6 +908,41 @@ def test_create_draft_activates_only_against_the_hash_it_froze(
         _submit_draft(services, application_id, written.document_hash)
 
 
+def test_a_document_over_its_page_limit_is_approved_but_never_rendered(
+    services: Services, deterministic_renderer, monkeypatch
+) -> None:
+    """U13: the page limit is enforced by rendering alone, and says by how much."""
+    ingested, _analysis = seed_document(services, "Long Co")
+    application_id = ingested.application_id
+    document_hash = seed_draft(services, application_id).document_hash
+    services.draft_review.approve_document(
+        actor_of(services),
+        ApproveDocumentCommand(
+            application_id=application_id, expected_document_hash=document_hash, client="web"
+        ),
+    )
+    collect = rendering_adapter.collect_render_evidence
+    monkeypatch.setattr(
+        rendering_adapter,
+        "collect_render_evidence",
+        lambda *args, **kwargs: replace(collect(*args, **kwargs), page_count=5),
+    )
+    queued = services.operation_submissions.submit_render(
+        actor_of(services),
+        RenderCommand(application_id=application_id, expected_document_hash=document_hash),
+        idempotency_key=new_id(),
+        rendering_service=services.rendering,
+    )
+
+    failed = _run(services, queued.id)
+
+    assert failed.failure_code is OperationFailureCode.RENDER_FAILED
+    assert isinstance(failed.failure_reason, PdfPageLimitReason)
+    assert failed.failure_reason.pages == 5 > failed.failure_reason.maximum
+    detail = services.queries.application_detail(actor_of(services), application_id)
+    assert detail.preparation_state is PreparationState.APPROVED
+
+
 def test_a_failed_render_keeps_the_approval_and_a_retry_reaches_ready(
     services: Services, deterministic_renderer, monkeypatch
 ) -> None:
@@ -878,7 +960,7 @@ def test_a_failed_render_keeps_the_approval_and_a_retry_reaches_ready(
         ApproveDocumentCommand(
             application_id=application_id, expected_document_hash=document_hash, client="web"
         ),
-    ).passed
+    ).report.passed
 
     working = rendering_adapter.render_pdf
 
@@ -926,7 +1008,7 @@ def test_a_failed_render_keeps_the_approval_and_a_retry_reaches_ready(
             expected_document_hash=changed.document_hash,
             client="web",
         ),
-    ).passed
+    ).report.passed
     retried = services.operation_lifecycle.retry(
         actor_of(services), queued.id, idempotency_key=new_id()
     )
@@ -1015,7 +1097,7 @@ def test_successful_rerender_discards_superseded_files(ready_application):
         ApproveDocumentCommand(
             application_id=app_id, expected_document_hash=edited.document_hash, client="web"
         ),
-    ).passed
+    ).report.passed
     services.rendering.render(
         actor_of(services),
         RenderCommand(application_id=app_id, expected_document_hash=edited.document_hash),

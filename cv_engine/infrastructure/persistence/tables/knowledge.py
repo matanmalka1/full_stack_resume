@@ -52,7 +52,7 @@ Index(
     fact_events.c.seq,
 )
 
-FACT_STATUSES = ("pending", "canonical", "deleted")
+FACT_STATUSES = ("canonical", "deleted")
 RESUME_STYLES = ("paragraph", "heading", "date", "bullet", "item", "contact")
 
 #: One row per fact of a user, at its current status and content. A fact is edited in

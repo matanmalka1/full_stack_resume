@@ -5,7 +5,7 @@ import { Dialog } from "@/ui/Dialog";
 import { ErrorCallout } from "@/ui/ErrorCallout";
 import { useAppForm } from "@/hooks/useAppForm";
 import { useServerFieldErrors } from "@/hooks/useServerFieldErrors";
-import { useCreatePendingFact } from "../api/mutations";
+import { useCreateFact } from "../api/mutations";
 import { emptyFactForm, type FactFormFields, parseFactTags } from "../model/factForm";
 import {
   FactEnglishField,
@@ -33,24 +33,18 @@ interface FactCreationDialogProps {
   onCreated: (factId: string) => void;
   open: boolean;
   reason: string;
-  replaces?: string;
   submitLabel: string;
   title: string;
 }
 
-/* A new fact entered by hand, which always starts pending: nothing typed here becomes
-   canonical without a separate, explicit promotion. The Hebrew rendering is optional
-   because the English one is what the CV is built from.
+/* A new fact entered by hand, in use from the moment it is saved. The Hebrew
+   rendering is optional because the English one is what the CV is built from.
 
    Laid out as the design draws it - the kind as a row of pills, then the fields in pairs:
    the two wordings side by side, the tags beside the knowledge file. The design has no
    place for the fact's meaning, but the store requires it and never infers it, so it
    closes the form. A phone stacks every pair and
-   ends the sheet on its one command; its X is the way out.
-
-   The same dialog serves the correction of a canonical fact - same command, same pending
-   result, only seeded with the original's values and carrying a `replaces` link - so the
-   two writes cannot drift apart in behavior or in wording. */
+   ends the sheet on its one command; its X is the way out. */
 export const FactCreationDialog = ({
   formId,
   headingId,
@@ -60,7 +54,6 @@ export const FactCreationDialog = ({
   onCreated,
   open,
   reason,
-  replaces,
   submitLabel,
   title,
 }: FactCreationDialogProps) => {
@@ -73,7 +66,7 @@ export const FactCreationDialog = ({
     setValue,
     watch,
   } = form;
-  const create = useCreatePendingFact((factId) => {
+  const create = useCreateFact((factId) => {
     reset();
     onCreated(factId);
     onClose();
@@ -102,7 +95,6 @@ export const FactCreationDialog = ({
       },
       tags: parseFactTags(fields.tags),
       resume_style: fields.style,
-      ...(replaces === undefined ? {} : { replaces }),
       reason,
     });
 

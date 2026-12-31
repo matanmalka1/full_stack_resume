@@ -164,18 +164,6 @@ class FactAttachmentResponse(FactMutationResponse):
     profile_store_version: str
 
 
-class ConfirmAndUseFactResponse(HttpSchema):
-    """The one command's outcome and the unchanged document token beside it."""
-
-    fact: FactResponse
-    event_ids: list[str]
-    document_id: str
-    document_hash: str
-    facts_version: str
-    lifecycle_version: str
-    profile_store_version: str
-
-
 class FactContentRequest(HttpSchema):
     """What a new fact says. Identity is generated, so it is not accepted here.
 
@@ -190,12 +178,11 @@ class FactContentRequest(HttpSchema):
     tags: list[str] = Field(min_length=1)
     resume_style: Literal["paragraph", "heading", "date", "bullet", "item", "contact"]
     effective_dates: str | None = None
-    replaces: str | None = None
     reason: str = ""
 
 
 class CaptureClaimFactRequest(HttpSchema):
-    """A fact created from an unsupported manual claim in the document.
+    """A fact created from a line the user wrote in the document.
 
     The claim's exact text is copied without AI rewriting, so `renderings` is
     absent: the English rendering comes from the claim itself. Everything the
@@ -210,29 +197,30 @@ class CaptureClaimFactRequest(HttpSchema):
     english: str | None = None
     hebrew: str | None = None
     effective_dates: str | None = None
-    replaces: str | None = None
     reason: str = ""
 
 
-class EditPendingFactRequest(HttpSchema):
-    """What a pending fact says, changed before it is confirmed (§17 `edit_pending_fact`).
+class EditFactRequest(HttpSchema):
+    """What a fact says, changed in place (§17 `edit_fact`).
 
-    Only the fields sent change. Identity, source, and style are not editable.
+    Only the fields sent change; `effective_dates` and `link_target` take `null` to be
+    cleared. Identity and source are not editable.
     """
 
-    meaning: str | None = Field(default=None, min_length=1)
-    renderings: dict[str, str] | None = None
-    tags: list[str] | None = Field(default=None, min_length=1)
+    meaning: str = Field(default="", min_length=1)
+    renderings: dict[str, str] = {}
+    tags: list[str] = Field(default=[], min_length=1)
+    resume_style: Literal["paragraph", "heading", "date", "bullet", "item", "contact"] = "bullet"
     effective_dates: str | None = None
+    link_target: str | None = None
     reason: str = ""
 
 
-class FactTransitionRequest(HttpSchema):
-    """The one lifecycle step, `pending -> canonical`.
+class DeleteFactRequest(HttpSchema):
+    """A deletion, which is one-way.
 
-    `confirm` is the explicit confirmation the specification requires for a
-    status change. It defaults to `false` so that omitting it refuses the
-    transition rather than performing it.
+    `confirm` defaults to `false` so that omitting it refuses the deletion rather
+    than performing it.
     """
 
     confirm: bool = False
@@ -240,15 +228,15 @@ class FactTransitionRequest(HttpSchema):
 
 
 class AttachFactRequest(HttpSchema):
-    """Offer one canonical fact to a Profile section's candidate pool."""
+    """Offer one fact to a Profile section's candidate pool."""
 
     profile: str
     section: str
     pin: bool = False
 
 
-class ConfirmAndUseFactRequest(HttpSchema):
-    """Confirm one fact and attach it to a Profile section as one recoverable command."""
+class UseFactRequest(HttpSchema):
+    """Attach one fact, pinned, to a section of the document's Profile."""
 
     application_id: str
     job_analysis_id: str

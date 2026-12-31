@@ -61,18 +61,16 @@ def write_canonical_sources(base_dir: Path) -> list[Path]:
     return written
 
 
-def seed_fact(base_dir: Path, source_name: str, payload: dict, *, canonical: bool = False) -> None:
+def seed_fact(base_dir: Path, source_name: str, payload: dict) -> None:
     """Write one fact into a seed source before the project, its journal or a database exist.
 
     A fixture-only shortcut: everything after bootstrap goes through
     `FactLifecycleService`, as a real new fact does.
     """
-    record = build_new_fact(load_fact_store(base_dir), source_name, payload, canonical=canonical)
+    record = build_new_fact(load_fact_store(base_dir), source_name, payload)
     path = base_dir / source_name
     source = parse_fact_source(path.read_text(encoding="utf-8"), origin=str(path))
-    path.write_text(
-        render_fact_source(with_new_fact(source, record, canonical=canonical)), encoding="utf-8"
-    )
+    path.write_text(render_fact_source(with_new_fact(source, record)), encoding="utf-8")
 
 
 def facts_in(text: str) -> dict[str, dict[str, Any]]:
