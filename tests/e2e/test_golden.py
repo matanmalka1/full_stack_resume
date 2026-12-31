@@ -113,7 +113,7 @@ def test_representative_profiles_match_their_golden_ready_outputs(
             assert "תקציר מקצועי" in markdown
             assert "עברית: שפת אם" in markdown
         if case["track"] == "tech-sales":
-            assert "Full-Stack Developer | PH.Digital" in markdown
+            assert "Full-Stack Developer | Easychat (formerly PH.Digital)" in markdown
             assert "direct SaaS Sales" not in markdown
 
         target = tmp_path / fixture.stem

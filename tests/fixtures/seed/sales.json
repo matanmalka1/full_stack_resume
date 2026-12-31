@@ -55,7 +55,7 @@
       ],
       "status": "canonical",
       "confirmed_at": "2026-08-16",
-      "effective_dates": "2019-03/2020-08",
+      "effective_dates": "2019-03/2021-03",
       "replaces": null,
       "source_file": "",
       "resume_style": "heading",
@@ -63,10 +63,10 @@
     },
     {
       "fact_id": "sales.role.field.dates",
-      "meaning": "Field Sales Representative dates are March 2019 to August 2020, approximately 1.5 years.",
+      "meaning": "Field Sales Representative dates are March 2019 to March 2021, approximately 2 years.",
       "renderings": {
-        "en": "March 2019 - August 2020",
-        "he": "מרץ 2019 - אוגוסט 2020"
+        "en": "March 2019 - March 2021",
+        "he": "מרץ 2019 - מרץ 2021"
       },
       "tags": [
         "sales",
@@ -74,7 +74,7 @@
       ],
       "status": "canonical",
       "confirmed_at": "2026-08-16",
-      "effective_dates": "2019-03/2020-08",
+      "effective_dates": "2019-03/2021-03",
       "replaces": null,
       "source_file": "",
       "resume_style": "date",
@@ -94,7 +94,7 @@
       ],
       "status": "canonical",
       "confirmed_at": "2026-08-16",
-      "effective_dates": "2020-08/2025-01",
+      "effective_dates": "2021-03/2024-04",
       "replaces": null,
       "source_file": "",
       "resume_style": "heading",
@@ -102,10 +102,10 @@
     },
     {
       "fact_id": "sales.role.leader.dates",
-      "meaning": "Team Leader / Sales Supervisor dates are August 2020 to January 2025, approximately 4 years and 6 months.",
+      "meaning": "Team Leader / Sales Supervisor dates are March 2021 to April 2024, approximately 3 years and 1 month.",
       "renderings": {
-        "en": "August 2020 - January 2025",
-        "he": "אוגוסט 2020 - ינואר 2025"
+        "en": "March 2021 - April 2024",
+        "he": "מרץ 2021 - אפריל 2024"
       },
       "tags": [
         "sales",
@@ -114,7 +114,7 @@
       ],
       "status": "canonical",
       "confirmed_at": "2026-08-16",
-      "effective_dates": "2020-08/2025-01",
+      "effective_dates": "2021-03/2024-04",
       "replaces": null,
       "source_file": "",
       "resume_style": "date",
@@ -224,7 +224,7 @@
     },
     {
       "fact_id": "sales.summary.tenure",
-      "meaning": "Total B2B Sales experience runs from March 2019 to January 2025 - more than five years across field Sales and Sales leadership; the span follows from the canonical role dates.",
+      "meaning": "Total B2B Sales experience runs from March 2019 to April 2024 - more than five years across field Sales and Sales leadership; the span follows from the canonical role dates.",
       "renderings": {
         "en": "More than 5 years of B2B sales experience across full-cycle sales and team leadership.",
         "he": "למעלה מ-5 שנות ניסיון במכירות B2B, לאורך מחזור מכירה מלא וניהול צוות."
@@ -237,7 +237,7 @@
       ],
       "status": "canonical",
       "confirmed_at": "2026-08-17",
-      "effective_dates": "2019-03/2025-01",
+      "effective_dates": "2019-03/2024-04",
       "replaces": null,
       "source_file": "",
       "resume_style": "paragraph",
